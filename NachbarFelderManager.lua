@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 184
+NachbarFelderManager.BUILD = 185
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -2124,6 +2124,15 @@ function NachbarFelderManager:update(dt)
     for _, k in pairs(self.vehicleType) do
         local w = k.NachbarFelderWorker
         if w ~= nil and w.isPatrol and w.status == 2 and w.parkUntil ~= nil then
+            -- Parkende Fahrzeuge beim Spielverkehr abmelden, sonst warten die
+            -- Autos die ganze Pause hinter dem Trecker (Stau). Ein abgestelltes
+            -- Fahrzeug ist auch im Basisspiel nicht angemeldet; beim naechsten
+            -- Losfahren meldet driveToField wieder an. Der Punkt hier erfasst
+            -- alle Einpark-Pfade (Ankunft, "gilt als angekommen"-Waechter).
+            local parkVeh = w.vehiclesToLoad and w.vehiclesToLoad[1]
+            if parkVeh ~= nil and parkVeh.nf_spielverkehrNode ~= nil then
+                self:meldeGespannBeimSpielverkehrAb(parkVeh)
+            end
             if g_time >= w.parkUntil then
                 w.parkUntil = nil
                 -- Tagesrhythmus: sind mehr Fahrzeuge aktiv, als die Uhrzeit erlaubt,
@@ -3829,6 +3838,16 @@ function NachbarFelderManager:meldeBeimSpielverkehrAb(vehicle)
     local id = self:getSpielverkehrId()
     if id == nil then return end
     if removeTrafficSystemPlayer ~= nil then removeTrafficSystemPlayer(id, node) end
+end
+
+-- Gespann komplett abmelden (Traktor und Geraete), Gegenstueck zur An-Version.
+function NachbarFelderManager:meldeGespannBeimSpielverkehrAb(vehicle)
+    if vehicle == nil then return end
+    self:meldeBeimSpielverkehrAb(vehicle)
+    if vehicle.getChildVehicles == nil then return end
+    for _, v in ipairs(vehicle:getChildVehicles()) do
+        if v ~= vehicle then self:meldeBeimSpielverkehrAb(v) end
+    end
 end
 
 -- driveToField: GOTO-Job zum naechsten Ziel des Verkehrs ------------
