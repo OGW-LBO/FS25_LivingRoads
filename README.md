@@ -117,6 +117,11 @@ Ohne Debug-Log schreibt die Mod nur Warnungen, Fehler und die Startzeile ins Log
 ESC → Einstellungen → Lebendige Straßen → **Debug-Log** einschalten (Admin, gilt für Server und alle Spieler) oder
 `logLevel` = `2` in der Server-Konfiguration setzen.
 
+## Discord
+
+Fragen, Fehler und Ideen zur Mod am besten auf unserem Discord-Server
+"Furchenpfuscher": https://discord.gg/vsAhgaf43w
+
 ## Lizenz und Nutzung
 
 Alle Rechte liegen beim Autor. Die Mod darf gespielt und der Code gelesen werden. Weiterverbreitung, auch verändert oder
