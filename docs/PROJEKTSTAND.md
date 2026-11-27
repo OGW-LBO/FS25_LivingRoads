@@ -4,14 +4,14 @@
 > kann (Repository `FS25_NachbarFelder`, Datei `docs/PROJEKTSTAND.md`). Die Abschnitte darunter sind chronologisch gewachsen —
 > **ältere Teile sind teils überholt; im Zweifel gilt der jüngste Abschnitt am Ende.**
 >
-> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 186 (hier zuerst lesen, alles darunter ist Historie)**
+> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 187 (hier zuerst lesen, alles darunter ist Historie)**
 >
 > **Was die Mod heute ist**
 > - Anzeigename **„Lebendige Straßen“** (en Living Roads, fr Routes Vivantes). Mod-Name seit Build 179
 >   **`FS25_LivingRoads`** (ZIP `FS25_LivingRoads.zip`, Icon `icon_LivingRoads.dds`, `modSettings/FS25_LivingRoads/`,
 >   Log-Präfix `LivingRoads:`). Unverändert: Repository `FS25_NachbarFelder`, Lua-Dateien/Klassen `NachbarFelder*`,
 >   Spielstand-Datei `NachbarFelder.xml`, Aktionen `NF_*`, Dateinamen in modSettings (`NachbarFelder*.xml`), Konsolenbefehle
->   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 186`.
+>   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 187`.
 >   Die `descVersion` bleibt bewusst auf 113: kein ModHub mehr (Entscheidung 18.11.), und jede Anhebung
 >   sperrt Spieler mit älterem Patch aus (TestRunner 0.9.24 verlangt bereits wieder 116 — dem wird nicht
 >   mehr hinterhergezogen; sein descVersion-FAIL ist der einzige erwartete).
@@ -2107,3 +2107,64 @@ Treffer, TestRunner 0.9.24 14 von 15 (einziger FAIL die descVersion 113, bleibt 
 **Nebenbei aufgefallen** (nicht geändert): Der User hat während des Mitschnitts ab 13:56 sieben
 Wegpunkte gesetzt, die Zielliste hat sich also mitten im Lauf geändert. Und um 14:02 meldete ein
 Fahrzeug „Schlafplatz belegt, kein freier Strassenplatz in der Nähe — Fahrzeug bleibt stehen“.
+
+---
+
+# ERGÄNZUNG 2026-11-27 — Build 187: Ladeplatz-Sperren liefen in die Sackgasse
+
+**Anlass (User):** Screenshot vom Shop in Becker Landtechnik — „dort steht am Shop ein gesetztes
+Fahrzeug durch den Modder, das also nicht fährt sondern dort immer steht, quasi als Deko“. Im
+Mitschnitt vom 27.11. passt dazu `series3650.xml in 6 m` neben einem stehenden Gespann.
+
+**Die Kette, Zeile für Zeile aus dem Log:**
+
+```
+LivingRoads: 23 gesperrte Ladeplaetze geladen
+LivingRoads: Kein freier Strassenplatz fuer den Spawn gefunden (450 Stellen geprueft) - Laden am Shop-Platz
+LivingRoads: [TRAFFIC] 48 m vom Shop-Platz auf die KI-Strasse gesetzt (weg von der Wand)
+```
+
+1. Ein Fahrzeug kommt von seinem Ladeplatz nicht weg → `merkeSpawnFehlschlag` sperrt den Platz.
+2. Die Sperre gilt **dauerhaft**, und jede deckt `LADEPLATZ_SPERR_RADIUS` = 40 m Radius ab. 23
+   Einträge sperren damit rund 115.000 m² entlang der Straßen — mehr, als die Suchringe um den
+   Shop (40–250 m und 250–800 m) hergeben.
+3. Also fällt die Suche auf den Shop-Platz des Spiels zurück.
+4. Dort steht das Deko-Fahrzeug des Map-Modders. Das neue Gespann kommt nicht weg.
+5. Der Shop-Platz selbst wird **nicht** gesperrt (`kein Ladeplatz an der Strasse bekannt (Shop-Platz
+   oder Pool) - nichts gesperrt`), also bleibt der Zustand stabil: jeder Spawn landet dort, der
+   Wächter rettet das Gespann irgendwann auf die Straße, und das sieht aus wie endloses Kreisen.
+
+Eine Sperrliste, die nur wächst und nie aufräumt, landet zwangsläufig dort — unabhängig von der
+Karte. Der vorhandene Verwurf in `ladeLadeplatzSperre` greift nur bei Grund `umgekippt` (Altlasten
+aus Builds 142–144) und lässt alles andere stehen; das ist seit Build 146 Absicht (Grund heißt
+seither `umgekippt (Platz)`) und bleibt so.
+
+**Build 187 — drei Änderungen:**
+
+- `LADEPLATZ_SPERR_MAX` = 12 als Obergrenze. `kuerzeLadeplatzSperre` (neu) wirft beim Sperren und
+  beim Laden die ältesten Einträge weg, bis die Liste passt. Log:
+  `n aelteste Ladeplatz-Sperre(n) aufgehoben (Obergrenze 12)`. Vorhandene Dateien aus älteren
+  Builds werden beim ersten Laden mitgekürzt und neu geschrieben. Was vor Wochen einmal zickte,
+  muss nicht ewig gesperrt bleiben: Baustellen, Deko und geparkte Fahrzeuge ändern sich.
+- **Vierte Suchstufe** in `LADEPLATZ_STUFEN`: `{ minD = 40, maxD = 800, streng = false,
+  ohneSperre = true }`. `getIstLadeplatzGut` nimmt dafür einen siebten Parameter `ohneSperre` und
+  überspringt dann die Sperrliste. Ein Platz, an dem einmal ein Gespann hängen blieb, ist immer
+  noch die bessere Wahl als der Shop-Platz. Greift die Stufe, steht es im Log:
+  `… freier Platz, Stufe 4, n Stellen geprueft - trotz Sperre, es war kein freier Platz uebrig`.
+- Der Shop-Rückfall ist jetzt eine **Warnung**. In `NachbarFelderManager.lua` ist `print` auf
+  `NachbarFelderLog.print` gesetzt (Zeile 4), und `Kein freier Strassenplatz …` enthielt kein Wort
+  aus `NF_LOG_IMMER` — ohne Debug-Log war die Zeile also nie im Log zu sehen, obwohl sie genau die
+  Sackgasse anzeigt. Neuer Text: `Warnung - kein freier Strassenplatz fuer den Spawn gefunden
+  (n Stellen geprueft), Laden am Shop-Platz. Zuverlaessiger: Spawnpunkt setzen (…)`.
+
+**Tests (lupa, echte Funktionen aus der Datei):** 23 Sperren → 11 älteste weg, 12–23 bleiben; 5 und
+genau 12 bleiben unangetastet; fehlende Liste → 0. Sperrradius: 0 m und 30 m gesperrt, 60 m frei.
+`getIstLadeplatzGut` mit gesperrtem Platz: ohne `ohneSperre` sofort `false` (Prüfung läuft nicht
+weiter), mit `ohneSperre` läuft sie weiter. 16 von 16 bestanden. Vollparse aller sieben Dateien,
+kein `pcall`/`collectgarbage`, Stil-Gegenprobe ohne Treffer, TestRunner 0.9.24.
+
+**Fuer den Server zusätzlich (ohne Code):** Einen Spawnpunkt setzen (ESC → Einstellungen →
+Wegpunkte → Spawnpunkt hier setzen). Admin-Spawnpunkte werden nie automatisch gesperrt, damit ist
+der Shop-Platz ganz aus dem Spiel. Und `modSettings/FS25_LivingRoads/NachbarFelderLadeplaetze_*.xml`
+auf dem Server löschen — dann sind die 23 Altlasten weg; Build 187 hält die Liste danach selbst
+kurz.

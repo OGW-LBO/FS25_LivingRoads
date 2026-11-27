@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 186
+NachbarFelderManager.BUILD = 187
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -3166,11 +3166,13 @@ function NachbarFelderManager:merkeSpawnFehlschlag(w, x, z, grund, maxDist, diag
     end
     self:ladeLadeplatzSperre()
     table.insert(self.spawnPlatzSperre, { sp.x, sp.z, tostring(grund) })
+    self:kuerzeLadeplatzSperre()
     self:speichereLadeplatzSperre()
     self:hinweisSpawnpunkt(grund)
-    print(string.format("LivingRoads: Ladeplatz x=%d z=%d taugt nicht (%s) - dauerhaft fuer diese Karte gesperrt" ..
-        " (%d Plaetze gesperrt, Datei %s)", math.floor(sp.x), math.floor(sp.z), tostring(grund),
-        #self.spawnPlatzSperre, tostring(self:getLadeplatzDatei())))
+    print(string.format("LivingRoads: Ladeplatz x=%d z=%d taugt nicht (%s) - gesperrt" ..
+        " (%d von hoechstens %d Plaetzen, Datei %s)", math.floor(sp.x), math.floor(sp.z), tostring(grund),
+        #self.spawnPlatzSperre, NachbarFelderManager.LADEPLATZ_SPERR_MAX,
+        tostring(self:getLadeplatzDatei())))
 end
 
 -- Einmaliger Hinweis "Spawnpunkt setzen", wenn ein automatischer Ladeplatz scheitert und
@@ -3192,6 +3194,22 @@ function NachbarFelderManager:getLadeplatzDatei()
     local kennung = nfGetKartenKennung()
     if kennung == nil then return nil end
     return modSettingDirectory .. "NachbarFelderLadeplaetze_" .. kennung .. ".xml"
+end
+
+-- Sperrliste auf LADEPLATZ_SPERR_MAX kuerzen, die aeltesten Eintraege fallen weg.
+-- Was vor Wochen einmal zickte, muss nicht ewig gesperrt bleiben: Baustellen,
+-- Deko und geparkte Fahrzeuge aendern sich, und jeder Eintrag nimmt 40 m Radius
+-- aus der Suche. Liefert die Zahl der entfernten Eintraege.
+function NachbarFelderManager:kuerzeLadeplatzSperre()
+    local liste = self.spawnPlatzSperre
+    local grenze = NachbarFelderManager.LADEPLATZ_SPERR_MAX
+    if liste == nil or grenze == nil or grenze <= 0 or #liste <= grenze then return 0 end
+    local weg = #liste - grenze
+    for _ = 1, weg do
+        table.remove(liste, 1)
+    end
+    print(string.format("LivingRoads: %d aelteste Ladeplatz-Sperre(n) aufgehoben (Obergrenze %d)", weg, grenze))
+    return weg
 end
 
 -- Gesperrte Ladeplaetze einmal je Spielsitzung aus der Kartendatei lesen.
@@ -3225,6 +3243,10 @@ function NachbarFelderManager:ladeLadeplatzSperre()
     end
     if verworfen > 0 then
         print(string.format("LivingRoads: %d Ladeplatz-Sperren wegen 'umgekippt' aufgehoben (lag am Gespann)", verworfen))
+    end
+    -- Dateien aus aelteren Builds koennen beliebig viele Eintraege haben: beim Laden mitkuerzen
+    local gekuerzt = self:kuerzeLadeplatzSperre()
+    if verworfen > 0 or gekuerzt > 0 then
         self:speichereLadeplatzSperre()
     end
 end
@@ -3475,17 +3497,22 @@ function NachbarFelderManager:setzeLadepositionStrasse(data, entry)
                             geprueft = geprueft + 1
                             local ry = MathUtil.getYRotationFromDirection(sp[3], sp[4])
                             local h = self:getFahrbahnHoehe(rx, rz, sp[5])
-                            if self:getIstLadeplatzGut(sp, rx, rz, ry, h, st.streng) then
+                            if self:getIstLadeplatzGut(sp, rx, rz, ry, h, st.streng, st.ohneSperre) then
                                 w.spawnStrasse = { x = rx, z = rz, ry = ry, h = h, dist = k[2],
-                                                   geprueft = geprueft, stufe = stufe }
+                                                   geprueft = geprueft, stufe = stufe,
+                                                   trotzSperre = st.ohneSperre }
                                 return
                             end
                         end
                     end
                 end
             end
-            print("LivingRoads: Kein freier Strassenplatz fuer den Spawn gefunden (" .. tostring(geprueft) ..
-                " Stellen geprueft) - Laden am Shop-Platz")
+            -- Bis hierher kommt nur, wen auch die letzte Stufe nicht unterbringt. Der
+            -- Shop-Platz ist der schlechteste Ausgang, also als Warnung: sonst schluckt
+            -- der Log-Filter die Zeile und man sieht die Ursache erst mit Debug-Log.
+            print("LivingRoads: Warnung - kein freier Strassenplatz fuer den Spawn gefunden (" ..
+                tostring(geprueft) .. " Stellen geprueft), Laden am Shop-Platz." ..
+                " Zuverlaessiger: Spawnpunkt setzen (ESC > Einstellungen > Wegpunkte)")
         end
         schritt()
     end
@@ -3533,9 +3560,13 @@ function NachbarFelderManager:setzeLadepositionStrasse(data, entry)
         if sp.spawnpunktIdx ~= nil then
             print(string.format("LivingRoads: %s wird am Spawnpunkt WP%d geladen", wer, sp.spawnpunktIdx))
         else
+            local zusatz = ""
+            if sp.trotzSperre then
+                zusatz = " - trotz Sperre, es war kein freier Platz uebrig"
+            end
             print(string.format("LivingRoads: %s wird direkt an der KI-Strasse geladen (%.0f m vom Shop-Platz," ..
-                " freier Platz, Stufe %s, %d Stellen geprueft)", wer, sp.dist or 0, tostring(sp.stufe or "?"),
-                sp.geprueft or 0))
+                " freier Platz, Stufe %s, %d Stellen geprueft)%s", wer, sp.dist or 0, tostring(sp.stufe or "?"),
+                sp.geprueft or 0, zusatz))
         end
     end
     return true
@@ -3553,6 +3584,11 @@ NachbarFelderManager.LADEPLATZ_STUFEN = {
     { minD = 40,  maxD = 250, streng = true  },
     { minD = 250, maxD = 800, streng = true  },
     { minD = 40,  maxD = 250, streng = false },   -- lockere Rueckfall-Pruefung
+    -- Letzte Chance: auch gesperrte Plaetze wieder zulassen. Ein Platz, an dem einmal
+    -- ein Gespann haengen blieb, ist immer noch die bessere Wahl als der Shop-Platz --
+    -- dort stehen auf vielen Karten Deko-Fahrzeuge und Ausstellungsstuecke, zwischen
+    -- denen gar keiner wegkommt.
+    { minD = 40,  maxD = 800, streng = false, ohneSperre = true },
 }
 NachbarFelderManager.LADEPLATZ_MAX_PRUEFUNGEN = 150   -- je Stufe
 NachbarFelderManager.LADEPLATZ_GERADE_ABST    = { -20, -10, 10, 20 }   -- m entlang der Spur
@@ -3561,6 +3597,11 @@ NachbarFelderManager.LADEPLATZ_MAX_HOEHE      = 1.2   -- m Hoehenunterschied auf
 -- Sperrradius (m) um einen gescheiterten Ladeplatz. Kleiner waehlt die Suche oft einen Platz
 -- daneben auf demselben Strassenstueck, das die KI nicht erreicht (NotReachable).
 NachbarFelderManager.LADEPLATZ_SPERR_RADIUS   = 40
+-- Hoechstzahl gesperrter Ladeplaetze je Karte. Bei 40 m Radius je Eintrag deckt ein
+-- Dutzend schon den halben Ortsrand ab; ohne Grenze waechst die Liste weiter, bis die
+-- Suche nichts mehr findet und jedes Gespann auf dem Shop-Platz landet. Neue Sperren
+-- verdraengen deshalb die aeltesten.
+NachbarFelderManager.LADEPLATZ_SPERR_MAX      = 12
 -- Stillstand nach dem Start zaehlt als Fehlschlag des Ladeplatzes, wenn das Fahrzeug
 -- nach 30 s noch hoechstens so weit (m) davon entfernt steht
 NachbarFelderManager.LADEPLATZ_STILLSTAND_RADIUS = 25
@@ -3578,8 +3619,9 @@ NachbarFelderManager.HOEHE_UEBERKOPF          = 1.0   -- m; Treffer hoeher ueber
 -- Immer: nicht gesperrt, hinten noch Strasse, voraus kein Fahrzeug, Kasten 17 x 4 m frei.
 -- streng zusaetzlich: Strasse laeuft 20 m vor und hinter dem Punkt gerade weiter
 -- (keine Hofecke, keine Kurve), Fahrbahn eben, Kasten 30 x 5 m frei (Platz zum Losfahren).
-function NachbarFelderManager:getIstLadeplatzGut(sp, rx, rz, ry, h, streng)
-    if self:getIstSpawnPlatzGesperrt(rx, rz) then return false end
+-- ohneSperre = true: Sperrliste ueberspringen (letzte Suchstufe, siehe LADEPLATZ_STUFEN)
+function NachbarFelderManager:getIstLadeplatzGut(sp, rx, rz, ry, h, streng, ohneSperre)
+    if not ohneSperre and self:getIstSpawnPlatzGesperrt(rx, rz) then return false end
     local dx, dz = sp[3], sp[4]
     -- nichts ueber der Fahrbahn (Baumkrone, Dach) auf der Gespannlaenge, sonst wird
     -- das Fahrzeug oben abgesetzt und stuerzt
