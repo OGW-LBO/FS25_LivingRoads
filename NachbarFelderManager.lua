@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 193
+NachbarFelderManager.BUILD = 194
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -1855,6 +1855,52 @@ function NachbarFelderManager:applyFahrerBleibt(vehicle)
     end
 end
 
+-- Verkehrsfahrzeuge aus der letzten Sitzung entfernen. Die Mod speichert selbst nur
+-- Einstellungen, aber das Spiel schreibt alle Fahrzeuge der Helfer-Farm in den
+-- Spielstand. Nach dem Laden stehen sie wieder da - ohne Worker, also ohne Auftrag,
+-- bis jemand sie von Hand entfernt. Im HUD erscheinen sie als "Gemietet von", weil sie
+-- mit VehiclePropertyState.MISSION geladen werden, und gehoeren einer Farm, die in
+-- keiner Hofuebersicht auftaucht.
+-- Einmal je Sitzung und nur vor dem ersten eigenen Spawn: zu dem Zeitpunkt kann kein
+-- Fahrzeug dieser Sitzung dabei sein.
+function NachbarFelderManager:entferneAltlasten()
+    if self.altlastenGeprueft or g_currentMission == nil or g_time == nil then return end
+    if not g_currentMission:getIsServer() then return end
+    -- Beim ersten Durchlauf nur die Frist setzen: die Fahrzeuge aus dem Spielstand
+    -- stehen erst ein paar Sekunden spaeter in der Welt.
+    if self.altlastenAb == nil then
+        self.altlastenAb = g_time + NachbarFelderManager.ALTLASTEN_PRUEFUNG_MS
+        return
+    end
+    if g_time < self.altlastenAb then return end
+    self.altlastenGeprueft = true
+    -- getEffectiveFarmId statt self.farmId: die Helfer-Farm wird sonst erst beim
+    -- ersten eigenen Spawn bestimmt, und bis dahin waere hier nichts zu finden.
+    local fid = self:getEffectiveFarmId()
+    if fid == nil or fid == 0 or g_currentMission.vehicleSystem == nil then return end
+    local liste = g_currentMission.vehicleSystem.vehicles
+    if liste == nil then return end
+
+    -- erst sammeln, dann loeschen: waehrend des Loeschens aendert sich die Liste
+    local weg = {}
+    for _, v in pairs(liste) do
+        if type(v) == "table" and v.isDeleted ~= true and v.delete ~= nil
+           and v.getOwnerFarmId ~= nil and v:getOwnerFarmId() == fid then
+            weg[#weg + 1] = v
+        end
+    end
+    if #weg == 0 then return end
+
+    local namen = {}
+    for _, v in ipairs(weg) do
+        local fname = v.configFileName
+        namen[#namen + 1] = fname ~= nil and (string.match(fname, "[^/\\]+$") or fname) or "?"
+        v:delete()
+    end
+    print(string.format("LivingRoads: %d Fahrzeug(e) der letzten Sitzung entfernt (Farm %d): %s",
+        #weg, fid, table.concat(namen, ", ")))
+end
+
 -- Nachbar-Fahrzeuge (Besitzer = Helfer-Farm) auf Server und Client mit
 -- applyFahrerBleibt versehen. Prueft alle 2 s.
 function NachbarFelderManager:pruefeFahrerfiguren()
@@ -2053,6 +2099,7 @@ function NachbarFelderManager:update(dt)
     end
     -- Fahrerfiguren der Nachbar-Fahrzeuge bleiben sitzen (Server und Client)
     self:pruefeFahrerfiguren()
+    self:entferneAltlasten()
     -- Strassen-Stuetzpunkte vorberechnen, solange niemand online ist, damit die
     -- einmalige Rechenzeit keinen Spieler trifft. Ohne Splines nur ein Tabellen-Check.
     if self.roadSamples == nil and g_currentMission:getIsServer()
@@ -3683,6 +3730,10 @@ NachbarFelderManager.LADEPLATZ_SPERR_MAX      = 12
 -- sein (Build 188 hat deshalb gar nicht mehr gesperrt - mit der Folge, dass alle
 -- Fahrzeuge weiter auf demselben untauglichen Platz landeten). Drei verschiedene
 -- Fahrzeuge an derselben Stelle sind dagegen ein Befund.
+-- So lange (ms) nach dem Start wird auf Altlasten geprueft. Lang genug, damit die
+-- Fahrzeuge aus dem Spielstand in der Welt stehen, und deutlich vor dem ersten eigenen
+-- Spawn (firstSpawnDelaySecs, Standard 180 s).
+NachbarFelderManager.ALTLASTEN_PRUEFUNG_MS   = 30000
 NachbarFelderManager.STILLSTAND_BIS_SPERRE   = 3
 -- Umkreis (m), in dem Stillstaende als derselbe Platz gezaehlt werden
 NachbarFelderManager.STILLSTAND_ZAEHL_RADIUS = 20
