@@ -4,14 +4,14 @@
 > kann (Repository `FS25_NachbarFelder`, Datei `docs/PROJEKTSTAND.md`). Die Abschnitte darunter sind chronologisch gewachsen —
 > **ältere Teile sind teils überholt; im Zweifel gilt der jüngste Abschnitt am Ende.**
 >
-> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 195 (hier zuerst lesen, alles darunter ist Historie)**
+> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 196 (hier zuerst lesen, alles darunter ist Historie)**
 >
 > **Was die Mod heute ist**
 > - Anzeigename **„Lebendige Straßen“** (en Living Roads, fr Routes Vivantes). Mod-Name seit Build 179
 >   **`FS25_LivingRoads`** (ZIP `FS25_LivingRoads.zip`, Icon `icon_LivingRoads.dds`, `modSettings/FS25_LivingRoads/`,
 >   Log-Präfix `LivingRoads:`). Unverändert: Repository `FS25_NachbarFelder`, Lua-Dateien/Klassen `NachbarFelder*`,
 >   Spielstand-Datei `NachbarFelder.xml`, Aktionen `NF_*`, Dateinamen in modSettings (`NachbarFelder*.xml`), Konsolenbefehle
->   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 195`.
+>   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 196`.
 >   Die `descVersion` bleibt bewusst auf 113: kein ModHub mehr (Entscheidung 18.11.), und jede Anhebung
 >   sperrt Spieler mit älterem Patch aus (TestRunner 0.9.24 verlangt bereits wieder 116 — dem wird nicht
 >   mehr hinterhergezogen; sein descVersion-FAIL ist der einzige erwartete).
@@ -2575,3 +2575,41 @@ nichts zu entfernen war oder ob der Filter sie geschluckt hat.
 jetzt `"der letzten Sitzung entfernt"`.
 
 **Geprüft:** Vollparse aller sieben Dateien, TestRunner 0.9.24.
+
+---
+
+# ERGÄNZUNG 2026-11-27 — Build 196: kein Schlafplatz mitten im Weg
+
+Zwei Verkehrsfahrzeuge standen dicht nebeneinander am Wegrand und blockierten sich
+gegenseitig. Weder Wegheben noch Abwarten half — sie standen über eine Stunde.
+
+**Ursache.** Ein Fahrzeug, das die Waechterstufen 1 bis 3 durchlaufen hat, geht in den
+Pool: `sleepPatrolEntry` stoppt den Job und legt es da schlafen, wo es steht. Steht
+schon etwas in 25 m, versucht die Mod, es 25–150 m weiter auf die KI-Strasse zu
+setzen. Findet sie dort keinen freien Platz, lief es bisher auf `return` hinaus — das
+Fahrzeug schlief trotzdem ein, genau an der Stelle, an der es im Weg stand.
+
+Ab da ist es aus `self.vehicleType` heraus und damit von keinem Waechter mehr erfasst:
+kein Blockier-Check, keine Stufen, kein Aufraeumen. Es steht, bis der Server neu
+startet. Und beim Aufwecken faehrt es von genau dieser Stelle los — steht der andere
+noch davor, steckt es nach wenigen Metern wieder fest, Waechter, zurueck in den Pool,
+aufwecken, und das endlos.
+
+**Aenderung.** Die Platzsuche ist jetzt eine eigene Funktion `sucheSchlafplatz`:
+Standort frei (nichts in 25 m) → hier schlafen; Standort belegt, aber ein freier
+Strassenplatz da → dorthin versetzen; nirgends Platz → **nicht schlafen**. Im letzten
+Fall liefert `sleepPatrolEntry` false, und der Aufrufer loescht das Fahrzeug wie bisher
+bei vollem Pool. Lieber ein Fahrzeug weniger als eines, das dauerhaft im Weg steht.
+
+Die Pruefung laeuft vor dem Job-Stopp — bei false ist noch nichts angefasst.
+
+`wakePooledVehicle` legt denselben Massstab an: Der Schlafplatz kann waehrend des
+Schlafens zugestellt worden sein. Ist er frei oder raeumbar, faehrt das Fahrzeug los;
+sonst wird es entfernt, statt in die bekannte Schleife zu laufen.
+
+`NF_LOG_IMMER` kennt jetzt `"Schlafplatz"`. Versetzen und Entfernen stehen damit auch
+ohne Debug-Log im Log — sonst sucht man den Grund im Leeren, so wie diesmal.
+
+**Geprüft:** Vollparse aller sieben Dateien, sieben Mock-Faelle gegen die echte
+`sucheSchlafplatz` (freier Platz, belegt mit und ohne Ausweichplatz, Ausweichplatz
+selbst belegt, eigenes Fahrzeug, nil-Fahrzeug), TestRunner 0.9.24.

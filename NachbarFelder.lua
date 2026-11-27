@@ -12,7 +12,10 @@ local NF_LOG_IMMER = { "WARNUNG", "Warnung", "Fehler", "FEHLER", "fehlgeschlagen
                        -- der Umzug aus dem alten Ordner soll auch ohne Debug-Log zu sehen sein
                        "aus dem alten Ordner",
                        -- geloeschte Fahrzeuge gehoeren immer ins Log, auch ohne Debug-Log
-                       "der letzten Sitzung entfernt" }
+                       "der letzten Sitzung entfernt",
+                       -- Fahrzeuge, die wegen eines belegten Schlafplatzes versetzt oder
+                       -- entfernt werden: sonst sucht man den Grund im Leeren
+                       "Schlafplatz" }
 function NachbarFelderLog.print(msg)
     if NachbarFelderLog.debug then
         print(msg)
