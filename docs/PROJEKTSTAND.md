@@ -4,14 +4,14 @@
 > kann (Repository `FS25_NachbarFelder`, Datei `docs/PROJEKTSTAND.md`). Die Abschnitte darunter sind chronologisch gewachsen —
 > **ältere Teile sind teils überholt; im Zweifel gilt der jüngste Abschnitt am Ende.**
 >
-> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 188 (hier zuerst lesen, alles darunter ist Historie)**
+> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 189 (hier zuerst lesen, alles darunter ist Historie)**
 >
 > **Was die Mod heute ist**
 > - Anzeigename **„Lebendige Straßen“** (en Living Roads, fr Routes Vivantes). Mod-Name seit Build 179
 >   **`FS25_LivingRoads`** (ZIP `FS25_LivingRoads.zip`, Icon `icon_LivingRoads.dds`, `modSettings/FS25_LivingRoads/`,
 >   Log-Präfix `LivingRoads:`). Unverändert: Repository `FS25_NachbarFelder`, Lua-Dateien/Klassen `NachbarFelder*`,
 >   Spielstand-Datei `NachbarFelder.xml`, Aktionen `NF_*`, Dateinamen in modSettings (`NachbarFelder*.xml`), Konsolenbefehle
->   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 188`.
+>   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 189`.
 >   Die `descVersion` bleibt bewusst auf 113: kein ModHub mehr (Entscheidung 18.11.), und jede Anhebung
 >   sperrt Spieler mit älterem Patch aus (TestRunner 0.9.24 verlangt bereits wieder 116 — dem wird nicht
 >   mehr hinterhergezogen; sein descVersion-FAIL ist der einzige erwartete).
@@ -2242,3 +2242,81 @@ aller sieben Dateien, kein `pcall`/`collectgarbage`, Stil-Gegenprobe ohne Treffe
   gebaut.
 - **Der fehlende Fahrer im Screenshot** ist keine Störung: `Fahrerfiguren der NF-Fahrzeuge werden
   auf dem Server nicht geladen (fahrerfigurenAufServer=false)`. Das ist die Einstellung des Users.
+
+---
+
+# ERGÄNZUNG 2026-11-27 — Build 189: wo `startJob` abbricht
+
+## Build 188 im Feld, 18 Minuten (16:38–16:56)
+
+| | Build 187 (16:19) | Build 188 (16:38–16:56) |
+|---|---|---|
+| GOTO-Starts | 3 beim ersten Fahrzeug | 27 |
+| davon mit Agent und Job | 0 | 19 (70 %) |
+| davon ohne Agent | 3 | 8 (30 %) |
+| erreichte Ziele | 0 | **11** |
+| Stillstände (30 s) | mehrere | 7 |
+| sofort abgewiesen | 1 | 2 |
+| **neue Ladeplatz-Sperren** | 2 | **0** |
+
+Die Mod fährt wieder: elf abgeschlossene Aufträge, Fahrzeiten von 28 s bis 248 s, Hops zählen
+sauber herunter. Und die Sperrliste wächst nicht mehr — der neue Zweig greift nachweislich:
+
+```
+16:47:38 Ladeplatz-Pruefung (steht nach dem Start still): steht 0 m vom Ladeplatz x=-376 z=38
+16:47:38 Stillstand am Ladeplatz x=-376 z=38 - Platz bleibt frei, das Navmesh war vor dem Laden befahrbar
+```
+
+## Die Navmesh-Hypothese ist widerlegt
+
+In **allen 27** Messungen steht `Navmesh frei` — auch in jeder einzelnen, bei der kein Agent
+entsteht. Die Prüfung aus Build 188 hält schlechte Plätze fern und bleibt drin, aber sie war
+nicht die Ursache der stehenden Fahrzeuge. Ebenso wenig der Platz, das Anbaugerät (ein
+Einzelfahrzeug ohne Gerät fuhr um 16:43 einwandfrei los) oder eine Blockade.
+
+## Was der Log stattdessen hergibt
+
+Der Abstand zwischen `GOTO Start` und der Diagnose danach trennt die Fälle ohne Überschneidung:
+
+```
+mit Agent : 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 5 ms
+ohne Agent: 0, 0, 0, 1, 1, 1, 1, 1 ms
+```
+
+Wo kein Agent entsteht, kostet `aiSystem:startJob` keine messbare Zeit, und
+`getNumActiveJobs()` steigt nicht. `AISystem:startJobInternal` hängt den Job unbedingt an
+`activeJobs` — bleibt die Zahl gleich, bricht `startJob` davor ab, und dann wird auch
+`createAgent` nie erreicht (`AIJobGoTo:start` ruft es erst nach `superClass().start`).
+
+Die beiden `NotReachable`-Fälle nach 55 und 69 ms sind etwas anderes: dort entsteht der Agent,
+der Auftrag läuft an, und das **Ziel** ist nicht erreichbar.
+
+## Build 189: eine Messung, kein Eingriff
+
+Um `startJob` herum wird der Job-Zähler verglichen. Steigt er nicht, geht eine Zeile ins
+Debug-Log, die zeigt, wie weit die Kette kam — `AIJob:start` setzt der Reihe nach:
+
+1. `jobId` (in `AISystem:startJob`, allererste Anweisung)
+2. `helperIndex` — direkt nach `g_helperManager:getRandomHelper()`
+3. `startedFarmId`
+4. `isRunning`
+5. Fahrzeug am Auftrag — ohne das ruft `AIJobGoTo:start` kein `createAgent`
+
+Der erste Wert, der `nil` ist, markiert die Abbruchstelle. Dazu die Zahl der freien Helfer:
+`HelperManager:getRandomHelper` greift mit `math.random(1, #availableHelpers)` blind in die
+Liste, bei leerer Liste bricht schon `math.random` ab — noch vor allem anderen. Im
+Spielquelltext ruft übrigens niemand `useHelper`/`releaseHelper`, die Liste sollte also voll
+bleiben; eine Fremd-Mod könnte das aber ändern, und genau deshalb steht die Zahl mit in der
+Zeile.
+
+```
+[TRAFFIC] startJob ohne Wirkung: Jobs 2->2 | jobId 47 | helperIndex nil | startedFarmId nil |
+isRunning nil | Fahrzeug am Auftrag NEIN | freie Helfer 10 (patrolId=-3)
+```
+
+**Tests (lupa, der Messblock woertlich aus der ausgelieferten Datei geschnitten):** startJob mit
+Wirkung → keine Meldung; ohne Wirkung → genau eine Zeile mit allen sieben Werten; früher
+Abbruch → `helperIndex nil`, `isRunning nil`, `Fahrzeug am Auftrag NEIN`; leere Helferliste
+→ `freie Helfer 0`; ohne `g_helperManager` und ohne `getNumActiveJobs` läuft es still durch
+statt zu stürzen. 16 von 16. Vollparse, kein `pcall`/`collectgarbage`, Stil-Gegenprobe,
+TestRunner 0.9.24.
