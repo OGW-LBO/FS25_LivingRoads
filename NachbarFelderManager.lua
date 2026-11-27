@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 190
+NachbarFelderManager.BUILD = 191
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -941,8 +941,12 @@ function NachbarFelderManager:loadMap()
         (g_currentMission:getIsServer() and "SERVER" or "CLIENT") ..
         " (Build " .. tostring(NachbarFelderManager.BUILD) .. ")")
 
-    -- Einstellungsseite nur mit Spieler (Client oder SP)
-    if not g_currentMission:getIsServer() or g_currentMission.isMasterUser then
+    -- Einstellungsseite nur, wo es eine Oberflaeche gibt. Auf dem Dedicated Server
+     -- ist g_client nil und es gibt kein InGameMenu: die Seite lief dort trotzdem an
+     -- (isMasterUser ist auf dem Server true) und warf beim Speichern zwei Script-Fehler
+     -- in jedes Server-Log. Wer die Einstellungen aendern darf, regelt updateUiElements
+     -- weiterhin ueber isAdmin.
+    if g_client ~= nil then
         if misssionSettingsPage == nil then
             misssionSettingsPage = NachbarFelderSettingsPage.new(self)
             misssionSettingsPage:init()

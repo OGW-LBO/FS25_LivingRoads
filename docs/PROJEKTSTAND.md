@@ -4,14 +4,14 @@
 > kann (Repository `FS25_NachbarFelder`, Datei `docs/PROJEKTSTAND.md`). Die Abschnitte darunter sind chronologisch gewachsen —
 > **ältere Teile sind teils überholt; im Zweifel gilt der jüngste Abschnitt am Ende.**
 >
-> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 190 (hier zuerst lesen, alles darunter ist Historie)**
+> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 191 (hier zuerst lesen, alles darunter ist Historie)**
 >
 > **Was die Mod heute ist**
 > - Anzeigename **„Lebendige Straßen“** (en Living Roads, fr Routes Vivantes). Mod-Name seit Build 179
 >   **`FS25_LivingRoads`** (ZIP `FS25_LivingRoads.zip`, Icon `icon_LivingRoads.dds`, `modSettings/FS25_LivingRoads/`,
 >   Log-Präfix `LivingRoads:`). Unverändert: Repository `FS25_NachbarFelder`, Lua-Dateien/Klassen `NachbarFelder*`,
 >   Spielstand-Datei `NachbarFelder.xml`, Aktionen `NF_*`, Dateinamen in modSettings (`NachbarFelder*.xml`), Konsolenbefehle
->   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 190`.
+>   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 191`.
 >   Die `descVersion` bleibt bewusst auf 113: kein ModHub mehr (Entscheidung 18.11.), und jede Anhebung
 >   sperrt Spieler mit älterem Patch aus (TestRunner 0.9.24 verlangt bereits wieder 116 — dem wird nicht
 >   mehr hinterhergezogen; sein descVersion-FAIL ist der einzige erwartete).
@@ -2386,3 +2386,48 @@ Host/Einzelspieler → Figuren an; `true` erzwingt sie auf dem Dedi, `false` sch
 ab. Wegpunkte und Server-Konfig werden weiter übernommen, Ladeplatz-Sperren nicht mehr, und eine
 vorhandene Datei im neuen Ordner hat immer Vorrang. 8 von 8. Vollparse aller sieben Dateien,
 kein `pcall`/`collectgarbage`, Stil-Gegenprobe, TestRunner 0.9.24.
+
+---
+
+# ERGÄNZUNG 2026-11-27 — Build 191: Einstellungsseite nicht mehr auf dem Dedicated Server
+
+**Anlass:** Beim Prüfen des Server-Logs nach dem Neustart auf Build 190 fielen zwei
+Script-Fehler auf, direkt nach `loadMap`:
+
+```
+Script error: 'setXMLBool': Argument 2 has wrong type. Expected: Bool. Actual: Nil
+  =NachbarFelderSettingsPage.lua:291 saveToXML
+  =NachbarFelderSettingsPage.lua:144 updateUiElements
+  =NachbarFelderSettingsPage.lua:61  init
+  =NachbarFelderManager.lua:948      loadMap
+Script error: 'setXMLInt': Argument 2 has wrong type. Expected: Int. Actual: Nil
+```
+
+**Nicht neu.** `NachbarFelderSettingsPage.lua` wurde seit Build 182 nicht geändert und in den
+Builds 188–190 gar nicht berührt (`git diff --stat` leer). Die Fehler standen in jedem
+Server-Log; wir haben beim Auswerten immer auf `LivingRoads:` gefiltert und sie deshalb nie
+gesehen. Ein Fund als Nebenprodukt der Suche nach den stehenden Fahrzeugen.
+
+**Ursache:** Die Bedingung in `loadMap` lautete
+
+```lua
+if not g_currentMission:getIsServer() or g_currentMission.isMasterUser then
+```
+
+Auf einem Dedicated Server ist `getIsServer()` true **und** `isMasterUser` true — die Seite
+wurde dort also angelegt, obwohl es kein `InGameMenu` und keine Oberfläche gibt. Beim
+anschließenden `saveToXML` fehlten die Werte, und `setXMLBool`/`setXMLInt` brechen bei `nil`
+ab.
+
+**Build 191 — zwei Netze:**
+
+- Die Seite entsteht nur noch, wo es eine Oberfläche gibt: `if g_client ~= nil then`. Das ist
+  dasselbe Merkmal, das die Mod an anderer Stelle schon für den Dedicated Server nutzt (Hilfe
+  laden, Karten-Hook). Wer die Einstellungen ändern darf, regelt `updateUiElements` weiterhin
+  über `isAdmin` — daran ändert sich nichts.
+- `saveToXML` nimmt die Werte über ein lokales `mgr = self.NachbarFelderManager or {}` mit
+  Standardwerten (`mgr.active ~= false`, `mgr.MAX_ASSISTANT_WORKERS or 12`, ...). Bricht eine
+  Zeile mit `nil` ab, fehlt sonst der ganze Rest der Datei.
+
+**Tests:** Vollparse aller sieben Dateien, kein `pcall`/`collectgarbage`, Stil-Gegenprobe,
+TestRunner 0.9.24.
