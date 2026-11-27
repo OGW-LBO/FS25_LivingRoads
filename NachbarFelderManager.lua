@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 185
+NachbarFelderManager.BUILD = 186
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -3968,9 +3968,18 @@ function NachbarFelderManager:driveToField(vehicle, fieldId, x, y, z, angleSD)
     local nfWEntry = self.vehicleType[fieldId]
     local nfW = nfWEntry ~= nil and nfWEntry.NachbarFelderWorker or nil
     if nfW ~= nil and job.stop ~= nil then
-        local origStop = job.stop
+        local origStop  = job.stop
+        local startZeit = g_time
         job.stop = function(jSelf, aiMessage)
-            nfW.lastStopMsg = nfAIMessageName(aiMessage)
+            local grund = nfAIMessageName(aiMessage)
+            nfW.lastStopMsg = grund
+            -- Der Grund wurde bisher nur gemerkt, nie geschrieben: im Log stand
+            -- deshalb kein Wort darueber, warum ein Auftrag endet. Die Laufzeit
+            -- trennt die Sofort-Abweisung (wenige ms, an der Fahrzeugposition
+            -- liegt kein Navmesh) vom echten Pfadfehler nach der Suche.
+            self:log(2, string.format(
+                "LivingRoads: [TRAFFIC] Auftrag endet nach %d ms: %s (patrolId=%s)",
+                g_time - startZeit, tostring(grund or "ohne Meldung"), tostring(fieldId)))
             return origStop(jSelf, aiMessage)
         end
     end
@@ -4517,6 +4526,13 @@ function NachbarFelderManager:getVehicleAiDiag(veh)
         end
     end
     add("Job " .. jobName)
+    -- getJob() haengt am Fahrzeug, die Zahl am System: steht hier "keiner" und
+    -- trotzdem laufen Jobs, wurde der Auftrag gestartet, nur nicht am Fahrzeug
+    -- vermerkt. Bei 0 ist er nie angekommen.
+    local ais = g_currentMission ~= nil and g_currentMission.aiSystem or nil
+    if ais ~= nil and ais.getNumActiveJobs ~= nil then
+        add("Jobs im System " .. tostring(ais:getNumActiveJobs()))
+    end
 
     return table.concat(t, " | ")
 end
