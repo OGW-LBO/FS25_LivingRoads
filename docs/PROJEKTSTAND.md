@@ -4,14 +4,14 @@
 > kann (Repository `FS25_NachbarFelder`, Datei `docs/PROJEKTSTAND.md`). Die Abschnitte darunter sind chronologisch gewachsen —
 > **ältere Teile sind teils überholt; im Zweifel gilt der jüngste Abschnitt am Ende.**
 >
-> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 194 (hier zuerst lesen, alles darunter ist Historie)**
+> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 195 (hier zuerst lesen, alles darunter ist Historie)**
 >
 > **Was die Mod heute ist**
 > - Anzeigename **„Lebendige Straßen“** (en Living Roads, fr Routes Vivantes). Mod-Name seit Build 179
 >   **`FS25_LivingRoads`** (ZIP `FS25_LivingRoads.zip`, Icon `icon_LivingRoads.dds`, `modSettings/FS25_LivingRoads/`,
 >   Log-Präfix `LivingRoads:`). Unverändert: Repository `FS25_NachbarFelder`, Lua-Dateien/Klassen `NachbarFelder*`,
 >   Spielstand-Datei `NachbarFelder.xml`, Aktionen `NF_*`, Dateinamen in modSettings (`NachbarFelder*.xml`), Konsolenbefehle
->   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 194`.
+>   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 195`.
 >   Die `descVersion` bleibt bewusst auf 113: kein ModHub mehr (Entscheidung 18.11.), und jede Anhebung
 >   sperrt Spieler mit älterem Patch aus (TestRunner 0.9.24 verlangt bereits wieder 116 — dem wird nicht
 >   mehr hinterhergezogen; sein descVersion-FAIL ist der einzige erwartete).
@@ -2560,3 +2560,18 @@ kein `pcall`/`collectgarbage`, Stil-Gegenprobe, TestRunner 0.9.24.
 nur vor dem ersten Spawn. Echte Missionsfahrzeuge des Spiels gehören anderen Farmen und
 bleiben unberührt. Ein laufendes Aufräumen wäre gefährlich: Es träfe die eigenen
 Fahrzeuge mitten im Betrieb.
+
+---
+
+# ERGÄNZUNG 2026-11-27 — Build 195: Lösch-Meldung kommt durch den Log-Filter
+
+Build 194 entfernt beim Start die Verkehrsfahrzeuge der letzten Sitzung und schreibt dazu
+eine Zeile. Die lief aber über `NachbarFelderLog.print` und enthielt kein Wort aus
+`NF_LOG_IMMER` — ohne eingeschaltetes Debug-Log war sie also nicht zu sehen. Beim ersten
+Serverlauf mit Build 194 (19:02) fehlte sie prompt, und es war nicht zu unterscheiden, ob
+nichts zu entfernen war oder ob der Filter sie geschluckt hat.
+
+**Eine Mod, die Fahrzeuge löscht, muss das immer ins Log schreiben.** `NF_LOG_IMMER` kennt
+jetzt `"der letzten Sitzung entfernt"`.
+
+**Geprüft:** Vollparse aller sieben Dateien, TestRunner 0.9.24.
