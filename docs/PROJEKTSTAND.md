@@ -4,14 +4,14 @@
 > kann (Repository `FS25_NachbarFelder`, Datei `docs/PROJEKTSTAND.md`). Die Abschnitte darunter sind chronologisch gewachsen —
 > **ältere Teile sind teils überholt; im Zweifel gilt der jüngste Abschnitt am Ende.**
 >
-> **ARBEITSGRUNDLAGE — Stand 2026-11-22, Build 185 (hier zuerst lesen, alles darunter ist Historie)**
+> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 186 (hier zuerst lesen, alles darunter ist Historie)**
 >
 > **Was die Mod heute ist**
 > - Anzeigename **„Lebendige Straßen“** (en Living Roads, fr Routes Vivantes). Mod-Name seit Build 179
 >   **`FS25_LivingRoads`** (ZIP `FS25_LivingRoads.zip`, Icon `icon_LivingRoads.dds`, `modSettings/FS25_LivingRoads/`,
 >   Log-Präfix `LivingRoads:`). Unverändert: Repository `FS25_NachbarFelder`, Lua-Dateien/Klassen `NachbarFelder*`,
 >   Spielstand-Datei `NachbarFelder.xml`, Aktionen `NF_*`, Dateinamen in modSettings (`NachbarFelder*.xml`), Konsolenbefehle
->   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 185`.
+>   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 186`.
 >   Die `descVersion` bleibt bewusst auf 113: kein ModHub mehr (Entscheidung 18.11.), und jede Anhebung
 >   sperrt Spieler mit älterem Patch aus (TestRunner 0.9.24 verlangt bereits wieder 116 — dem wird nicht
 >   mehr hinterhergezogen; sein descVersion-FAIL ist der einzige erwartete).
@@ -2055,3 +2055,55 @@ Basisspiel: angemeldet sind dort nur besetzte, fahrende Fahrzeuge, abgestellte n
 die Fahrbahn, können sie dabei durch das stehende Fahrzeug clippen (Vanilla-Verhalten bei
 abgestellten Fahrzeugen). Beim Losfahren bremsen sie wieder. Prüfungen: Strukturcheck +
 lupa-Vollparse OK, ZIP 20 Dateien.
+
+---
+
+# ERGÄNZUNG 2026-11-27 — Build 186: Abbruchgrund der Aufträge im Log
+
+Der User meldete am 25.11., ein Gespann fahre „gefühlt seit einer Ewigkeit seine Runden“. Ein
+Mitschnitt mit Debug-Log vom 27.11. (13:45–14:03, Build 185 auf dem Server) zeigt ein anderes Bild
+als vermutet.
+
+**Die Hop-Zählung arbeitet korrekt.** Fahrzeug `-1` geht sauber 19 → 18 → 17 → 16 → 15 → 14 → 13
+durch. Die zuvor vermutete Endlosschleife (Zähler sinkt nur beim Parken, Patrouillenfahrten ohne
+Zeitgrenze) war **nicht** die Ursache.
+
+**Gemessen in 17 Minuten:**
+
+| | |
+|---|---|
+| normale Hops | 8 |
+| Rettungseingriffe (Stufe 1/2/3) | 19 |
+| GOTO-Starts mit Agent und Job | 15 |
+| GOTO-Starts ohne Agent | 16 |
+
+Bei den elf Stillständen steht nach 30 Sekunden neunmal `Agent NEIN | startbar true | Job keiner`,
+zweimal `Agent ja | Job aktiv | 0.0 km/h`. Die Fahrzeuge stehen 200–600 m vor einem freien Ziel,
+fahrbereit, mit Sprit, ohne Schaden — und ohne Auftrag. Danach greift der Wächter, vergibt ein
+neues Ziel, und es beginnt von vorn. Das erklärt den Eindruck des endlosen Kreisens: mehr Zeit mit
+Steckenbleiben und Zielwechseln als mit Fahren.
+
+**Warum der Grund fehlte.** Der `job.stop`-Wrapper in `driveToField` merkte sich die AIMessage in
+`nfW.lastStopMsg` für den Worker, schrieb sie aber nie ins Log. Im Mitschnitt stand deshalb keine
+Zeile darüber, warum die Aufträge enden.
+
+**Build 186 — zwei Messpunkte, kein geändertes Verhalten:**
+- Der Wrapper schreibt den Grund samt Laufzeit auf Debug-Stufe:
+  `[TRAFFIC] Auftrag endet nach 63 ms: AIMessageErrorNotReachable (patrolId=-2)`.
+  Die Laufzeit trennt die Sofort-Abweisung (wenige ms, an der Fahrzeugposition liegt kein
+  Navmesh-Knoten) vom echten Pfadfehler nach einer Suche von ein bis mehreren Sekunden.
+  `AISystem:stopJobInternal` ruft immer `job:stop`, der Wrapper erfasst also jeden Abbruch.
+- `getVehicleAiDiag` nennt zusätzlich `Jobs im System` (`aiSystem:getNumActiveJobs()`). `getJob()`
+  hängt am Fahrzeug, die Zahl am System: steht dort `keiner`, während Jobs laufen, wurde der
+  Auftrag gestartet und nur nicht am Fahrzeug vermerkt; bei 0 ist er nie angekommen.
+
+**Nächster Schritt:** zweiter Mitschnitt mit Debug-Log. Kommt zu jedem `Job keiner` eine
+`Auftrag endet`-Zeile, steht der Grund fest. Kommt keine, wurde der Auftrag nie gestartet — dann
+weiter bei `aiSystem:startJob`.
+
+**Geprüft:** Vollparse aller sieben Dateien, kein `pcall`/`collectgarbage`, Stil-Gegenprobe ohne
+Treffer, TestRunner 0.9.24 14 von 15 (einziger FAIL die descVersion 113, bleibt bewusst so).
+
+**Nebenbei aufgefallen** (nicht geändert): Der User hat während des Mitschnitts ab 13:56 sieben
+Wegpunkte gesetzt, die Zielliste hat sich also mitten im Lauf geändert. Und um 14:02 meldete ein
+Fahrzeug „Schlafplatz belegt, kein freier Strassenplatz in der Nähe — Fahrzeug bleibt stehen“.
