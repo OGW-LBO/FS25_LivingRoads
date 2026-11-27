@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 189
+NachbarFelderManager.BUILD = 190
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -135,7 +135,9 @@ function NachbarFelderManager.new()
     self.spawnLookAt    = nil       -- Cache für die Spawn-Blickrichtung {x=,z=,quelle=}
     self.trafficPool = {}           -- schlafende Patrol-Fahrzeuge
     self.poolSize    = 6            -- max. schlafende Fahrzeuge, 0 = Pool aus
-    self.fahrerfigurenAufServer = true  -- false = auf dem Server keine Fahrerfiguren
+    -- nil = automatisch (Dedicated Server ohne Figuren, Host und Einzelspieler mit),
+    -- true/false in der Server-Konfig erzwingt es. Siehe getFahrerfigurenLaden.
+    self.fahrerfigurenAufServer = nil
     self.spielverkehrAnmelden   = true  -- beim Spielverkehr anmelden, damit Autos bremsen
     self.rueckwaertsPlanen      = false -- standardmäßig aus, führte zu vielen sofort abgewiesenen Fahrten
     self.dayRhythm      = true      -- Verkehrsdichte folgt der Uhrzeit
@@ -711,7 +713,9 @@ function NachbarFelderManager:loadServerConfig()
                 setXMLFloat(xf, root .. ".parkTimeFactor",        1.0)
                 setXMLInt(xf, root .. ".poolSize",                6)
                 setXMLInt(xf, root .. ".aufraeumenMinTage",       NachbarFelderManager.AUFRAEUMEN_MIN_TAGE)
-                setXMLBool(xf, root .. ".fahrerfigurenAufServer", true)
+                -- auto = Dedicated Server ohne Figuren, Host und Einzelspieler mit.
+                -- true oder false erzwingt es.
+                setXMLString(xf, root .. ".fahrerfigurenAufServer", "auto")
                 setXMLBool(xf, root .. ".rueckwaertsPlanen",      false)
                 setXMLBool(xf, root .. ".spielverkehrAnmelden",   true)
                 setXMLBool(xf, root .. ".dayRhythm",              true)
@@ -790,10 +794,21 @@ function NachbarFelderManager:loadServerConfig()
         self.spawnBereichRadius = readInt("spawnBereichRadius",
             self.spawnBereichRadius or 25, 0, 200)
 
-        -- false nur auf einem Dedicated Server: auf einem Spieler-Host säßen
-        -- für diesen Spieler sonst keine Fahrer in den Fahrzeugen.
-        self.fahrerfigurenAufServer = readBool("fahrerfigurenAufServer",
-            self.fahrerfigurenAufServer ~= false)
+        -- "auto" (oder fehlender Eintrag) laesst getFahrerfigurenLaden entscheiden.
+        -- true erzwingt Figuren auch auf dem Dedicated Server, false schaltet sie
+        -- auch auf einem Spieler-Host ab - dann sieht der Host selbst keine mehr.
+        -- Als String gelesen, damit alte Konfigs mit true/false weiter passen.
+        local ff = getXMLString(xf, root .. ".fahrerfigurenAufServer")
+        if ff ~= nil then
+            ff = string.lower(ff)
+            if ff == "true" then
+                self.fahrerfigurenAufServer = true
+            elseif ff == "false" then
+                self.fahrerfigurenAufServer = false
+            else
+                self.fahrerfigurenAufServer = nil
+            end
+        end
 
         -- Rückwärtsplanen, nur für Fahrzeuge ohne Anbaugerät
         self.rueckwaertsPlanen = readBool("rueckwaertsPlanen", self.rueckwaertsPlanen ~= false)
@@ -836,7 +851,8 @@ function NachbarFelderManager:loadServerConfig()
             " parkFaktor=" .. tostring(self.parkTimeFactor or 1) ..
             " poolSize=" .. tostring(self.poolSize) ..
             " aufraeumenMinTage=" .. tostring(self.aufraeumenMinTage or NachbarFelderManager.AUFRAEUMEN_MIN_TAGE) ..
-            " fahrerfigurenAufServer=" .. tostring(self.fahrerfigurenAufServer ~= false) ..
+            " fahrerfiguren=" .. (self.fahrerfigurenAufServer == nil and "auto" or
+                tostring(self.fahrerfigurenAufServer ~= false)) ..
             " rueckwaertsPlanen=" .. tostring(self.rueckwaertsPlanen ~= false) ..
             " spielverkehrAnmelden=" .. tostring(self.spielverkehrAnmelden ~= false) ..
             " dayRhythm=" .. tostring(self.dayRhythm) ..
@@ -1853,15 +1869,27 @@ function NachbarFelderManager:pruefeFahrerfiguren()
     end
 end
 
+-- Sollen auf diesem Rechner Fahrerfiguren geladen werden?
+-- Ohne Vorgabe entscheidet die Art des Servers: Auf einem Dedicated Server gibt es
+-- keinen lokalen Spieler (g_client ist nil) und es wird nichts gezeichnet - die Figur
+-- waere reine Ladezeit. Auf einem Spieler-Host und im Einzelspieler saesse sonst
+-- niemand in den Fahrzeugen, dort bleiben sie an.
+function NachbarFelderManager:getFahrerfigurenLaden()
+    if self.fahrerfigurenAufServer == nil then
+        return g_client ~= nil
+    end
+    return self.fahrerfigurenAufServer ~= false
+end
+
 -- Fahrerfigur eines NF-Fahrzeugs auf dem Server weglassen
--- (nur mit fahrerfigurenAufServer=false).
+-- (automatisch auf dem Dedicated Server, sonst nur mit fahrerfigurenAufServer=false).
 -- Das Spiel laedt die Figur bei jedem KI-Start neu (Enterable:setVehicleCharacter).
 -- Auf dem Dedicated Server kostet das Ladezeit am Stueck, die alle Spieler trifft,
 -- obwohl dort nichts gezeichnet wird. Die Figur geht nicht uebers Netz
 -- (Enterable:onWriteStream schickt keinen Figurenstil), die Clients bauen ihre
 -- eigene. Das Ueberschreiben pro Fahrzeug greift auch fuer setRandomVehicleCharacter.
 function NachbarFelderManager:applyServerDriverFigure(vehicle)
-    if self.fahrerfigurenAufServer ~= false then return end
+    if self:getFahrerfigurenLaden() then return end
     if g_currentMission == nil or not g_currentMission:getIsServer() then return end
     if vehicle == nil or vehicle.spec_enterable == nil or vehicle.setVehicleCharacter == nil then return end
     if vehicle.nf_keineFigur then return end
@@ -1869,8 +1897,12 @@ function NachbarFelderManager:applyServerDriverFigure(vehicle)
     vehicle.setVehicleCharacter = function() end
     if not self.figurHinweisGezeigt then
         self.figurHinweisGezeigt = true
-        print("LivingRoads: Fahrerfiguren der NF-Fahrzeuge werden auf dem Server nicht geladen" ..
-            " (fahrerfigurenAufServer=false) - bitte pruefen, ob auf den Clients weiter Fahrer sitzen")
+        local warum = "automatisch erkannt: Dedicated Server"
+        if self.fahrerfigurenAufServer ~= nil then
+            warum = "fahrerfigurenAufServer=false"
+        end
+        print("LivingRoads: Fahrerfiguren der NF-Fahrzeuge werden auf dem Server nicht geladen (" ..
+            warum .. ") - auf den Clients sitzen weiter Fahrer")
     end
 end
 

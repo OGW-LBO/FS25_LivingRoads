@@ -4,14 +4,14 @@
 > kann (Repository `FS25_NachbarFelder`, Datei `docs/PROJEKTSTAND.md`). Die Abschnitte darunter sind chronologisch gewachsen —
 > **ältere Teile sind teils überholt; im Zweifel gilt der jüngste Abschnitt am Ende.**
 >
-> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 189 (hier zuerst lesen, alles darunter ist Historie)**
+> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 190 (hier zuerst lesen, alles darunter ist Historie)**
 >
 > **Was die Mod heute ist**
 > - Anzeigename **„Lebendige Straßen“** (en Living Roads, fr Routes Vivantes). Mod-Name seit Build 179
 >   **`FS25_LivingRoads`** (ZIP `FS25_LivingRoads.zip`, Icon `icon_LivingRoads.dds`, `modSettings/FS25_LivingRoads/`,
 >   Log-Präfix `LivingRoads:`). Unverändert: Repository `FS25_NachbarFelder`, Lua-Dateien/Klassen `NachbarFelder*`,
 >   Spielstand-Datei `NachbarFelder.xml`, Aktionen `NF_*`, Dateinamen in modSettings (`NachbarFelder*.xml`), Konsolenbefehle
->   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 189`.
+>   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 190`.
 >   Die `descVersion` bleibt bewusst auf 113: kein ModHub mehr (Entscheidung 18.11.), und jede Anhebung
 >   sperrt Spieler mit älterem Patch aus (TestRunner 0.9.24 verlangt bereits wieder 116 — dem wird nicht
 >   mehr hinterhergezogen; sein descVersion-FAIL ist der einzige erwartete).
@@ -2320,3 +2320,69 @@ Abbruch → `helperIndex nil`, `isRunning nil`, `Fahrzeug am Auftrag NEIN`; leer
 → `freie Helfer 0`; ohne `g_helperManager` und ohne `getNumActiveJobs` läuft es still durch
 statt zu stürzen. 16 von 16. Vollparse, kein `pcall`/`collectgarbage`, Stil-Gegenprobe,
 TestRunner 0.9.24.
+
+---
+
+# ERGÄNZUNG 2026-11-27 — Build 190: Fahrerfiguren automatisch, Sperrliste wird nicht mehr geerbt
+
+## Die eigentliche Ursache lag in einer anderen Mod
+
+Build 189 hat sie gefunden. `FS25_FarmEconomy` (HelferLohn.lua) überschreibt
+`AISystem.startJob` und gibt `nil` zurück, wenn die Zufalls-Verfügbarkeit „kein Helfer zu
+diesem Lohn“ würfelt — `superFunc` wird dann nie gerufen, die echte `startJob` läuft nicht.
+Gemessen am 27.11., 17:18–17:22:
+
+```
+[TRAFFIC] startJob ohne Wirkung: Jobs 1->1 | jobId nil | helperIndex nil | startedFarmId nil |
+isRunning nil | Fahrzeug am Auftrag ja | freie Helfer 9 (patrolId=-2)
+```
+
+`jobId nil` ist der Beweis: `job:setId(...)` ist die erste Anweisung in `AISystem:startJob`.
+
+HelferLohn hat für diesen Fall sogar eine Ausnahme (`isHumanFarm` prüft
+`g_NachbarFelderManager.farmId == farmId`), die aber nie greifen konnte: **Jede Mod hat in FS25
+ihre eigene Lua-Umgebung.** `g_NachbarFelderManager` wird hier gesetzt und ist von FarmEconomy
+aus `nil` — derselbe Fallstrick wie bei `g_precisionFarming`. Behoben in FarmEconomy 1.3.0.1
+(`HelferLohn.getLivingRoads()` sucht über `_G["FS25_LivingRoads"]`, Rückfall
+`_G["FS25_NachbarFelder"]`).
+
+Dass es monatelang unbemerkt blieb, liegt an der Meldung: Sie ging an die leere Helfer-Farm,
+und `zeigeMeldung` filtert auf die eigene Farm des Spielers. Niemand hat sie je gesehen.
+
+**Verworfene Spuren, zur Erinnerung:** Ladeplatz, Navmesh, Anbaugerät, Hop-Zähler, Deko-Fahrzeug
+am Shop. Alle plausibel, alle falsch — weil ein Zufallswürfel kein Muster hat. Die Navmesh-Prüfung
+aus Build 188 bleibt trotzdem drin: Sie hält Plätze fern, auf denen die KI nicht navigieren kann,
+und kostet nichts.
+
+## Build 190 — zwei Dinge, die aus der Suche gelernt sind
+
+**1. Fahrerfiguren entscheiden sich selbst.** `fahrerfigurenAufServer` war ein Bool mit Standard
+`true`, den man auf jedem Dedicated Server von Hand auf `false` stellen musste — sonst lädt das
+Spiel bei jedem KI-Start eine Figur, die dort niemand sieht. Jetzt gibt es drei Zustände:
+
+```lua
+function NachbarFelderManager:getFahrerfigurenLaden()
+    if self.fahrerfigurenAufServer == nil then
+        return g_client ~= nil        -- Dedicated Server: kein lokaler Spieler
+    end
+    return self.fahrerfigurenAufServer ~= false
+end
+```
+
+Der Konfigwert ist jetzt ein String: `auto` (Standard), `true` oder `false`. Als String gelesen,
+damit vorhandene Konfigs mit `true`/`false` weiter passen. Die Log-Zeile nennt den Grund:
+`(automatisch erkannt: Dedicated Server)` oder `(fahrerfigurenAufServer=false)`.
+
+**2. Die Ladeplatz-Sperren werden nicht mehr aus dem alten Ordner geerbt.**
+`NachbarFelderLesePfad` holt Dateien aus `modSettings/FS25_NachbarFelder/`, wenn im neuen Ordner
+keine liegt — gedacht für Wegpunkte und Einstellungen bei der Umbenennung. Die Liste untauglicher
+Ladeplätze hängt aber an der Karte, nicht an der Mod. Der User hat sie dreimal gelöscht und sie
+kam jedes Mal zurück, weil die Mod sie aus dem alten Ordner nachlud und in den neuen schrieb.
+Neue Ausnahmeliste `NF_NICHT_UEBERNEHMEN = { "NachbarFelderLadeplaetze" }`; Wegpunkte und
+Server-Konfig wandern weiter mit.
+
+**Tests (lupa, echte Funktionen):** Dedicated Server (`g_client` nil) → keine Figuren;
+Host/Einzelspieler → Figuren an; `true` erzwingt sie auf dem Dedi, `false` schaltet sie beim Host
+ab. Wegpunkte und Server-Konfig werden weiter übernommen, Ladeplatz-Sperren nicht mehr, und eine
+vorhandene Datei im neuen Ordner hat immer Vorrang. 8 von 8. Vollparse aller sieben Dateien,
+kein `pcall`/`collectgarbage`, Stil-Gegenprobe, TestRunner 0.9.24.
