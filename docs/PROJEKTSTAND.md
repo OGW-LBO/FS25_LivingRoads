@@ -4,14 +4,14 @@
 > kann (Repository `FS25_NachbarFelder`, Datei `docs/PROJEKTSTAND.md`). Die Abschnitte darunter sind chronologisch gewachsen —
 > **ältere Teile sind teils überholt; im Zweifel gilt der jüngste Abschnitt am Ende.**
 >
-> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 192 (hier zuerst lesen, alles darunter ist Historie)**
+> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 193 (hier zuerst lesen, alles darunter ist Historie)**
 >
 > **Was die Mod heute ist**
 > - Anzeigename **„Lebendige Straßen“** (en Living Roads, fr Routes Vivantes). Mod-Name seit Build 179
 >   **`FS25_LivingRoads`** (ZIP `FS25_LivingRoads.zip`, Icon `icon_LivingRoads.dds`, `modSettings/FS25_LivingRoads/`,
 >   Log-Präfix `LivingRoads:`). Unverändert: Repository `FS25_NachbarFelder`, Lua-Dateien/Klassen `NachbarFelder*`,
 >   Spielstand-Datei `NachbarFelder.xml`, Aktionen `NF_*`, Dateinamen in modSettings (`NachbarFelder*.xml`), Konsolenbefehle
->   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 192`.
+>   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 193`.
 >   Die `descVersion` bleibt bewusst auf 113: kein ModHub mehr (Entscheidung 18.11.), und jede Anhebung
 >   sperrt Spieler mit älterem Patch aus (TestRunner 0.9.24 verlangt bereits wieder 116 — dem wird nicht
 >   mehr hinterhergezogen; sein descVersion-FAIL ist der einzige erwartete).
@@ -2460,3 +2460,57 @@ Merkmal „keine Oberflaeche“, keine Figuren; Dedi ohne `g_client` → „kein
 
 **Lehre fürs nächste Mal:** Ein einzelnes Merkmal für „läuft hier jemand mit Bildschirm?“
 reicht nicht. `g_client` sagt nichts darüber aus, ob eine Oberfläche existiert.
+
+---
+
+# ERGÄNZUNG 2026-11-27 — Build 193: Stillstand sperrt wieder, aber erst beim dritten Fahrzeug
+
+## Der FarmEconomy-Fix wirkt
+
+Mitschnitt 18:20–18:27 (Build 191, FarmEconomy 1.3.0.1):
+
+| | Build 188 / FE 1.3.0.0 | Build 191 / FE 1.3.0.1 |
+|---|---|---|
+| GOTO-Starts | 27 | 10 |
+| davon mit Agent und Job | 19 (70 %) | **10 (100 %)** |
+| `startJob ohne Wirkung` | — (erst ab 189 messbar) | **0** |
+
+Keine einzige Zeile mehr, kein Start ohne Agent. Die Ursache ist damit erledigt.
+
+## Dabei ist ein Fehler von Build 188 sichtbar geworden
+
+In denselben sieben Minuten: **null erreichte Ziele**, sechs Wächter-Abbrüche, drei
+Stillstände. Vorher waren es elf Ankünfte in achtzehn Minuten. Der Grund steht im Log:
+
+```
+18:20:02 Fahrzeug wird direkt an der KI-Strasse geladen (76 m vom Shop-Platz, Stufe 1, 7 Stellen geprueft)
+18:25:02 Fahrzeug wird direkt an der KI-Strasse geladen (76 m vom Shop-Platz, Stufe 1, 7 Stellen geprueft)
+18:25:38 Stillstand am Ladeplatz x=-376 z=38 - Platz bleibt frei, das Navmesh war vor dem Laden befahrbar
+```
+
+Immer derselbe Platz. Build 188 hatte das Sperren bei Stillstand abgeschafft — mit der
+Begründung, zwölf Sperren quer über die Karte könnten nicht alle am Platz liegen. Das stimmt,
+aber die Folge war: Ein Platz, von dem wirklich niemand wegkommt, bleibt für immer in der
+Auswahl, und jedes neue Fahrzeug landet wieder dort. Vorher flog er nach dem ersten Stillstand
+raus, und der nächste Spawn stand woanders — daher die elf Ankünfte.
+
+## Build 193: die Mitte zwischen beidem
+
+Ein einzelner Stillstand sagt nichts über den Platz, drei verschiedene Fahrzeuge an derselben
+Stelle schon. `zaehleStillstandAmPlatz` zählt je Stelle (Umkreis
+`STILLSTAND_ZAEHL_RADIUS` = 20 m), nur für die laufende Sitzung. Erst ab
+`STILLSTAND_BIS_SPERRE` = 3 wird gesperrt:
+
+```
+[TRAFFIC] Stillstand am Ladeplatz x=-376 z=38 (1. von 3) - Platz bleibt vorerst frei
+LivingRoads: Ladeplatz x=-376 z=38 - schon das 3. Fahrzeug kommt dort nicht weg, der Platz wird gesperrt
+```
+
+`Verkehr sofort abgewiesen` sperrt weiterhin beim ersten Mal — dort ist die Ursache eindeutig
+am Platz. Ohne Navmesh-Prüfung (alte Engine) gilt das Verhalten von vor Build 188.
+
+**Tests (lupa, echte Funktionen):** Zähler 1→2→3 am selben Platz, 10 m daneben zählt mit,
+50 m weiter beginnt bei 1; erstes und zweites Fahrzeug sperren nicht, das dritte schon; ein
+zweiter Platz zählt getrennt; `sofort abgewiesen` sperrt sofort; ohne Navmesh-Prüfung sperrt
+schon der erste Stillstand. 12 von 12. Vollparse, kein `pcall`/`collectgarbage`,
+Stil-Gegenprobe, TestRunner 0.9.24.
