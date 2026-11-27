@@ -4,14 +4,14 @@
 > kann (Repository `FS25_NachbarFelder`, Datei `docs/PROJEKTSTAND.md`). Die Abschnitte darunter sind chronologisch gewachsen —
 > **ältere Teile sind teils überholt; im Zweifel gilt der jüngste Abschnitt am Ende.**
 >
-> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 191 (hier zuerst lesen, alles darunter ist Historie)**
+> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 192 (hier zuerst lesen, alles darunter ist Historie)**
 >
 > **Was die Mod heute ist**
 > - Anzeigename **„Lebendige Straßen“** (en Living Roads, fr Routes Vivantes). Mod-Name seit Build 179
 >   **`FS25_LivingRoads`** (ZIP `FS25_LivingRoads.zip`, Icon `icon_LivingRoads.dds`, `modSettings/FS25_LivingRoads/`,
 >   Log-Präfix `LivingRoads:`). Unverändert: Repository `FS25_NachbarFelder`, Lua-Dateien/Klassen `NachbarFelder*`,
 >   Spielstand-Datei `NachbarFelder.xml`, Aktionen `NF_*`, Dateinamen in modSettings (`NachbarFelder*.xml`), Konsolenbefehle
->   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 191`.
+>   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 192`.
 >   Die `descVersion` bleibt bewusst auf 113: kein ModHub mehr (Entscheidung 18.11.), und jede Anhebung
 >   sperrt Spieler mit älterem Patch aus (TestRunner 0.9.24 verlangt bereits wieder 116 — dem wird nicht
 >   mehr hinterhergezogen; sein descVersion-FAIL ist der einzige erwartete).
@@ -2431,3 +2431,32 @@ ab.
 
 **Tests:** Vollparse aller sieben Dateien, kein `pcall`/`collectgarbage`, Stil-Gegenprobe,
 TestRunner 0.9.24.
+
+---
+
+# ERGÄNZUNG 2026-11-27 — Build 192: Dedicated Server an mehreren Merkmalen erkennen
+
+**Anlass:** Mit Build 191 und `fahrerfigurenAufServer=auto` blieb die Zeile
+`Fahrerfiguren … werden auf dem Server nicht geladen` aus — der Server lud sie also weiter,
+obwohl die Konfig nachweislich auf `auto` stand (im Editor geprüft, 18:04).
+
+**Befund:** `g_client` ist auf dem Dedicated Server **gesetzt**, entgegen der Annahme aus
+Build 190. Damit lieferte `getFahrerfigurenLaden()` über `g_client ~= nil` ein `true`.
+Dasselbe Merkmal steckte seit Build 191 auch in der Bedingung für die Einstellungsseite —
+dort fielen die Script-Fehler nur deshalb weg, weil `saveToXML` seitdem Standardwerte nimmt.
+
+**Build 192:** `getIstDedicatedServer()` prüft drei Merkmale, jedes für sich ausreichend:
+`g_dedicatedServer`, fehlendes `g_client`, und das Fehlen einer Menü-Oberfläche
+(`g_gui.screenControllers[InGameMenu]`). Das letzte greift bei diesem Server. Der zweite
+Rückgabewert nennt das Merkmal, damit im Log steht, woran es erkannt wurde:
+`(automatisch erkannt: Dedicated Server (keine Oberflaeche))`. Fahrerfiguren und
+Einstellungsseite nutzen jetzt beide diese eine Funktion.
+
+**Tests (lupa, echte Funktionen):** Dedi mit gesetztem `g_client`, aber ohne Menü → erkannt,
+Merkmal „keine Oberflaeche“, keine Figuren; Dedi ohne `g_client` → „kein g_client“;
+`g_dedicatedServer` hat Vorrang; Spieler-Host mit Menü → kein Dedi, Figuren an; reiner Client
+→ kein Dedi; ohne `g_gui` → Dedi. `true`/`false` in der Konfig übersteuern weiterhin beides.
+11 von 11. Vollparse, kein `pcall`/`collectgarbage`, Stil-Gegenprobe, TestRunner 0.9.24.
+
+**Lehre fürs nächste Mal:** Ein einzelnes Merkmal für „läuft hier jemand mit Bildschirm?“
+reicht nicht. `g_client` sagt nichts darüber aus, ob eine Oberfläche existiert.

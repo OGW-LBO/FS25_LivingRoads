@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 191
+NachbarFelderManager.BUILD = 192
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -942,11 +942,10 @@ function NachbarFelderManager:loadMap()
         " (Build " .. tostring(NachbarFelderManager.BUILD) .. ")")
 
     -- Einstellungsseite nur, wo es eine Oberflaeche gibt. Auf dem Dedicated Server
-     -- ist g_client nil und es gibt kein InGameMenu: die Seite lief dort trotzdem an
-     -- (isMasterUser ist auf dem Server true) und warf beim Speichern zwei Script-Fehler
-     -- in jedes Server-Log. Wer die Einstellungen aendern darf, regelt updateUiElements
-     -- weiterhin ueber isAdmin.
-    if g_client ~= nil then
+    -- gibt es kein InGameMenu: die Seite lief dort trotzdem an (isMasterUser ist auf dem
+    -- Server true) und warf beim Speichern zwei Script-Fehler in jedes Server-Log. Wer die
+    -- Einstellungen aendern darf, regelt updateUiElements weiterhin ueber isAdmin.
+    if not self:getIstDedicatedServer() then
         if misssionSettingsPage == nil then
             misssionSettingsPage = NachbarFelderSettingsPage.new(self)
             misssionSettingsPage:init()
@@ -1873,6 +1872,29 @@ function NachbarFelderManager:pruefeFahrerfiguren()
     end
 end
 
+-- Laeuft die Mod auf einem Dedicated Server, also ohne jemanden, der etwas sieht?
+-- Ein einzelnes Merkmal reicht nicht: g_client ist dort entgegen der Erwartung gesetzt
+-- (im Feld geprueft am 27.11.), und g_dedicatedServer gibt es nicht auf jeder Fassung.
+-- Darum drei Merkmale, jedes fuer sich ausreichend; der zweite Rueckgabewert nennt das,
+-- das gegriffen hat, damit im Log steht, woran es erkannt wurde.
+function NachbarFelderManager:getIstDedicatedServer()
+    if g_currentMission == nil or not g_currentMission:getIsServer() then
+        return false, nil
+    end
+    if g_dedicatedServer ~= nil then
+        return true, "g_dedicatedServer"
+    end
+    if g_client == nil then
+        return true, "kein g_client"
+    end
+    -- Ohne Menue-Oberflaeche gibt es niemanden, der eine Fahrerfigur saehe.
+    if g_gui == nil or g_gui.screenControllers == nil
+       or (InGameMenu ~= nil and g_gui.screenControllers[InGameMenu] == nil) then
+        return true, "keine Oberflaeche"
+    end
+    return false, nil
+end
+
 -- Sollen auf diesem Rechner Fahrerfiguren geladen werden?
 -- Ohne Vorgabe entscheidet die Art des Servers: Auf einem Dedicated Server gibt es
 -- keinen lokalen Spieler (g_client ist nil) und es wird nichts gezeichnet - die Figur
@@ -1880,7 +1902,7 @@ end
 -- niemand in den Fahrzeugen, dort bleiben sie an.
 function NachbarFelderManager:getFahrerfigurenLaden()
     if self.fahrerfigurenAufServer == nil then
-        return g_client ~= nil
+        return not (self:getIstDedicatedServer())
     end
     return self.fahrerfigurenAufServer ~= false
 end
@@ -1901,9 +1923,10 @@ function NachbarFelderManager:applyServerDriverFigure(vehicle)
     vehicle.setVehicleCharacter = function() end
     if not self.figurHinweisGezeigt then
         self.figurHinweisGezeigt = true
-        local warum = "automatisch erkannt: Dedicated Server"
-        if self.fahrerfigurenAufServer ~= nil then
-            warum = "fahrerfigurenAufServer=false"
+        local warum = "fahrerfigurenAufServer=false"
+        if self.fahrerfigurenAufServer == nil then
+            local _, merkmal = self:getIstDedicatedServer()
+            warum = "automatisch erkannt: Dedicated Server (" .. tostring(merkmal) .. ")"
         end
         print("LivingRoads: Fahrerfiguren der NF-Fahrzeuge werden auf dem Server nicht geladen (" ..
             warum .. ") - auf den Clients sitzen weiter Fahrer")
