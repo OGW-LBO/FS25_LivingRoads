@@ -30,8 +30,17 @@ local print = NachbarFelderLog.print
 -- wird sie aus dem alten gelesen. Gespeichert wird immer im eigenen Ordner.
 local NF_EIGENER_ORDNER = g_currentModSettingsDirectory
 local NF_ALTER_ORDNERNAME = "FS25_NachbarFelder"
+-- Dateien, die beim Umbenennen der Mod NICHT mitwandern sollen. Die Liste der
+-- untauglichen Ladeplaetze haengt an der Karte und am Zufall, nicht an der Mod:
+-- erbt der neue Ordner sie, kommt sie nach jedem Loeschen zurueck, und man sucht
+-- lange, woher. Wegpunkte und Einstellungen wandern weiterhin mit.
+local NF_NICHT_UEBERNEHMEN = { "NachbarFelderLadeplaetze" }
+
 function NachbarFelderLesePfad(pfad)
     if pfad == nil or NF_EIGENER_ORDNER == nil or fileExists(pfad) then return pfad end
+    for _, teil in ipairs(NF_NICHT_UEBERNEHMEN) do
+        if string.find(pfad, teil, 1, true) ~= nil then return pfad end
+    end
     if string.sub(pfad, 1, #NF_EIGENER_ORDNER) ~= NF_EIGENER_ORDNER then return pfad end
     local basis = string.match(NF_EIGENER_ORDNER, "^(.*[/\\])[^/\\]+[/\\]$")
     if basis == nil then return pfad end
