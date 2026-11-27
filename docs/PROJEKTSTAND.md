@@ -4,14 +4,14 @@
 > kann (Repository `FS25_NachbarFelder`, Datei `docs/PROJEKTSTAND.md`). Die Abschnitte darunter sind chronologisch gewachsen —
 > **ältere Teile sind teils überholt; im Zweifel gilt der jüngste Abschnitt am Ende.**
 >
-> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 193 (hier zuerst lesen, alles darunter ist Historie)**
+> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 194 (hier zuerst lesen, alles darunter ist Historie)**
 >
 > **Was die Mod heute ist**
 > - Anzeigename **„Lebendige Straßen“** (en Living Roads, fr Routes Vivantes). Mod-Name seit Build 179
 >   **`FS25_LivingRoads`** (ZIP `FS25_LivingRoads.zip`, Icon `icon_LivingRoads.dds`, `modSettings/FS25_LivingRoads/`,
 >   Log-Präfix `LivingRoads:`). Unverändert: Repository `FS25_NachbarFelder`, Lua-Dateien/Klassen `NachbarFelder*`,
 >   Spielstand-Datei `NachbarFelder.xml`, Aktionen `NF_*`, Dateinamen in modSettings (`NachbarFelder*.xml`), Konsolenbefehle
->   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 193`.
+>   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 194`.
 >   Die `descVersion` bleibt bewusst auf 113: kein ModHub mehr (Entscheidung 18.11.), und jede Anhebung
 >   sperrt Spieler mit älterem Patch aus (TestRunner 0.9.24 verlangt bereits wieder 116 — dem wird nicht
 >   mehr hinterhergezogen; sein descVersion-FAIL ist der einzige erwartete).
@@ -2514,3 +2514,49 @@ am Platz. Ohne Navmesh-Prüfung (alte Engine) gilt das Verhalten von vor Build 1
 zweiter Platz zählt getrennt; `sofort abgewiesen` sperrt sofort; ohne Navmesh-Prüfung sperrt
 schon der erste Stillstand. 12 von 12. Vollparse, kein `pcall`/`collectgarbage`,
 Stil-Gegenprobe, TestRunner 0.9.24.
+
+---
+
+# ERGÄNZUNG 2026-11-27 — Build 194: Verkehrsfahrzeuge aus der letzten Sitzung aufräumen
+
+**Anlass:** Am Shop stand über Tage ein Case IH Farmall 90 C, der nie fuhr. Der User konnte
+nicht einsteigen und fand ihn in keiner Hofübersicht: „komisch ist das kein Hof zugeordnet
+ist“. Im HUD stand **„Gemietet von …“**.
+
+**Das ist ein Fahrzeug der Mod.** Sie lädt ihre Verkehrsfahrzeuge so:
+
+```lua
+data:setPropertyState(VehiclePropertyState.MISSION)
+data:setOwnerFarmId(self.farmId)
+```
+
+`MISSION` zeigt das HUD als „Gemietet von“, und die Helfer-Farm taucht in keiner
+Hofübersicht auf — deshalb wirkte es wie ein herrenloses Leihfahrzeug des Spiels.
+
+Die Mod speichert selbst nur Einstellungen, aber **das Spiel schreibt alle Fahrzeuge der
+Helfer-Farm in den Spielstand**. Nach dem Laden stehen sie wieder in der Welt, nur kennt die
+Mod sie nicht mehr: kein Worker, kein Auftrag, kein Ende. Die Ladezeiten belegen es —
+`farmall120C.i3d` kam um 18:16:18 beim Kartenladen, der erste eigene Spawn erst um 18:20:02,
+und das war ein Lintrac.
+
+**Build 194:** `entferneAltlasten()` läuft einmal je Sitzung,
+`ALTLASTEN_PRUEFUNG_MS` = 30 s nach dem ersten Update — lange genug, dass die Fahrzeuge aus
+dem Spielstand in der Welt stehen, und weit vor dem ersten eigenen Spawn (180 s). Alles, was
+zu dem Zeitpunkt der Helfer-Farm gehört, stammt zwangsläufig aus der letzten Sitzung und
+wird entfernt. Die Farm wird über `getEffectiveFarmId()` bestimmt, sonst wäre sie zu dem
+Zeitpunkt noch gar nicht aufgelöst. Log:
+
+```
+LivingRoads: 2 Fahrzeug(e) der letzten Sitzung entfernt (Farm 14): farmall120C.xml, lintrac130.xml
+```
+
+**Tests (lupa, echte Funktion):** Zwei Altlasten der Helfer-Farm werden entfernt, ein
+Spielerfahrzeug (Farm 1) und eines einer fremden Farm bleiben; der erste Durchlauf setzt nur
+die Frist; vor Fristende passiert nichts; es läuft genau einmal; auf dem Client gar nicht;
+ohne aufgelöste Helfer-Farm nichts; leere Welt erzeugt keine Meldung. 11 von 11. Vollparse,
+kein `pcall`/`collectgarbage`, Stil-Gegenprobe, TestRunner 0.9.24.
+
+**Vorsicht beim Weiterbauen:** Der Filter ist bewusst eng — nur die Helfer-Farm, nur einmal,
+nur vor dem ersten Spawn. Echte Missionsfahrzeuge des Spiels gehören anderen Farmen und
+bleiben unberührt. Ein laufendes Aufräumen wäre gefährlich: Es träfe die eigenen
+Fahrzeuge mitten im Betrieb.
