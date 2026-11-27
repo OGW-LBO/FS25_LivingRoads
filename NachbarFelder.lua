@@ -10,7 +10,9 @@ NachbarFelderLog = { debug = false }
 local NF_LOG_IMMER = { "WARNUNG", "Warnung", "Fehler", "FEHLER", "fehlgeschlagen",
                        "nicht verfuegbar", "loadMap auf", "Debug-Log",
                        -- der Umzug aus dem alten Ordner soll auch ohne Debug-Log zu sehen sein
-                       "aus dem alten Ordner" }
+                       "aus dem alten Ordner",
+                       -- geloeschte Fahrzeuge gehoeren immer ins Log, auch ohne Debug-Log
+                       "der letzten Sitzung entfernt" }
 function NachbarFelderLog.print(msg)
     if NachbarFelderLog.debug then
         print(msg)
