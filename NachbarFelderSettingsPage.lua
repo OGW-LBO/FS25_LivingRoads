@@ -288,12 +288,15 @@ function NachbarFelderSettingsPage:saveToXML()
     if xmlFile == nil then
         return
     end
-    xmlFile:setBool(baseXmlKey .. ".mod#active", self.NachbarFelderManager.active)
+    -- Ohne Vorgabe die Standardwerte: setXMLBool und setXMLInt brechen bei nil mit
+    -- einem Script-Fehler ab, und dann fehlt der Rest der Datei.
+    local mgr = self.NachbarFelderManager or {}
+    xmlFile:setBool(baseXmlKey .. ".mod#active", mgr.active ~= false)
     xmlFile:setInt(baseXmlKey .. ".worker#max", 30)
-    xmlFile:setInt(baseXmlKey .. ".worker#value", self.NachbarFelderManager["MAX_ASSISTANT_WORKERS"])
-    xmlFile:setInt(baseXmlKey .. ".trafficLimit#value", self.NachbarFelderManager.trafficLimit or 2)
-    xmlFile:setInt(baseXmlKey .. ".trafficTrailerSize#value", self.NachbarFelderManager.trafficTrailerSize or 2)
-    xmlFile:setBool(baseXmlKey .. ".engeMap#value", self.NachbarFelderManager.engeMap ~= false)
+    xmlFile:setInt(baseXmlKey .. ".worker#value", mgr.MAX_ASSISTANT_WORKERS or 12)
+    xmlFile:setInt(baseXmlKey .. ".trafficLimit#value", mgr.trafficLimit or 2)
+    xmlFile:setInt(baseXmlKey .. ".trafficTrailerSize#value", mgr.trafficTrailerSize or 2)
+    xmlFile:setBool(baseXmlKey .. ".engeMap#value", mgr.engeMap ~= false)
 
     local baseKey = baseXmlKey .. ".mission"
     local i = 0
