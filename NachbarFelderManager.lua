@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 195
+NachbarFelderManager.BUILD = 196
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -5049,6 +5049,23 @@ function NachbarFelderManager:findFreeSpawnWp(wps, preferIdx, excludeVeh)
     return nil
 end
 
+-- Taugt der Standort als Schlafplatz? Steht in 25 m nichts, passt er. Sonst einen
+-- freien Platz auf der KI-Strasse suchen (25-150 m).
+-- Rueckgabe: false = nirgends Platz, das Fahrzeug darf nicht schlafen.
+--            true, nil = hier schlafen; true, {x, z, ry} = dorthin versetzen.
+function NachbarFelderManager:sucheSchlafplatz(tractor)
+    if tractor == nil or tractor.rootNode == nil or self.getNearestRoadPoint == nil then
+        return true, nil
+    end
+    local vx, _, vz = getWorldTranslation(tractor.rootNode)
+    if not self:isSpotBlockedByAnyVehicle(vx, vz, 25, tractor) then return true, nil end
+    local rx, rz, rry = self:getNearestRoadPoint(vx, vz, 150, 25)
+    if rx == nil or self:isSpotBlockedByAnyVehicle(rx, rz, 12, tractor) then
+        return false, nil
+    end
+    return true, { rx, rz, rry or 0 }
+end
+
 -- Patrol-Eintrag schlafen legen: AI-Jobs stoppen, in den Pool aufnehmen,
 -- aktiven Eintrag entfernen. false heisst: Aufrufer loescht normal.
 -- inPlace beeinflusst nur noch den Log-Text, geschlafen wird immer am Standort.
@@ -5074,6 +5091,20 @@ function NachbarFelderManager:sleepPatrolEntry(entry, inPlace)
     local tractor = vehs[1]
     if tractor == nil then return false end
 
+    -- Nicht zu mehreren am selben Fleck einschlafen, sonst stauen sich Schlaefer
+    -- z. B. in Sackgassen. Ist der Standort belegt und auch sonst nichts frei, wird
+    -- gar nicht geschlafen: ein Schlaefer ist aus self.vehicleType raus und damit von
+    -- keinem Waechter mehr ueberwacht - er bliebe stehen, bis der Server neu startet.
+    -- Zwei solche Fahrzeuge nebeneinander blockieren sich dauerhaft gegenseitig.
+    -- Lieber ein Fahrzeug weniger: false heisst, der Aufrufer loescht es.
+    -- Die Pruefung laeuft vor dem Job-Stopp, dann ist bei false noch nichts angefasst.
+    local frei, schlafZiel = self:sucheSchlafplatz(tractor)
+    if not frei then
+        print("LivingRoads: [TRAFFIC] kein freier Schlafplatz - Fahrzeug wird entfernt," ..
+            " statt im Weg stehen zu bleiben")
+        return false
+    end
+
     -- Status vor dem Job-Stopp setzen: stopAIJobSafely ruft synchron
     -- onAIJobFinished auf, dessen Status-1/60-Logik sonst neu zielt oder
     -- teleportiert (wie in deleteAllVehicles).
@@ -5086,23 +5117,13 @@ function NachbarFelderManager:sleepPatrolEntry(entry, inPlace)
         self:meldeBeimSpielverkehrAb(veh)   -- schlafend wie ein abgestelltes Fahrzeug
     end
 
-    -- Nicht zu mehreren am selben Fleck einschlafen, sonst stauen sich Schlaefer
-    -- z. B. in Sackgassen. Bei belegtem Platz 25-150 m weiter auf die Strasse setzen.
-    local function schritt()
-        if tractor.rootNode == nil or self.getNearestRoadPoint == nil then return end
+    if schlafZiel ~= nil then
         local vx, _, vz = getWorldTranslation(tractor.rootNode)
-        if not self:isSpotBlockedByAnyVehicle(vx, vz, 25, tractor) then return end
-        local rx, rz, rry = self:getNearestRoadPoint(vx, vz, 150, 25)
-        if rx == nil or self:isSpotBlockedByAnyVehicle(rx, rz, 12, tractor) then
-            print("LivingRoads: [TRAFFIC] Schlafplatz belegt, kein freier Strassenplatz" ..
-                " in der Naehe - Fahrzeug bleibt stehen")
-            return
-        end
-        g_currentMission:teleportVehicle(tractor, rx, rz, rry or 0)
+        g_currentMission:teleportVehicle(tractor, schlafZiel[1], schlafZiel[2], schlafZiel[3])
         print(string.format("LivingRoads: [TRAFFIC] Schlafplatz war belegt - Fahrzeug %.0f m" ..
-            " weiter auf die KI-Strasse gestellt", MathUtil.vector2Length(rx - vx, rz - vz)))
+            " weiter auf die KI-Strasse gestellt",
+            MathUtil.vector2Length(schlafZiel[1] - vx, schlafZiel[2] - vz)))
     end
-    schritt()
 
     -- Geschlafen wird dort, wo die KI angehalten hat: die Ausrichtung zur Fahrbahn
     -- stimmt, und das Fahrzeug muss nie neu geladen werden (ein Modell zu laden
@@ -5168,6 +5189,22 @@ function NachbarFelderManager:wakePooledVehicle()
 
     local vehs    = poolEntry.vehicles
     local tractor = vehs[1]
+
+    -- Der Standort kann waehrend des Schlafens zugestellt worden sein. Von dort
+    -- loszufahren heisst: nach wenigen Metern wieder fest, Waechter, zurueck in den
+    -- Pool - und das endlos. Erst freiraeumen, sonst das Fahrzeug entfernen.
+    local frei, wachZiel = self:sucheSchlafplatz(tractor)
+    if not frei then
+        print("LivingRoads: [TRAFFIC] Schlafplatz zugestellt - Fahrzeug entfernt," ..
+            " statt im Weg stehen zu bleiben")
+        for _, veh in ipairs(vehs) do
+            if self:getIsVehicleAlive(veh) then veh:delete() end
+        end
+        return false
+    end
+    if wachZiel ~= nil then
+        g_currentMission:teleportVehicle(tractor, wachZiel[1], wachZiel[2], wachZiel[3])
+    end
 
     -- Route wie in generateTraffic aufbauen (aktueller Stand)
     local waypoints = {}
