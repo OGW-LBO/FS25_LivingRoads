@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 187
+NachbarFelderManager.BUILD = 188
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -3152,6 +3152,17 @@ function NachbarFelderManager:merkeSpawnFehlschlag(w, x, z, grund, maxDist, diag
     diagnose(string.format("steht %.0f m vom Ladeplatz x=%d z=%d - Platz gilt als untauglich",
         dist, math.floor(sp.x), math.floor(sp.z)))
     w.spawnPlatzGemeldet = true
+    -- Stillstand sagt nichts ueber den Platz. Seit Build 188 prueft die Platzsuche das
+    -- Navmesh, und was danach noch stehen bleibt, liegt am Fahrzeug oder an einer
+    -- Blockade davor. Zwoelf gesperrte Plaetze quer ueber die Karte, alle mit demselben
+    -- Grund, haben gezeigt, dass das Sperren hier nur die Auswahl aufbraucht - genau wie
+    -- beim Kippen in Build 146. Ohne Navmesh-Pruefung (alte Engine) bleibt es beim Alten.
+    if grund == "steht nach dem Start still" and self.navmeshPruefungAktiv then
+        self:log(2, string.format("LivingRoads: [TRAFFIC] Stillstand am Ladeplatz x=%d z=%d -" ..
+            " Platz bleibt frei, das Navmesh war vor dem Laden befahrbar",
+            math.floor(sp.x), math.floor(sp.z)))
+        return
+    end
     -- Admin-Spawnpunkte nie automatisch sperren (bei nur einem Punkt ginge es sonst
     -- zurueck zum Shop), stattdessen einmal einen Hinweis geben.
     if sp.spawnpunktIdx ~= nil then
@@ -3602,6 +3613,9 @@ NachbarFelderManager.LADEPLATZ_SPERR_RADIUS   = 40
 -- Suche nichts mehr findet und jedes Gespann auf dem Shop-Platz landet. Neue Sperren
 -- verdraengen deshalb die aeltesten.
 NachbarFelderManager.LADEPLATZ_SPERR_MAX      = 12
+-- Proben entlang der Spur (m) fuer die Navmesh-Pruefung: Ladepunkt, Gespannende,
+-- Anfahrt. Ein einzelner Punkt reicht nicht - das Gespann steht auf 16 m Laenge.
+NachbarFelderManager.NAVMESH_PROBEN           = { 0, -9, -16, 10, 25 }
 -- Stillstand nach dem Start zaehlt als Fehlschlag des Ladeplatzes, wenn das Fahrzeug
 -- nach 30 s noch hoechstens so weit (m) davon entfernt steht
 NachbarFelderManager.LADEPLATZ_STILLSTAND_RADIUS = 25
@@ -3619,9 +3633,41 @@ NachbarFelderManager.HOEHE_UEBERKOPF          = 1.0   -- m; Treffer hoeher ueber
 -- Immer: nicht gesperrt, hinten noch Strasse, voraus kein Fahrzeug, Kasten 17 x 4 m frei.
 -- streng zusaetzlich: Strasse laeuft 20 m vor und hinter dem Punkt gerade weiter
 -- (keine Hofecke, keine Kurve), Fahrbahn eben, Kasten 30 x 5 m frei (Platz zum Losfahren).
+-- Ist das KI-Navmesh an dieser Stelle befahrbar? Die Platzsuche kennt nur die Splines
+-- der Karte, gefahren wird aber ueber das Navmesh. Wo dort nichts Befahrbares liegt,
+-- weist die KI jeden Auftrag ohne Wegsuche ab: das Fahrzeug bekommt keinen Agent, der
+-- Auftrag landet nie im System, und es steht mit laufendem Motor auf einem Platz, der
+-- nach Spline, Freiraum und Gefaelle tadellos aussieht.
+-- Mit dirX/dirZ wird auch das Stueck davor und dahinter geprueft (Gespannlaenge und
+-- Anfahrt), sonst nur der Punkt selbst. Liefert frei, geprueft.
+function NachbarFelderManager:getIstNavmeshFrei(x, z, dirX, dirZ)
+    if getVehicleNavigationMapCostAtWorldPos == nil or g_currentMission == nil then
+        return true, false
+    end
+    local ais = g_currentMission.aiSystem
+    if ais == nil or ais.getNavigationMap == nil then return true, false end
+    local karte = ais:getNavigationMap()
+    if karte == nil then return true, false end
+    self.navmeshPruefungAktiv = true
+    local proben = { 0 }
+    if dirX ~= nil and dirZ ~= nil then proben = NachbarFelderManager.NAVMESH_PROBEN end
+    for _, d in ipairs(proben) do
+        local px = x + (dirX or 0) * d
+        local pz = z + (dirZ or 0) * d
+        local py = 0
+        if g_terrainNode ~= nil then py = getTerrainHeightAtWorldPos(g_terrainNode, px, 0, pz) end
+        local _, blockiert = getVehicleNavigationMapCostAtWorldPos(karte, px, py, pz)
+        if blockiert then return false, true end
+    end
+    return true, true
+end
+
 -- ohneSperre = true: Sperrliste ueberspringen (letzte Suchstufe, siehe LADEPLATZ_STUFEN)
 function NachbarFelderManager:getIstLadeplatzGut(sp, rx, rz, ry, h, streng, ohneSperre)
     if not ohneSperre and self:getIstSpawnPlatzGesperrt(rx, rz) then return false end
+    -- Gilt auch fuer die letzte Stufe: ohne befahrbares Navmesh steht das Fahrzeug,
+    -- egal wie gut der Platz sonst aussieht.
+    if not self:getIstNavmeshFrei(rx, rz, sp[3], sp[4]) then return false end
     local dx, dz = sp[3], sp[4]
     -- nichts ueber der Fahrbahn (Baumkrone, Dach) auf der Gespannlaenge, sonst wird
     -- das Fahrzeug oben abgesetzt und stuerzt
@@ -4539,6 +4585,15 @@ function NachbarFelderManager:getVehicleAiDiag(veh)
     end
     if veh.getCanStartAIVehicle ~= nil then
         add("startbar " .. tostring(veh:getCanStartAIVehicle()))
+    end
+    -- Navmesh an der Fahrzeugposition. "BLOCKIERT" erklaert einen Auftrag, der ohne
+    -- Wegsuche endet, und ein Fahrzeug ohne Agent: die KI kann dort nicht anfangen.
+    if veh.rootNode ~= nil then
+        local vx, _, vz = getWorldTranslation(veh.rootNode)
+        local navFrei, navGeprueft = self:getIstNavmeshFrei(vx, vz)
+        if navGeprueft then
+            add("Navmesh " .. (navFrei and "frei" or "BLOCKIERT"))
+        end
     end
     if veh.getFillUnits ~= nil then
         for _, fu in ipairs(veh:getFillUnits()) do

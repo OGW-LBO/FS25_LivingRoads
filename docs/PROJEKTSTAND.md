@@ -4,14 +4,14 @@
 > kann (Repository `FS25_NachbarFelder`, Datei `docs/PROJEKTSTAND.md`). Die Abschnitte darunter sind chronologisch gewachsen —
 > **ältere Teile sind teils überholt; im Zweifel gilt der jüngste Abschnitt am Ende.**
 >
-> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 187 (hier zuerst lesen, alles darunter ist Historie)**
+> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 188 (hier zuerst lesen, alles darunter ist Historie)**
 >
 > **Was die Mod heute ist**
 > - Anzeigename **„Lebendige Straßen“** (en Living Roads, fr Routes Vivantes). Mod-Name seit Build 179
 >   **`FS25_LivingRoads`** (ZIP `FS25_LivingRoads.zip`, Icon `icon_LivingRoads.dds`, `modSettings/FS25_LivingRoads/`,
 >   Log-Präfix `LivingRoads:`). Unverändert: Repository `FS25_NachbarFelder`, Lua-Dateien/Klassen `NachbarFelder*`,
 >   Spielstand-Datei `NachbarFelder.xml`, Aktionen `NF_*`, Dateinamen in modSettings (`NachbarFelder*.xml`), Konsolenbefehle
->   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 187`.
+>   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 188`.
 >   Die `descVersion` bleibt bewusst auf 113: kein ModHub mehr (Entscheidung 18.11.), und jede Anhebung
 >   sperrt Spieler mit älterem Patch aus (TestRunner 0.9.24 verlangt bereits wieder 116 — dem wird nicht
 >   mehr hinterhergezogen; sein descVersion-FAIL ist der einzige erwartete).
@@ -2168,3 +2168,77 @@ Wegpunkte → Spawnpunkt hier setzen). Admin-Spawnpunkte werden nie automatisch 
 der Shop-Platz ganz aus dem Spiel. Und `modSettings/FS25_LivingRoads/NachbarFelderLadeplaetze_*.xml`
 auf dem Server löschen — dann sind die 23 Altlasten weg; Build 187 hält die Liste danach selbst
 kurz.
+
+---
+
+# ERGÄNZUNG 2026-11-27 — Build 188: Die Platzsuche kannte das Navmesh nicht
+
+**Anlass:** Mitschnitt vom 27.11. 16:17–16:24 (Build 187, Debug-Log) plus Screenshot eines Case
+Farmall mit Mähwerk, der auf freiem Asphalt am Händler steht: „wird aber durch nichts behindert“.
+Dazu der Hinweis des Users: „aber andere die woanders spownen fahren“.
+
+## Was der Log zeigt
+
+Acht `[DIAG]`-Messungen, und in allen dasselbe Paar:
+
+| Agent | Job | Jobs im System | fährt |
+|---|---|---|---|
+| NEIN | keiner | 0 | nein |
+| ja | aktiv | 1–2 | ja (oder steht aus anderem Grund) |
+
+Die Korrelation ist lückenlos: Kein Agent, kein Auftrag. Und sie ist **ortsabhängig**. Fahrzeug
+`-1` (seriesREX4) wurde 16:19:01 auf einem Platz der Stufe 1 geladen — 76 m vom Shop, „freier
+Platz“ — und bekam dort dreimal hintereinander keinen Auftrag (16:19:07, 16:19:44, 16:20:50,
+jedes Mal `Jobs im System 0`). Um 16:22:20 setzte der Wächter es 12 m weiter auf die KI-Straße;
+ab 16:23:02 läuft der Auftrag (`Agent ja | Job aktiv | Jobs im System 2`). Zwölf Meter.
+
+## Die Ursache
+
+`AIJobGoTo:start()` ruft `vehicle:createAgent()`, und `AIDrivable:createAgent` holt sich die
+Navigationskarte über `aiSystem:getNavigationMap()`. Die KI fährt also über das **Navmesh**.
+
+`getIstLadeplatzGut` prüfte bis Build 187: liegt ein Spline-Stützpunkt da, ist die Strecke gerade,
+eben, frei, nichts über der Fahrbahn. Alles richtig — und alles am Navmesh vorbei. Ein Platz kann
+auf einem Spline der Karte liegen und trotzdem außerhalb des befahrbaren Navmesh. Dann sieht er
+für die Mod tadellos aus, die KI weist aber jeden Auftrag ohne Wegsuche ab. Dazu passt die
+`AIMessageErrorNotReachable` nach 51 ms aus dem Mitschnitt vom Vormittag: 51 ms ist keine
+gescheiterte Suche, das ist eine Abweisung ohne Suche.
+
+Die Engine hat die passende Abfrage, die Mod benutzte sie nur nie:
+`getVehicleNavigationMapCostAtWorldPos(navigationMap, x, y, z)` liefert `cost, isBlocking`
+(AISystem.lua:713 und :1161).
+
+## Build 188
+
+- **`getIstNavmeshFrei(x, z, dirX, dirZ)`** (neu): fragt das Navmesh an fünf Stellen entlang der
+  Spur ab (`NAVMESH_PROBEN = { 0, -9, -16, 10, 25 }` — Ladepunkt, Gespannende, Anfahrt; ein
+  einzelner Punkt reicht nicht, das Gespann steht auf 16 m). Fehlt die Engine-Funktion, liefert
+  sie `true, false` und nichts ändert sich.
+- **`getIstLadeplatzGut`** prüft das Navmesh gleich nach der Sperrliste, also vor allen teuren
+  Raycasts — auch in Stufe 4, die die Sperrliste überspringt.
+- **Stillstand sperrt den Platz nicht mehr**, solange die Navmesh-Prüfung aktiv ist. Die
+  Sperrdatei vom 27.11. hatte zwölf Einträge, elf davon mit Grund `steht nach dem Start still`,
+  verteilt über 420 × 526 m. Zwölf verschiedene Orte mit demselben Grund heißt: es liegt nicht
+  am Platz. Dasselbe Muster wie beim Kippen in Build 146, dieselbe Konsequenz.
+  `Verkehr sofort abgewiesen` sperrt weiterhin.
+- **`getVehicleAiDiag`** nennt `Navmesh frei` oder `Navmesh BLOCKIERT` an der Fahrzeugposition.
+  Damit ist die Diagnose im nächsten Mitschnitt direkt ablesbar.
+
+**Tests (lupa, echte Funktionen, Mock-Navmesh blockiert x >= 0):** freie Stelle → frei/geprüft,
+blockierte → nicht frei; ohne Richtung eine Abfrage, mit Richtung fünf auf der Spur
+(−16/−9/0/10/25); Anfahrt ins blockierte Gebiet → nicht frei; Platz auf blockiertem Navmesh bricht
+ab, bevor ein Raycast läuft; Stufe 4 prüft trotzdem; Stillstand sperrt nicht mehr, `sofort
+abgewiesen` schon, und ohne Navmesh-Prüfung bleibt es beim alten Verhalten. 14 von 14. Vollparse
+aller sieben Dateien, kein `pcall`/`collectgarbage`, Stil-Gegenprobe ohne Treffer.
+
+## Zwei Nebenbefunde aus demselben Log
+
+- **Das Löschen der Sperrdatei war wirkungslos.** Im Log steht
+  `… /modSettings/FS25_NachbarFelder/NachbarFelderLadeplaetze_… aus dem alten Ordner gelesen`,
+  danach `20 gesperrte Ladeplaetze geladen`. Die Übernahme aus Build 179 holt die Datei aus dem
+  Ordner des alten Modnamens, wenn im neuen keine liegt. Neu gesperrt wurden in der Sitzung nur
+  zwei Plätze, nicht zwölf — die Zahl in der Datei stammte aus dem alten Ordner, auf die
+  Obergrenze gekürzt (`8 aelteste Ladeplatz-Sperre(n) aufgehoben`). Build 187 arbeitet also wie
+  gebaut.
+- **Der fehlende Fahrer im Screenshot** ist keine Störung: `Fahrerfiguren der NF-Fahrzeuge werden
+  auf dem Server nicht geladen (fahrerfigurenAufServer=false)`. Das ist die Einstellung des Users.
