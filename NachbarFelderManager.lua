@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 188
+NachbarFelderManager.BUILD = 189
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -4072,7 +4072,41 @@ function NachbarFelderManager:driveToField(vehicle, fieldId, x, y, z, angleSD)
         end
     end
 
+    -- In knapp einem Drittel der Starts kam der Auftrag nie im System an: kein Agent,
+    -- kein Job, und startJob kostete 0-1 ms statt der sonst ueblichen 2-3. Das Spiel
+    -- haengt den Job in startJobInternal unbedingt an activeJobs - steigt die Zahl
+    -- nicht, bricht startJob vorher ab.
+    -- AIJob:start setzt der Reihe nach helperIndex (gleich nach getRandomHelper),
+    -- startedFarmId und isRunning; AIJobGoTo:start ruft danach createAgent, aber nur
+    -- mit einem Fahrzeug am Auftrag. An welchem dieser Werte die Kette endet, zeigt
+    -- also die Stelle des Abbruchs.
+    local ais       = g_currentMission.aiSystem
+    local jobsVor   = (ais ~= nil and ais.getNumActiveJobs ~= nil) and ais:getNumActiveJobs() or nil
+
     g_currentMission.aiSystem:startJob(job, self.farmId)
+
+    if jobsVor ~= nil then
+        local jobsNach = ais:getNumActiveJobs()
+        if jobsNach <= jobsVor then
+            local amAuftrag = "?"
+            if job.vehicleParameter ~= nil and job.vehicleParameter.getVehicle ~= nil then
+                amAuftrag = (job.vehicleParameter:getVehicle() ~= nil) and "ja" or "NEIN"
+            end
+            -- getRandomHelper greift blind in availableHelpers: ist die Liste leer,
+            -- bricht schon math.random ab, und zwar vor allem anderen.
+            local freieHelfer = "?"
+            if g_helperManager ~= nil and g_helperManager.availableHelpers ~= nil then
+                freieHelfer = tostring(#g_helperManager.availableHelpers)
+            end
+            self:log(2, string.format(
+                "LivingRoads: [TRAFFIC] startJob ohne Wirkung: Jobs %d->%d | jobId %s |" ..
+                " helperIndex %s | startedFarmId %s | isRunning %s | Fahrzeug am Auftrag %s |" ..
+                " freie Helfer %s (patrolId=%s)",
+                jobsVor, jobsNach, tostring(job.jobId), tostring(job.helperIndex),
+                tostring(job.startedFarmId), tostring(job.isRunning), amAuftrag,
+                freieHelfer, tostring(fieldId)))
+        end
+    end
 
     self:meldeGespannBeimSpielverkehrAn(vehicle)
 
