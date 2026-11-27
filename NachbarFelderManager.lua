@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 192
+NachbarFelderManager.BUILD = 193
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -3217,10 +3217,16 @@ function NachbarFelderManager:merkeSpawnFehlschlag(w, x, z, grund, maxDist, diag
     -- Grund, haben gezeigt, dass das Sperren hier nur die Auswahl aufbraucht - genau wie
     -- beim Kippen in Build 146. Ohne Navmesh-Pruefung (alte Engine) bleibt es beim Alten.
     if grund == "steht nach dem Start still" and self.navmeshPruefungAktiv then
-        self:log(2, string.format("LivingRoads: [TRAFFIC] Stillstand am Ladeplatz x=%d z=%d -" ..
-            " Platz bleibt frei, das Navmesh war vor dem Laden befahrbar",
-            math.floor(sp.x), math.floor(sp.z)))
-        return
+        local anzahl = self:zaehleStillstandAmPlatz(sp.x, sp.z)
+        local grenze = NachbarFelderManager.STILLSTAND_BIS_SPERRE
+        if anzahl < grenze then
+            self:log(2, string.format("LivingRoads: [TRAFFIC] Stillstand am Ladeplatz x=%d z=%d" ..
+                " (%d. von %d) - Platz bleibt vorerst frei",
+                math.floor(sp.x), math.floor(sp.z), anzahl, grenze))
+            return
+        end
+        print(string.format("LivingRoads: Ladeplatz x=%d z=%d - schon das %d. Fahrzeug kommt dort" ..
+            " nicht weg, der Platz wird gesperrt", math.floor(sp.x), math.floor(sp.z), anzahl))
     end
     -- Admin-Spawnpunkte nie automatisch sperren (bei nur einem Punkt ginge es sonst
     -- zurueck zum Shop), stattdessen einmal einen Hinweis geben.
@@ -3672,6 +3678,14 @@ NachbarFelderManager.LADEPLATZ_SPERR_RADIUS   = 40
 -- Suche nichts mehr findet und jedes Gespann auf dem Shop-Platz landet. Neue Sperren
 -- verdraengen deshalb die aeltesten.
 NachbarFelderManager.LADEPLATZ_SPERR_MAX      = 12
+-- So viele Fahrzeuge muessen an derselben Stelle nach dem Start stehen bleiben,
+-- bevor der Ladeplatz gesperrt wird. Eins sagt nichts: das Gespann kann selbst schuld
+-- sein (Build 188 hat deshalb gar nicht mehr gesperrt - mit der Folge, dass alle
+-- Fahrzeuge weiter auf demselben untauglichen Platz landeten). Drei verschiedene
+-- Fahrzeuge an derselben Stelle sind dagegen ein Befund.
+NachbarFelderManager.STILLSTAND_BIS_SPERRE   = 3
+-- Umkreis (m), in dem Stillstaende als derselbe Platz gezaehlt werden
+NachbarFelderManager.STILLSTAND_ZAEHL_RADIUS = 20
 -- Proben entlang der Spur (m) fuer die Navmesh-Pruefung: Ladepunkt, Gespannende,
 -- Anfahrt. Ein einzelner Punkt reicht nicht - das Gespann steht auf 16 m Laenge.
 NachbarFelderManager.NAVMESH_PROBEN           = { 0, -9, -16, 10, 25 }
@@ -3692,6 +3706,20 @@ NachbarFelderManager.HOEHE_UEBERKOPF          = 1.0   -- m; Treffer hoeher ueber
 -- Immer: nicht gesperrt, hinten noch Strasse, voraus kein Fahrzeug, Kasten 17 x 4 m frei.
 -- streng zusaetzlich: Strasse laeuft 20 m vor und hinter dem Punkt gerade weiter
 -- (keine Hofecke, keine Kurve), Fahrbahn eben, Kasten 30 x 5 m frei (Platz zum Losfahren).
+-- Stillstaende je Ladeplatz zaehlen, nur fuer diese Spielsitzung. Liefert den neuen
+-- Stand fuer diese Stelle.
+function NachbarFelderManager:zaehleStillstandAmPlatz(x, z)
+    self.stillstandZaehler = self.stillstandZaehler or {}
+    for _, e in ipairs(self.stillstandZaehler) do
+        if MathUtil.vector2Length(x - e[1], z - e[2]) < NachbarFelderManager.STILLSTAND_ZAEHL_RADIUS then
+            e[3] = e[3] + 1
+            return e[3]
+        end
+    end
+    table.insert(self.stillstandZaehler, { x, z, 1 })
+    return 1
+end
+
 -- Ist das KI-Navmesh an dieser Stelle befahrbar? Die Platzsuche kennt nur die Splines
 -- der Karte, gefahren wird aber ueber das Navmesh. Wo dort nichts Befahrbares liegt,
 -- weist die KI jeden Auftrag ohne Wegsuche ab: das Fahrzeug bekommt keinen Agent, der
