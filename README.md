@@ -7,12 +7,16 @@ ihren Traktoren, teils mit Anbaugerät, über das KI-Straßennetz der Karte, hal
 ab und fahren weiter. Die Mod läuft auf jeder Karte, im Einzelspieler, im Multiplayer und auf dem Dedicated Server.
 
 - Autor: OGW
-- modDesc-Version: `1.0.0.0` (`descVersion` 113)
+- modDesc-Version: `1.0.1.0` (`descVersion` 113)
 - Interner Stand: `NachbarFelderManager.BUILD = 196`, im Log als `LivingRoads: loadMap auf SERVER (Build 196)`
 - Update von der alten ZIP `FS25_NachbarFelder.zip`: die alte ZIP aus dem Mods-Ordner entfernen.
   Liegen beide ZIPs gleichzeitig dort, startet „Lebendige Straßen" nicht und meldet das im Spiel
   und im Log (Zeile mit `WARNUNG - die alte Mod-ZIP`). Wegpunkte und Einstellungen werden beim
   ersten Start automatisch aus dem alten `modSettings`-Ordner übernommen.
+- Worauf beim Umstieg von Build 182 zu achten ist, steht in [docs/UPDATE.md](docs/UPDATE.md):
+  kein neuer Spielstand nötig, aber beim ersten Start fliegen die Verkehrsfahrzeuge der letzten
+  Sitzung raus, und für Serverbetreiber gibt es `fahrerfigurenAufServer = auto`. Der Text hängt
+  der Release-Workflow an die Release-Notizen.
 
 Maßgeblich ist die Build-Nummer, nicht die modDesc-Version.
 
@@ -50,6 +54,7 @@ und von Hand über **Actions → Release → Run workflow**. Gibt es das Release
 | `help/` | Ingame-Hilfe mit Bildern; die Texte stehen im `l10n`-Block der `modDesc.xml` |
 | `tools/` | Hilfsskripte, nicht Teil der ZIP (`hilfebilder.py` erzeugt die Bilder der Hilfe) |
 | `docs/PROJEKTSTAND.md` | Arbeitsstand und Änderungen je Build |
+| `docs/UPDATE.md` | Was beim Umstieg von der Vorgängerfassung gilt; wird an die Release-Notizen gehängt |
 | `docs/MODHUB_REGELN.md` | Was GIANTS bei der ModHub-Prüfung beanstandet |
 
 ## Bedienung
