@@ -2613,3 +2613,56 @@ ohne Debug-Log im Log — sonst sucht man den Grund im Leeren, so wie diesmal.
 **Geprüft:** Vollparse aller sieben Dateien, sieben Mock-Faelle gegen die echte
 `sucheSchlafplatz` (freier Platz, belegt mit und ohne Ausweichplatz, Ausweichplatz
 selbst belegt, eigenes Fahrzeug, nil-Fahrzeug), TestRunner 0.9.24.
+
+---
+
+# ERGÄNZUNG 2026-11-30 — Veröffentlichung 1.0.1.0 (Build 196)
+
+Build 196 lief einen Serverlauf lang ohne Auffälligkeiten. Damit geht der Stand
+heraus — das erste Release seit `build182` vom 05.11., vierzehn Builds dazwischen.
+
+**modDesc-Version 1.0.0.0 → 1.0.1.0.** Bisher galt: maßgeblich ist die Build-Nummer,
+die modDesc-Version bleibt stehen. Das hält nicht mehr, sobald die Mod im Portal
+einen Versionen-Reiter hat: Zweimal 1.0.0.0 ist dort nicht zu unterscheiden, und in
+der Mod-Liste im Spiel sieht der Spieler **nur** diese Zahl — die Build-Nummer steht
+dort nirgends, nur im Log. Gezählt wird intern weiter in Builds, die Release-Tags
+heißen weiter `build<N>`. Vierzehn Builds fast nur Fehlerbehebung: dritte Stelle.
+
+Gegenprobe mit `_token_vergleich.py` gegen die getestete ZIP: identische Tokenmengen,
+keine Logik berührt. Die neue ZIP ist 244.970 statt 244.968 Bytes — der Unterschied
+sind zwei Bytes Kompression, nicht zwei Bytes Code.
+
+**`docs/UPDATE.md` (neu)** sammelt, was beim Umstieg von `build182` gilt. Alles am
+Code gegengelesen, nicht geschätzt:
+
+- Kein neuer Spielstand nötig — `git diff build182..HEAD` über `saveToXMLFile`,
+  `savegameSettings` und die `set*`-Aufrufe ist leer.
+- Beim ersten Start räumt `entferneAltlasten` die Verkehrsfahrzeuge der letzten
+  Sitzung weg. Geprüft, ob das eigene Fahrzeuge treffen kann: `getEffectiveFarmId`
+  nimmt nur Farmen mit bekannter Mitgliederliste **ohne** Spieler.
+- Die Sperrliste der Halteplätze wandert nicht mehr aus dem alten Ordner mit
+  (`NF_NICHT_UEBERNEHMEN`).
+- `descVersion` ist von 115 auf 113 **gesunken**: Die Mod verlangt weniger als
+  `build182`, nicht mehr. Leicht falsch herum zu schreiben.
+- Tasten unverändert — Diff über die `actionBinding`-Zeilen ist leer.
+- Für Serverbetreiber der wichtigste Punkt: `fahrerfigurenAufServer` kennt seit
+  Build 190 den Wert `auto`, aber in einer bestehenden Konfig steht `true` — der
+  alte Standard, den die Mod selbst hineingeschrieben hat. Der gilt weiter, der
+  Server lädt also **weiter** Figuren, die niemand sieht. Wer die Automatik will,
+  setzt `auto` oder löscht die Zeile. Ohne diesen Satz hält man die Automatik für
+  wirksam, und sie ist es nicht.
+
+**`release.yml`** hängt `docs/UPDATE.md` an die Release-Notizen, wenn die Datei da
+ist. Damit steht der Hinweis künftig von selbst dort, wo jemand die ZIP herunterlädt.
+Geprüft mit dedentiert extrahiertem Shell-Block (`bash -n`) und einem Trockenlauf mit
+`BUILD=196`: Notizen entstehen korrekt, Umlaute kommen durch.
+
+**Geprüft:** `_check_lua.py` und Vollparse aller sieben Dateien, `_modhub_check.py`
+(nur der gewollte descVersion-Befund), Token-Vergleich gegen die getestete ZIP,
+ZIP Datei für Datei gegen den Quellstand gehasht, TestRunner 0.9.24 mit 14 von 15 —
+einziger FAIL die descVersion 113, erwartet seit dem Rückzug aus dem ModHub.
+
+Offen bleibt der Portal-Eintrag: Version 1.0.1.0 über „Version hinzufügen" nachziehen,
+und einmal über „Bearbeiten" die Beschreibung austauschen — zwei Nachträge vom
+20.11. (Absätze als Fließtext, Bitte um Rückmeldungen am Ende) fehlten in der
+Vorlage und stehen damit auch im laufenden Eintrag noch nicht.
