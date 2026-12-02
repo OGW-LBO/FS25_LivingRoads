@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 196
+## Update von Build 182 auf Build 197
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -27,6 +27,8 @@ spielt, kommt also wieder mit.
 
 **Im Mehrspieler brauchen Server und alle Mitspieler dieselbe Fassung.** Das
 gilt für jeden Script-Mod; der Server vergleicht beim Beitritt die Prüfsumme.
+
+Build 197 ist gegenüber 196 reine Textarbeit an der Beschreibung.
 
 **Die Tasten sind unverändert** — Strg+Alt+L, +O, +U, +C wie bisher.
 

@@ -4,14 +4,14 @@
 > kann (Repository `FS25_NachbarFelder`, Datei `docs/PROJEKTSTAND.md`). Die Abschnitte darunter sind chronologisch gewachsen —
 > **ältere Teile sind teils überholt; im Zweifel gilt der jüngste Abschnitt am Ende.**
 >
-> **ARBEITSGRUNDLAGE — Stand 2026-11-27, Build 196 (hier zuerst lesen, alles darunter ist Historie)**
+> **ARBEITSGRUNDLAGE — Stand 2026-12-02, Build 197 (hier zuerst lesen, alles darunter ist Historie)**
 >
 > **Was die Mod heute ist**
 > - Anzeigename **„Lebendige Straßen“** (en Living Roads, fr Routes Vivantes). Mod-Name seit Build 179
 >   **`FS25_LivingRoads`** (ZIP `FS25_LivingRoads.zip`, Icon `icon_LivingRoads.dds`, `modSettings/FS25_LivingRoads/`,
 >   Log-Präfix `LivingRoads:`). Unverändert: Repository `FS25_NachbarFelder`, Lua-Dateien/Klassen `NachbarFelder*`,
 >   Spielstand-Datei `NachbarFelder.xml`, Aktionen `NF_*`, Dateinamen in modSettings (`NachbarFelder*.xml`), Konsolenbefehle
->   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 196`.
+>   `nachbarFelder*`. modDesc-Version **1.0.0.0** (`descVersion` 113), `NachbarFelderManager.BUILD = 197`.
 >   Die `descVersion` bleibt bewusst auf 113: kein ModHub mehr (Entscheidung 18.11.), und jede Anhebung
 >   sperrt Spieler mit älterem Patch aus (TestRunner 0.9.24 verlangt bereits wieder 116 — dem wird nicht
 >   mehr hinterhergezogen; sein descVersion-FAIL ist der einzige erwartete).
@@ -2666,3 +2666,44 @@ Offen bleibt der Portal-Eintrag: Version 1.0.1.0 über „Version hinzufügen" n
 und einmal über „Bearbeiten" die Beschreibung austauschen — zwei Nachträge vom
 20.11. (Absätze als Fließtext, Bitte um Rückmeldungen am Ende) fehlten in der
 Vorlage und stehen damit auch im laufenden Eintrag noch nicht.
+
+---
+
+# ERGÄNZUNG 2026-12-02 — Build 197: Nebenstraßen in der Beschreibung
+
+Reine Textfassung, am Verhalten ändert sich nichts. In der Store-Beschreibung (de/en/fr)
+und im Portal-Text fehlte bisher, **wo** die Nachbarn eigentlich fahren — nämlich auch dort,
+wo der Spielverkehr nie hinkommt. Das ist der Unterschied zum Vanilla-Verkehr und gehört in
+den ersten Absatz.
+
+**Vorher im Code geprüft, nicht angenommen.** Die Fahrziele entstehen in
+`buildRoadSamples`/`buildRoadWaypointList` aus `g_currentMission.aiSystem.roadSplines` — dem
+**KI-Straßennetz** der Karte, alle 4 m abgetastet und über die Karte verteilt ausgedünnt. Der
+Spielverkehr hängt dagegen an `g_currentMission.trafficSystem`, einem eigenen Netz, das die Mod
+ausschließlich zum An- und Abmelden anfasst (damit die Autos bremsen, Build 152/185). Beide
+Netze sind unabhängig: Das KI-Netz deckt auch Nebenstraßen und Feldwege ab, auf denen der
+Spielverkehr nicht fährt. Die Fahrt selbst ist ein GOTO-Job und plant über das Navmesh, hängt
+also ohnehin nicht an einer Spline.
+
+**modDesc-Version bleibt 1.0.1.0.** Eine neue Nummer wäre hier Rauschen: Es ändert sich kein
+Verhalten, und jede Portal-Version meldet sich bei allen, die die Mod abonniert haben. Im
+Portal wird deshalb nichts nachgezogen — nur die Beschreibung über „Bearbeiten", die braucht
+keinen Build. Gezählt wird intern weiter in Builds, das Release heißt `build197`.
+
+**Geprüft:** `_check_lua.py` und Vollparse aller sieben Dateien, `_modhub_check.py` (nur der
+gewollte descVersion-113-Befund), `_token_vergleich.py` gegen die 196er-ZIP — Ergebnis: genau ein
+Token geändert, `196` zu `197`, sonst nichts —, modDesc per minidom.
+
+**TestRunner 0.9.24: 14 von 15 Modulen grün.** Der eine FAIL ist `ModDescCheck` mit **zwei**
+Befunden, beide gewollt:
+
+1. `descVersion '113' outside allowed range` (min=max=116) — Beschluss vom 18.11., kein ModHub mehr.
+2. `description.['de','en'] seems to be missing a changelog as version indicates it's an update` —
+   **neu seit dem 30.11.**, ausgelöst durch die Versionsanhebung auf 1.0.1.0: Der Prüfer erwartet
+   bei allem jenseits von x.0.0.0 einen Changelog in der Store-Beschreibung. Das ist eine
+   ModHub-Anforderung; im Portal gehört der Changelog in den Versionen-Reiter, nicht in die
+   Beschreibung. Bleibt also so.
+
+Merke fürs Log-Lesen: Ein FAIL-Modul kann mehrere `<error>`-Zeilen enthalten. Am 30.11. wurde nur
+die erste gelesen und „einziger FAIL die descVersion“ gemeldet — der Changelog-Befund stand schon
+in derselben Datei.
