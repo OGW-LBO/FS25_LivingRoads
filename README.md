@@ -4,7 +4,8 @@
 
 Script-Mod für den Landwirtschafts-Simulator 25 (en „Living Roads“, fr „Routes Vivantes“). Die Nachbarn fahren mit
 ihren Traktoren, teils mit Anbaugerät, über das KI-Straßennetz der Karte, halten an Wegpunkten, stellen sich eine Weile
-ab und fahren weiter. Die Mod läuft auf jeder Karte, im Einzelspieler, im Multiplayer und auf dem Dedicated Server.
+ab und fahren weiter. Die Mod läuft im Einzelspieler, im Multiplayer und auf dem Dedicated Server. Die Karte muss ein
+KI-Straßennetz mitbringen (siehe unten).
 
 - Autor: OGW
 - modDesc-Version: `1.0.1.0` (`descVersion` 113)
@@ -22,6 +23,40 @@ Maßgeblich ist die Build-Nummer, nicht die modDesc-Version.
 
 Bis Build 178 hieß die Mod technisch `FS25_NachbarFelder`. Dateien aus `modSettings/FS25_NachbarFelder/` werden
 weiter gelesen, solange es im neuen Ordner noch keine gibt (siehe unten).
+
+## Voraussetzung: KI-Straßennetz der Karte
+
+Die Fahrziele kommen aus den **KI-Straßen-Splines** der Karte — Splines unter einem Knoten mit
+`onCreate` = `AISystem.onCreateAIRoadSpline`, die auf dem Server in
+`g_currentMission.aiSystem.roadSplines` landen. `buildRoadSamples` tastet sie alle 4 m ab und legt
+die Stützpunkte in einem 32-m-Raster ab; `buildRoadWaypointList` dünnt daraus bis zu 150 Fahrziele
+mit 200 m Mindestabstand aus.
+
+Vier Dinge hängen daran: die Fahrziele, der Ladeplatz an der Straße (`setzeLadepositionStrasse`),
+das Längsparken an Wegpunkten (`getRoadHeadingAt`) und der Ausweichplatz für festsitzende oder
+schlafende Fahrzeuge (`getNearestRoadPoint`, `getRoadPointInRichtung`).
+
+**Ohne KI-Splines** liefert `buildRoadSamples` false. Die Mod bricht nicht ab: Fahrzeuge laden dann
+auf den Shop-Spawnplätzen, und als Ziele bleiben allein die selbst gesetzten Wegpunkte. Sind auch
+keine gesetzt, fährt niemand.
+
+**Einbahnen zählen.** KI-Splines gelten nur in Spline-Richtung; Gegenverkehr ist eine zweite Spline
+daneben, oft mit „R" am Namen. Die KI fährt nur vorwärts und lehnt ein Ziel gegen die Fahrtrichtung
+mit `AIMessageErrorNotReachable` ab. Deshalb sucht `getRoadPointInRichtung` die Spur, deren Richtung
+höchstens 60° von der Wunschrichtung abweicht, und dreht nie um 180°.
+
+**Offene Spline-Enden** (`Error: Traffic system road spline '<name>' dead-end found`) betreffen das
+**Verkehrssystem** der Karte, nicht diese Mod. `trafficSystem` wird hier nur angefasst, um die
+eigenen Fahrzeuge an- und abzumelden, damit die Autos für sie bremsen.
+
+Prüfen lässt sich das Netz an zwei Zeilen im Log beim Start:
+
+```
+LivingRoads: [TRAFFIC] Strassenrichtung: <n> KI-Splines, <m> Stuetzpunkte - <x> von <y> Wegpunkten parken laengs zur Strasse
+LivingRoads: [TRAFFIC] <k> Fahrziele aus dem KI-Strassennetz erzeugt (Mindestabstand 200 m)
+```
+
+Steht dort `0 KI-Splines`, hat die Karte keines.
 
 ## Bauen
 

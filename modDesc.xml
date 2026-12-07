@@ -25,13 +25,18 @@ werden wiederverwendet statt neu geladen, das hält die Ruckler klein – du wir
 wiedererkennen. Die Autos des Spielverkehrs bremsen für sie. Bleibt doch einer hängen, sucht er
 sich ein anderes Ziel oder verschwindet.
 
-Läuft auf jeder Karte, im Einzelspieler wie im Multiplayer, auch auf dem Dedicated Server.
+Läuft im Einzelspieler, im Multiplayer und auf dem Dedicated Server. Voraussetzung ist ein
+KI-Straßennetz auf der Karte - die Straßen, auf denen auch die Helfer des Spiels fahren.
+Praktisch jede Karte hat eines; fehlt es, finden die Nachbarn keine Ziele und es bleibt still.
+Beim Start schreibt die Mod in die log.txt, wie viele Straßen sie gefunden hat.
 
 Die Einstellungen stehen unter ESC > Einstellungen im Abschnitt „Lebendige Straßen", die
 Wegpunkte im Reiter daneben, eine Anleitung unter ESC > Hilfe. Strg + Alt + L räumt alle
 Nachbarfahrzeuge weg; die Tasten lassen sich unter Steuerung ändern.
 
 Kracht es an einer engen Stelle trotzdem, hilft es, den Spielverkehr im Menü abzuschalten.
+
+Aktuelle Fassung und Fehlermeldungen: github.com/OGW-LBO/FS25_LivingRoads
 ]]></de>
         <en><![CDATA[
 Ever noticed how empty the roads get once you leave your own yard? Living Roads puts the
@@ -50,13 +55,18 @@ are reused instead of loaded from scratch, which keeps stutter down, so you will
 recognising some of them. Game traffic brakes for them, and anything that gets properly wedged
 picks a new target or is removed.
 
-Any map, single player, multiplayer, dedicated server.
+Single player, multiplayer, dedicated server. What the map has to bring is an AI road network -
+the roads the game's own helpers use. Practically every map has one; without it the neighbours
+find no destinations and the roads stay empty. On startup the mod notes in log.txt how many
+roads it found.
 
 Settings sit under ESC > Settings in the "Living Roads" section, waypoints in the tab beside it,
 and there is a guide under ESC > Help. Ctrl + Alt + L clears every neighbour vehicle; rebind it
 under Controls if it clashes with something.
 
 Still bumping into them in tight spots? Switch the game traffic off in the menu.
+
+Latest version and bug reports: github.com/OGW-LBO/FS25_LivingRoads
 ]]></en>
         <fr><![CDATA[
 Une fois sorti de ta cour, la route est vide. Routes Vivantes y met tes voisins : des tracteurs
@@ -74,13 +84,18 @@ sur le réseau routier et parmi tes points. Les tracteurs garés sont réutilis�
 rechargés, ce qui évite les à-coups : tu finiras par en reconnaître certains. Les voitures du jeu
 freinent pour eux, et celui qui reste coincé change de cap ou disparaît.
 
-Toutes les cartes, solo, multijoueur, serveur dédié.
+Solo, multijoueur, serveur dédié. La carte doit disposer d'un réseau routier IA - les routes
+qu'empruntent aussi les ouvriers du jeu. Pratiquement toutes les cartes en ont un ; sans lui,
+les voisins ne trouvent aucune destination et les routes restent vides. Au démarrage, le mod
+note dans log.txt combien de routes il a trouvées.
 
 Réglages : ÉCHAP > Paramètres, section « Routes Vivantes ». Les points de passage sont dans
 l'onglet voisin, l'aide dans ÉCHAP > Aide. Ctrl + Alt + L retire tous les véhicules des voisins ;
 la touche se change dans Commandes.
 
 Ça coince encore dans un passage étroit ? Désactive la circulation du jeu dans le menu.
+
+Dernière version et signalement de bugs : github.com/OGW-LBO/FS25_LivingRoads
 ]]></fr>
     </description>
     <iconFilename>icon_LivingRoads.dds</iconFilename>
