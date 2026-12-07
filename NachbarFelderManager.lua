@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 197
+NachbarFelderManager.BUILD = 198
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -2459,7 +2459,8 @@ function NachbarFelderManager:update(dt)
                         w.patrolWdLastX = nil
                         w.patrolWdStage = 0
                         w.waypointIdx   = w.patrolDestIdx
-                        local secs = w.parkSecs or self:scaleParkSecs(math.random(60, 180))
+                        local secs = w.parkSecs
+                            or nfCatParkSecs(((w.waypoints or {})[w.patrolDestIdx or 1] or {})[4] or 0)
                         w.parkUntil = g_time + secs * 1000
                         w.status    = 2
                         -- Routine-Ankunft (Durchfahrts-Logik): nur im Debug-Log
@@ -2503,7 +2504,10 @@ function NachbarFelderManager:update(dt)
                         w.patrolDestIdx = newDest
                         w.patrolTargetX = w.waypoints[newDest][1]
                         w.patrolTargetZ = w.waypoints[newDest][2]
-                        w.parkSecs      = self:scaleParkSecs(math.random(20, 60))
+                        -- Parkdauer aus der Kategorie des neuen Ziels. Eine feste Zeit waere hier
+                        -- falsch: auf Karten ohne eigene Wegpunkte sind alle Ziele Strassenziele,
+                        -- und die liegen mitten auf der Fahrbahn - dort wird nur durchgefahren.
+                        w.parkSecs      = nfCatParkSecs((w.waypoints[newDest] or {})[4] or 0)
                         print("LivingRoads: [TRAFFIC] Stufe1 - 30s fest, neues Ziel WP" ..
                             tostring(newDest) .. " (patrolId=" .. tostring(w.fieldId) .. ")")
                         w.status    = 1
@@ -2521,7 +2525,7 @@ function NachbarFelderManager:update(dt)
                         w.patrolDestIdx = newDest
                         w.patrolTargetX = w.waypoints[newDest][1]
                         w.patrolTargetZ = w.waypoints[newDest][2]
-                        w.parkSecs      = self:scaleParkSecs(math.random(20, 60))
+                        w.parkSecs      = nfCatParkSecs((w.waypoints[newDest] or {})[4] or 0)  -- Kategorie, siehe Stufe 1
                         print("LivingRoads: [TRAFFIC] Stufe2 - neues Ziel WP" ..
                             tostring(newDest) .. " (patrolId=" .. tostring(w.fieldId) .. ")")
                         w.status    = 1
@@ -4937,7 +4941,7 @@ function NachbarFelderManager:loeseBegegnung(eintrag, veh, x, z)
     w.patrolDestIdx = newDest
     w.patrolTargetX = tx
     w.patrolTargetZ = tz
-    w.parkSecs      = self:scaleParkSecs(math.random(20, 60))
+    w.parkSecs      = nfCatParkSecs((w.waypoints[newDest] or {})[4] or 0)  -- Strassenziel = Durchfahrt
     w.status        = 1
     w.needTimer     = true
 

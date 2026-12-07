@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 197
+## Update von Build 182 auf Build 198
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -28,7 +28,14 @@ spielt, kommt also wieder mit.
 **Im Mehrspieler brauchen Server und alle Mitspieler dieselbe Fassung.** Das
 gilt für jeden Script-Mod; der Server vergleicht beim Beitritt die Prüfsumme.
 
-Build 197 ist gegenüber 196 reine Textarbeit an der Beschreibung.
+Build 197 war gegenüber 196 reine Textarbeit an der Beschreibung.
+
+**Build 198 räumt eine Pause weg, die auf der Fahrbahn stattfand.** Blieb ein
+Gespann unterwegs hängen und bekam ein Ersatzziel, stand es danach 20 bis 60
+Sekunden am neuen Ziel — auch dann, wenn dieses Ziel mitten auf der Straße lag.
+Gedacht waren dort zwei Sekunden: anhalten, weiterfahren. Jetzt gilt das wieder.
+Am deutlichsten merkt man es auf Karten, auf denen keine eigenen Wegpunkte
+gesetzt sind — dort sind alle Ziele Straßenziele.
 
 **Die Tasten sind unverändert** — Strg+Alt+L, +O, +U, +C wie bisher.
 
