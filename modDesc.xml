@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="113">
     <author>OGW</author>
-    <version>1.0.1.2</version>
+    <version>1.0.2.0</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -10,7 +10,8 @@
     <description>
         <de><![CDATA[
 Die Landstraße gehört nicht nur dir. Mit dieser Mod sind die Nachbarn unterwegs: Traktoren
-rollen über das KI-Straßennetz der Karte, manche mit einem Anbaugerät hinten dran, und steuern
+rollen über das KI-Straßennetz der Karte, manche mit Anbaugerät oder Anhänger hinten dran,
+und steuern
 Ziele an, die sich laufend ändern. Dabei bleiben sie nicht auf den Hauptstraßen, die der
 Spielverkehr abfährt - Nebenstraßen und Feldwege, auf denen sonst nie jemand unterwegs ist,
 gehören genauso dazu.
@@ -40,7 +41,7 @@ Aktuelle Fassung und Fehlermeldungen: github.com/OGW-LBO/FS25_LivingRoads
 ]]></de>
         <en><![CDATA[
 Ever noticed how empty the roads get once you leave your own yard? Living Roads puts the
-neighbours out there. Tractors follow the map's AI road network, some towing an implement, and
+neighbours out there. Tractors follow the map's AI road network, some towing an implement or a trailer, and
 head for destinations that keep changing. They are not limited to the few main roads the game's
 own traffic uses - the side roads and farm tracks where nobody ever goes see them just as
 often.
@@ -70,7 +71,7 @@ Latest version and bug reports: github.com/OGW-LBO/FS25_LivingRoads
 ]]></en>
         <fr><![CDATA[
 Une fois sorti de ta cour, la route est vide. Routes Vivantes y met tes voisins : des tracteurs
-qui empruntent le réseau routier IA de la carte, parfois avec un outil attelé, vers des
+qui empruntent le réseau routier IA de la carte, parfois avec un outil ou une remorque, vers des
 destinations qui changent au fil du temps. Ils ne se limitent pas aux grands axes que parcourt
 le trafic du jeu : les petites routes et les chemins de ferme, où personne ne passe jamais, les
 voient aussi.
@@ -141,14 +142,14 @@ Dernière version et signalement de bugs : github.com/OGW-LBO/FS25_LivingRoads
             <fr>Combien de véhicules IA circulent en même temps sur la carte ? (1-8). Les points de passage et d'apparition se règlent dans l'onglet « Points de passage ».</fr>
         </text>
         <text name="NF_trafficTrailerSize_short">
-            <en>Implements</en>
-            <de>Anbaugeräte</de>
-            <fr>Outils</fr>
+            <en>Implements &amp; trailers</en>
+            <de>Geräte &amp; Anhänger</de>
+            <fr>Outils et remorques</fr>
         </text>
         <text name="NF_trafficTrailerSize_long">
-            <en>Implements for traffic vehicles. 0 = None | 1 = Small | 2 = Medium | 3 = All (plows, cultivators, mowers, tedders, rakes, seed drills)</en>
-            <de>Anbaugeräte für Traffic-Fahrzeuge. 0 = Keine Anbaugeräte | 1 = Klein | 2 = Mittel | 3 = Alle (Pflug, Grubber, Mähwerk, Zinkenrotor, Rechen, Sämaschine)</de>
-            <fr>Outils pour les véhicules de circulation. 0 = Aucun | 1 = Petit | 2 = Moyen | 3 = Tous (charrues, cultivateurs, faucheuses, faneuses, andaineurs, semoirs)</fr>
+            <en>What traffic tractors may tow. 0 = nothing | 1 = small (up to 4,000 l and 2 t) | 2 = medium (up to 8,000 l and 4 t) | 3 = all (up to 15,000 l and 6 t). Tippers, tankers, spreaders, bale and livestock trailers follow these limits; implements without a tank (tedder, windrower, mower, plough, roller, power harrow, mulcher) come along from level 1 on.</en>
+            <de>Was die Verkehrstraktoren ziehen dürfen. 0 = nichts | 1 = klein (bis 4.000 l und 2 t) | 2 = mittel (bis 8.000 l und 4 t) | 3 = alles (bis 15.000 l und 6 t). An diese Grenzen halten sich Kipper, Fass, Streuer, Ballen- und Viehanhänger; Geräte ohne Fülltank (Wender, Schwader, Mähwerk, Pflug, Walze, Kreiselegge, Mulcher) fahren ab Stufe 1 mit.</de>
+            <fr>Ce que les tracteurs de circulation peuvent tirer. 0 = rien | 1 = petit (jusqu'à 4 000 l et 2 t) | 2 = moyen (jusqu'à 8 000 l et 4 t) | 3 = tout (jusqu'à 15 000 l et 6 t). Bennes, citernes, épandeurs, remorques à balles et bétaillères suivent ces limites ; les outils sans cuve (faneuse, andaineur, faucheuse, charrue, rouleau, herse rotative, broyeur) circulent dès le niveau 1.</fr>
         </text>
         <text name="NF_engeMap_short">
             <en>Narrow map</en>

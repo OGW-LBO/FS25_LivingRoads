@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 199
+NachbarFelderManager.BUILD = 200
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -155,8 +155,8 @@ function NachbarFelderManager.new()
     self.userTrafficWaypoints = {}  -- selbst gesetzte Wegpunkte {{x,z}, ...}
     self._mgr_viewIdx = 0           -- Anzeige-Index für Shift+Alt+W
     self._wpHotspots  = {}          -- MapHotspots der Wegpunkte
-    self.trafficTrailerList   = nil  -- schwere Anbaugeräte (Pflug, Mähwerk) für Großtraktoren
-    self.trafficImplListLight = nil  -- leichte Anbaugeräte (Schwader, Zinkenrotor) für die Mittelklasse
+    self.trafficTrailerList   = nil  -- Anhänger, Fässer und Streuer (Größenstufe entscheidet)
+    self.trafficImplListLight = nil  -- Anbaugeräte ohne Fülltank (Wender, Schwader, Pflug ...)
     self.vehicleCatEnabled = {      -- Fahrzeugkategorien, false = ausgeblendet
         TRACTORSS           = true,
         TRACTORSM           = true,
@@ -2589,8 +2589,10 @@ function NachbarFelderManager:update(dt)
                                    and implVeh.setFoldDirection ~= nil then
                                     local wd = implVeh.spec_foldable.turnOnFoldDirection or 1
                                     implVeh:setFoldDirection(-wd)
+                                    -- Nur wer wirklich aufklappt, haelt GOTO auf.
+                                    -- Ein Anhaenger faellt hier raus und faehrt sofort los.
+                                    k.NachbarFelderWorker.foldWaitUntil = g_time + 9000
                                 end
-                                k.NachbarFelderWorker.foldWaitUntil = g_time + 9000
                             end
                         end
                     end
@@ -4482,6 +4484,7 @@ end
 
 -- Nutzlast laut Shop in Litern, nil wenn unbekannt.
 local function nfGetItemCapacity(item)
+    nfLoadSpecs(item)
     local cap = nil
     if item.specs ~= nil then
         cap = tonumber(item.specs.maxCapacity) or tonumber(item.specs.capacity)
@@ -4492,9 +4495,67 @@ end
 -- Grenzwerte fuer den Verkehr. Einen Navigations-Agent fuer GOTO haben in FS25
 -- nur Traktoren; Autos, Lkw und Motorraeder scheitern sofort.
 local NF_MAX_VEH_WEIGHT_KG       = 18000  -- kg, schliesst Sattelzugmaschinen aus
-local NF_MAX_TRAILER_WEIGHT_KG   =  6000  -- kg Leergewicht, fuer alle Groessenstufen
+local NF_MAX_TRAILER_WEIGHT_KG   =  6000  -- kg Leergewicht, Obergrenze der hoechsten Stufe
 -- Kapazitaet in l je trafficTrailerSize (0 = keine, 1 = klein, 2 = mittel, 3 = alle)
 local NF_TRAILER_CAP_BY_SIZE = { [0]=0, [1]=4000, [2]=8000, [3]=15000 }
+-- Dieselbe Stufe begrenzt auch das Leergewicht. Ein Ballen- oder Pferdeanhaenger
+-- hat kein Fuellvolumen, ueber das sich "klein" sonst bestimmen liesse.
+local NF_TRAILER_KG_BY_SIZE = { [0]=0, [1]=2000, [2]=4000, [3]=NF_MAX_TRAILER_WEIGHT_KG }
+-- Ein Anhaenger rollt hinterher, statt gehoben zu werden: sein Leergewicht darf
+-- ueber dem halben Traktorgewicht liegen (anders als bei Anbaugeraeten).
+local NF_TRAILER_GEWICHT_FAKTOR = 1.5
+
+-- Kategorien fuer Anbaugeraete im Verkehr: nur was im Transportzustand flach
+-- bleibt. Grubber, Saemaschinen und Striegel klappen nach oben und haengen in
+-- Bruecken und Oberleitungen, die stehen deshalb nicht drin.
+-- RAKES gibt es in FS25 nicht, Schwader liegen in WINDROWERS.
+local NF_IMPL_CATS = {
+    TEDDERS       = true,  -- Wender
+    WINDROWERS    = true,  -- Schwader
+    MOWERS        = true,  -- Maehwerke
+    PLOWS         = true,  -- Pfluege
+    POWERHARROWS  = true,  -- Kreiseleggen
+    ROLLERS       = true,  -- Walzen
+    MULCHERS      = true,  -- Mulcher
+    SUBSOILERS    = true,  -- Tiefenlockerer
+    GRASSLANDCARE = true,  -- Wiesenpflege
+}
+
+-- Anhaenger und Geraete mit Fuellvolumen. Wie viel davon durchkommt, entscheiden
+-- die Stufengrenzen aus NF_TRAILER_CAP_BY_SIZE und NF_TRAILER_KG_BY_SIZE.
+local NF_TRAILER_CATS = {
+    TRAILERS            = true,  -- Kipper
+    TRAILERSFLATBED     = true,  -- Ballen- und Plattformanhaenger
+    SLURRYTANKS         = true,  -- Guellefaesser
+    BARRELS             = true,  -- Wasser- und Transportfaesser
+    MANURESPREADERS     = true,  -- Miststreuer
+    FERTILIZERSPREADERS = true,  -- Duengerstreuer
+    ANIMALTRANSPORT     = true,  -- Vieh- und Pferdeanhaenger
+}
+
+-- Was nie hinter einen Traktor gehoert, auch nicht ueber eine Zweitkategorie.
+-- Der Plattform-Auflieger "Profi Liner" steht z. B. in TRAILERSFLATBED und
+-- TRAILERSSEMI gleichzeitig und braucht trotzdem eine Sattelzugmaschine.
+local NF_CAT_SPERRE = {
+    TRAILERSSEMI = true, LOWLOADERS = true, TRAILERSCHANGINGSYSTEM = true,
+    AUGERWAGONS = true, LOADERWAGONS = true, FORAGEMIXERS = true,
+    WOODTRANSPORT = true, SUGARCANETRANSPORT = true, COTTONTRANSPORT = true,
+    BEETLOADING = true, SILOCOMPACTION = true,
+}
+
+-- Steht der Artikel in einer dieser Kategorien?
+-- storeItem.categoryNames kann mehrere enthalten (StoreManager.lua: LOWLOADERS
+-- plus TRAILERSSEMI ist ein echter Fall), .categoryName ist nur die erste davon.
+local function nfIstInKategorie(item, cats)
+    if item == nil then return false end
+    if type(item.categoryNames) == "table" then
+        for _, c in ipairs(item.categoryNames) do
+            if cats[c] then return true end
+        end
+        return false
+    end
+    return cats[item.categoryName] == true
+end
 
 -- Enge Karte: Klein- und Mitteltraktoren. 12 t laesst Fendt 700 (~9 t) oder
 -- JD 6R (~11 t) durch und faengt falsch in TRACTORSM einsortierte Brocken ab.
@@ -4646,6 +4707,17 @@ end
 function NachbarFelderManager:getPasstGeraetZuTraktor(traktor, geraet)
     if traktor == nil or geraet == nil then return false end
     local ps, bedarf = traktor.leistung, geraet.bedarf
+    if geraet.volumen then
+        -- Anhaenger, Fass und Streuer: Leergewicht bis zum 1,5-fachen Traktorgewicht.
+        -- Die Arbeitsbreite bleibt hier aussen vor, sie sagt nichts ueber die
+        -- Transportbreite - ein 1,5-t-Duengerstreuer streut 18 m und ist 2,5 m breit.
+        if ps ~= nil and bedarf ~= nil and bedarf > ps then return false end
+        if traktor.gewichtKg ~= nil and geraet.gewichtKg ~= nil
+           and geraet.gewichtKg > traktor.gewichtKg * NF_TRAILER_GEWICHT_FAKTOR then
+            return false
+        end
+        return true
+    end
     if ps ~= nil and bedarf ~= nil then
         if bedarf > ps then return false end
     elseif bedarf ~= nil then
@@ -4674,53 +4746,63 @@ function NachbarFelderManager:getMaxGeraeteBreite(traktor)
 end
 
 function NachbarFelderManager:buildTrafficTrailerList()
-    self.trafficTrailerList   = {}  -- schwer: Pflug, Maehwerk (nur Grosstraktoren)
-    self.trafficImplListLight = {}  -- leicht: Rechen, Zinkenrotor
-    if (self.trafficTrailerSize or 2) == 0 then
+    self.trafficTrailerList   = {}  -- Anhaenger, Faesser, Streuer (mit Fuellvolumen)
+    self.trafficImplListLight = {}  -- Anbaugeraete ohne Fuellvolumen
+    local size = self.trafficTrailerSize or 2
+    if size == 0 then
         print("LivingRoads: [TRAFFIC] Anbaugeraete: deaktiviert (Einstellung = 0)")
         return
     end
     if g_storeManager == nil then return end
 
-    -- Nur Kategorien, die im Transportzustand unter Bruecken passen.
-    -- CULTIVATORS/DRILLS fehlen bewusst: die gefalteten Fluegel ragen zu hoch.
-    local heavyCats = { PLOWS=true, MOWERS=true }   -- Grosstraktor
-    local lightCats = { TEDDERS=true, RAKES=true }  -- Mittelklasse
-
-    -- Schwere Geraete passen nur an Grosstraktoren, und die werden nicht gespawnt.
-    heavyCats = {}
+    local maxCap = NF_TRAILER_CAP_BY_SIZE[size] or 0
+    local maxKg  = NF_TRAILER_KG_BY_SIZE[size] or 0
 
     local allItems = {}
-    if g_storeManager ~= nil and g_storeManager.getItems ~= nil then allItems = g_storeManager:getItems() end
-
-    local eng = (self.engeMap ~= false)
+    if g_storeManager.getItems ~= nil then allItems = g_storeManager:getItems() end
 
     for _, item in pairs(allItems) do
         -- Kategorie zuerst pruefen: das Laden der Werte liest pro Artikel eine XML-Datei.
-        if item ~= nil and item.xmlFilename ~= nil and lightCats[item.categoryName]
-           and not nfIsWaterVehicle(item.xmlFilename) then
-            local w   = nfGetItemWeight(item)
-            local cap = nfGetItemCapacity(item)
-            if (cap == nil or cap == 0) and w ~= nil and w <= NF_ENG_MAX_IMPL_WEIGHT_KG then
-                -- Unbekannte Arbeitsbreite nur bei leichten Geraeten zulassen
-                local breite = nfGetItemWorkingWidth(item)
-                if breite ~= nil or w <= NF_IMPL_OHNE_BREITE_MAX_KG then
-                    table.insert(self.trafficImplListLight, {
-                        filename  = item.xmlFilename,
-                        gewichtKg = w,
-                        bedarf    = nfGetItemNeededPower(item),
-                        breiteM   = breite,
-                    })
+        if item ~= nil and item.xmlFilename ~= nil and not nfIsWaterVehicle(item.xmlFilename)
+           and not nfIstInKategorie(item, NF_CAT_SPERRE) then
+            local istImpl    = nfIstInKategorie(item, NF_IMPL_CATS)
+            local istTrailer = not istImpl and nfIstInKategorie(item, NF_TRAILER_CATS)
+            if istImpl or istTrailer then
+                local w   = nfGetItemWeight(item)
+                local cap = nfGetItemCapacity(item)
+                if istTrailer then
+                    -- Groesse entscheidet: Stufe 1 bis 4 kL und 2 t, Stufe 2 bis
+                    -- 8 kL und 4 t, Stufe 3 bis 15 kL und 6 t. Ein Ballenanhaenger
+                    -- ohne Fuellvolumen zaehlt allein ueber sein Leergewicht.
+                    if (cap == nil or cap <= maxCap) and w ~= nil and w <= maxKg then
+                        table.insert(self.trafficTrailerList, {
+                            filename   = item.xmlFilename,
+                            gewichtKg  = w,
+                            bedarf     = nfGetItemNeededPower(item),
+                            kapazitaet = cap,
+                            volumen    = true,
+                        })
+                    end
+                elseif (cap == nil or cap == 0) and w ~= nil and w <= NF_ENG_MAX_IMPL_WEIGHT_KG then
+                    -- Unbekannte Arbeitsbreite nur bei leichten Geraeten zulassen
+                    local breite = nfGetItemWorkingWidth(item)
+                    if breite ~= nil or w <= NF_IMPL_OHNE_BREITE_MAX_KG then
+                        table.insert(self.trafficImplListLight, {
+                            filename  = item.xmlFilename,
+                            gewichtKg = w,
+                            bedarf    = nfGetItemNeededPower(item),
+                            breiteM   = breite,
+                        })
+                    end
                 end
             end
         end
     end
 
-    print("LivingRoads: [TRAFFIC] Anbaugeraete: " ..
-        tostring(#self.trafficTrailerList) .. " schwer (Pflug/Maehwerk)" ..
-        " + " .. tostring(#self.trafficImplListLight) .. " leicht (Rechen/Zinkenrotor)" ..
-        (eng and "  [enge Karte: nur leichte bis "
-                  .. tostring(NF_ENG_MAX_IMPL_WEIGHT_KG / 1000) .. " t]" or ""))
+    print(string.format("LivingRoads: [TRAFFIC] Anbaugeraete: %d ohne Volumen (bis %.0f t)" ..
+        " + %d Anhaenger (Stufe %d: bis %d l und %.0f t)",
+        #self.trafficImplListLight, NF_ENG_MAX_IMPL_WEIGHT_KG / 1000,
+        #self.trafficTrailerList, size, maxCap, maxKg / 1000))
 end
 
 -- Tagesrhythmus -----------------------------------------------------
@@ -5464,18 +5546,18 @@ function NachbarFelderManager:generateTraffic(forcedVehicleXML, overrideSpawnWpI
     end
     if wantImplement then
         if self.trafficTrailerList == nil then self:buildTrafficTrailerList() end
-        -- Nur leichte Geraete, die zum Traktor passen; passt keins, faehrt er solo
-        local implList = nil
+        -- Anbaugeraete und Anhaenger zusammen bewerten; passt nichts, faehrt er solo
         local passend = {}
-        for _, impl in ipairs(self.trafficImplListLight or {}) do
-            if self:getPasstGeraetZuTraktor(vehInfo, impl)
-               and not self:getIstVerkehrGeraetGesperrt(impl.filename) then
-                passend[#passend + 1] = impl
+        for _, liste in ipairs({ self.trafficImplListLight or {}, self.trafficTrailerList or {} }) do
+            for _, impl in ipairs(liste) do
+                if self:getPasstGeraetZuTraktor(vehInfo, impl)
+                   and not self:getIstVerkehrGeraetGesperrt(impl.filename) then
+                    passend[#passend + 1] = impl
+                end
             end
         end
-        if #passend > 0 then implList = passend end
-        if implList ~= nil then
-            local trailerInfo = implList[math.random(#implList)]
+        if #passend > 0 then
+            local trailerInfo = passend[math.random(#passend)]
             table.insert(vehList, trailerInfo)
             trailerAdded = true
         end
@@ -5575,9 +5657,13 @@ function NachbarFelderManager:generateTraffic(forcedVehicleXML, overrideSpawnWpI
     local fname = string.match(vehInfo.filename, "[^/\\]+$") or vehInfo.filename
     print("LivingRoads: [TRAFFIC] " .. tostring(fname) ..
         (trailerAdded and (" + " .. tostring(string.match(vehList[2].filename or "", "[^/\\]+$") or "Anbaugeraet")
-            .. string.format(" (%s m, Traktor %.1f t, max %.1f m)",
-                vehList[2].breiteM ~= nil and string.format("%.1f", vehList[2].breiteM) or "?",
-                (vehInfo.gewichtKg or 0) / 1000, self:getMaxGeraeteBreite(vehInfo))) or "") ..
+            .. (vehList[2].volumen
+                and string.format(" (%d l, %.1f t, Traktor %.1f t)",
+                    vehList[2].kapazitaet or 0, (vehList[2].gewichtKg or 0) / 1000,
+                    (vehInfo.gewichtKg or 0) / 1000)
+                or string.format(" (%s m, Traktor %.1f t, max %.1f m)",
+                    vehList[2].breiteM ~= nil and string.format("%.1f", vehList[2].breiteM) or "?",
+                    (vehInfo.gewichtKg or 0) / 1000, self:getMaxGeraeteBreite(vehInfo)))) or "") ..
         " | Ziel: WP" .. tostring(destIdx) ..
         " | " .. tostring(worker.hopsLeft) .. " Hops" ..
         " | Aktiv: " .. tostring(activePatrol + 1) .. "/" .. tostring(effLimit) ..

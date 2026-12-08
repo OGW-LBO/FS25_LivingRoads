@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 199
+## Update von Build 182 auf Build 200
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -48,6 +48,26 @@ Gespannlänge, nichts über der Fahrbahn, befahrbares KI-Netz. Betroffen waren
 das Freifahren nach längerem Stillstand, das Ausweichen bei zwei Fahrzeugen,
 die aufeinander warten, der erste Weg vom Shop-Platz und der Platz fürs
 nächtliche Abstellen.
+
+**Build 200 hängt den Traktoren mehr als einen Wender an.** Für den Verkehr
+kamen bisher zwei Gerätearten in Frage, und von den beiden gibt es in FS25 nur
+eine: Wender. Schwader standen in der Mod unter einem Kategorienamen, den das
+Spiel nicht kennt, und Anhänger waren gleich zweifach gesperrt. Zur Wahl stehen
+jetzt Wender, Schwader, Mähwerk, Pflug, Kreiselegge, Walze, Mulcher,
+Tiefenlockerer und Wiesenpflege, dazu Kipper, Güllefass, Wasserfass, Mist- und
+Düngerstreuer sowie Ballen- und Viehanhänger. Was davon tatsächlich mitfährt,
+entscheidet weiter der Traktor: Leistungsbedarf, Gewicht und Arbeitsbreite
+müssen zu ihm passen, sonst fährt er solo. Grubber, Sämaschinen und Striegel
+bleiben bewusst draußen — sie klappen nach oben und bleiben an Brücken und
+Oberleitungen hängen. Sattelauflieger, Tieflader, Überlade- und Ladewagen
+ebenfalls, auch wenn sie in einer zweiten Kategorie als Anhänger geführt werden.
+
+**Die Einstellung „Geräte & Anhänger" wirkt wieder.** Ihre Stufen 1 bis 3 waren
+seit längerem ohne Wirkung, es zählte nur noch 0 oder nicht 0. Jetzt lässt
+Stufe 1 bis 4.000 Liter und 2 Tonnen durch, Stufe 2 bis 8.000 Liter und 4
+Tonnen, Stufe 3 bis 15.000 Liter und 6 Tonnen. Geräte ohne Fülltank fahren ab
+Stufe 1 mit, und 0 heißt wie bisher: alle fahren ohne alles. Wer die Stufe im
+Menü ändert, bekommt die neue Auswahl beim nächsten Fahrzeug, das losfährt.
 
 **Die Tasten sind unverändert** — Strg+Alt+L, +O, +U, +C wie bisher.
 

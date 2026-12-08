@@ -8,8 +8,8 @@ ab und fahren weiter. Die Mod läuft im Einzelspieler, im Multiplayer und auf de
 KI-Straßennetz mitbringen (siehe unten).
 
 - Autor: OGW
-- modDesc-Version: `1.0.1.2` (`descVersion` 113)
-- Interner Stand: `NachbarFelderManager.BUILD = 199`, im Log als `LivingRoads: loadMap auf SERVER (Build 199)`
+- modDesc-Version: `1.0.2.0` (`descVersion` 113)
+- Interner Stand: `NachbarFelderManager.BUILD = 200`, im Log als `LivingRoads: loadMap auf SERVER (Build 200)`
 - Update von der alten ZIP `FS25_NachbarFelder.zip`: die alte ZIP aus dem Mods-Ordner entfernen.
   Liegen beide ZIPs gleichzeitig dort, startet „Lebendige Straßen" nicht und meldet das im Spiel
   und im Log (Zeile mit `WARNUNG - die alte Mod-ZIP`). Wegpunkte und Einstellungen werden beim
