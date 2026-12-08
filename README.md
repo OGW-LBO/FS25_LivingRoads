@@ -88,7 +88,6 @@ und von Hand über **Actions → Release → Run workflow**. Gibt es das Release
 | `gui/` | GUI-Layouts und Profile |
 | `help/` | Ingame-Hilfe mit Bildern; die Texte stehen im `l10n`-Block der `modDesc.xml` |
 | `tools/` | Hilfsskripte, nicht Teil der ZIP (`hilfebilder.py` erzeugt die Bilder der Hilfe) |
-| `docs/PROJEKTSTAND.md` | Arbeitsstand und Änderungen je Build |
 | `docs/UPDATE.md` | Was beim Umstieg von der Vorgängerfassung gilt; wird an die Release-Notizen gehängt |
 | `docs/MODHUB_REGELN.md` | Was GIANTS bei der ModHub-Prüfung beanstandet |
 

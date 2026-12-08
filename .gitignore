@@ -3,6 +3,7 @@
 
 # Sicherungen und Arbeitsdateien
 veroeffentlichung_*.txt
+docs/PROJEKTSTAND.md
 *.bak
 *_sicherung*
 *_backup*

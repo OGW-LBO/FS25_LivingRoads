@@ -63,8 +63,6 @@ jobs:
 
           Installation: FS25_LivingRoads.zip unveraendert in den Mods-Ordner legen.
           Den Dateinamen nicht aendern - das Spiel verwendet ihn als Mod-Namen.
-
-          Aenderungen: siehe docs/PROJEKTSTAND.md, Abschnitt Build ${BUILD}.
           EOF
           # Steht in docs/UPDATE.md etwas zum Umstieg von der Vorgaengerfassung,
           # gehoert es in den Release-Text: dort schaut jemand hin, der die ZIP
