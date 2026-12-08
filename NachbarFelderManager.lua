@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 198
+NachbarFelderManager.BUILD = 199
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -14,6 +14,12 @@ NachbarFelderManager.BEGEGNUNG_RADIUS  = 100     -- m, so nah muss der stehende 
 NachbarFelderManager.BEGEGNUNG_NAH     = 20      -- m, bis hier zaehlt jede Richtung, darueber nur "vor mir"
 NachbarFelderManager.BEGEGNUNG_STEHT_MS = 15000  -- so lange muss auch er schon stehen
 NachbarFelderManager.BEGEGNUNG_MAX     = 3       -- Ausweichen je Fahrzeug, danach normale Stufen
+
+-- Platzsuche fuer die Not-Teleports (siehe sucheRettungsplatz)
+NachbarFelderManager.RETTUNG_PRUEFUNGEN = 24      -- Stellen je Suche; der Kasten-Test kostet Zeit
+NachbarFelderManager.RETTUNG_STREUUNG   = 8       -- m, so weit liegen zwei gepruefte Stellen auseinander
+NachbarFelderManager.RETTUNG_LAENGE     = 17      -- m Gespannlaenge, die frei sein muss
+NachbarFelderManager.RETTUNG_BREITE     = 4.0     -- m
 
 local modSettingDirectory = g_currentModSettingsDirectory
 local modName = g_currentModName
@@ -3026,7 +3032,7 @@ function NachbarFelderManager:onSpawnedVehicle(vehicles, vehicleLoadState, loadi
                 local istVerkehrS = nfWS ~= nil and nfWS.isPatrol
                 -- Schon an der Strasse geladen: nicht mehr versetzen
                 local aufStrasse = nfWS ~= nil and nfWS.spawnAufStrasse == true
-                if not aufStrasse and self.getNearestRoadPoint ~= nil then
+                if not aufStrasse and self.sucheRettungsplatz ~= nil then
                     local function schritt()
                         local zielX, zielZ = nil, nil
                         if istVerkehrS then
@@ -3035,12 +3041,12 @@ function NachbarFelderManager:onSpawnedVehicle(vehicles, vehicleLoadState, loadi
                         -- Spur in Richtung Ziel waehlen, wichtig bei Einbahn-Splines
                         local wdx, wdz = nil, nil
                         if zielX ~= nil and zielZ ~= nil then wdx, wdz = zielX - x0, zielZ - z0 end
-                        local rx, rz, rry, rdist = self:getRoadPointInRichtung(x0, z0, 160, 40, wdx, wdz)
-                        if rx ~= nil and self:isSpotBlockedByAnyVehicle(rx, rz, 12, vehicle) then
-                            rx, rz, rry, rdist = self:getRoadPointInRichtung(x0, z0, 200, 80, wdx, wdz)
-                            if rx ~= nil and self:isSpotBlockedByAnyVehicle(rx, rz, 12, vehicle) then
-                                rx = nil
-                            end
+                        -- Platz wie beim Ladeplatz pruefen (siehe sucheRettungsplatz): der
+                        -- Shop liegt auf vielen Karten eng zwischen Haeusern, und der blosse
+                        -- Abstand zum naechsten Fahrzeug sagt ueber die Wand daneben nichts.
+                        local rx, rz, rry, rdist = self:sucheRettungsplatz(x0, z0, 40, 160, vehicle, wdx, wdz)
+                        if rx == nil then
+                            rx, rz, rry, rdist = self:sucheRettungsplatz(x0, z0, 80, 200, vehicle, wdx, wdz)
                         end
                         if rx == nil then return end
                         local ry = rry or 0
@@ -4852,19 +4858,79 @@ function NachbarFelderManager:isWpPosOccupied(x, z)
     return false
 end
 
--- Festsitzendes Fahrzeug auf einen freien Punkt der KI-Strasse setzen.
--- Sucht zuerst ab 10 m Abstand (raus aus der Engstelle), bei belegtem Platz
--- noch einmal ab 30 m. Nur fuer Fahrzeuge ohne laufenden Auftrag aufrufen.
--- liefert true, wenn versetzt
-function NachbarFelderManager:rettungAufStrasse(veh, x, z)
-    if veh == nil or self.getNearestRoadPoint == nil then return false end
-    local rx, rz, rry, rdist = self:getNearestRoadPoint(x, z, 150, 10)
-    if rx ~= nil and self:isSpotBlockedByAnyVehicle(rx, rz, 10, veh) then
-        rx, rz, rry, rdist = self:getNearestRoadPoint(x, z, 150, 30)
-        if rx ~= nil and self:isSpotBlockedByAnyVehicle(rx, rz, 10, veh) then
-            rx = nil
+-- Platz auf der KI-Strasse suchen, auf den ein Gespann gesetzt werden darf.
+--
+-- Die Stuetzpunkte der Splines liegen auf der Fahrbahnmitte, mehr sagen sie nicht:
+-- in engen Ortsdurchfahrten steht die Hauswand zwei Meter daneben, und ein Gespann
+-- ist 17 m lang. Frueher reichte hier der Abstand zum naechsten Fahrzeug. Gebaeude,
+-- Mauern und Zaeune sind aber keine Fahrzeuge, also wurde das Gespann mitten in die
+-- Wand gesetzt - die Physik loest das Durchdringen mit Wucht auf und stellt den
+-- Traktor senkrecht. Deshalb jetzt dieselben Pruefungen wie beim Ladeplatz:
+-- nichts ueber der Fahrbahn, Kasten ueber die Gespannlaenge frei, Navmesh befahrbar.
+--
+-- Geprueft wird der Reihe nach vom naechsten Stuetzpunkt nach aussen, der erste gute
+-- Platz gewinnt. RETTUNG_STREUUNG ueberspringt Nachbarpunkte derselben Stelle, der
+-- Deckel RETTUNG_PRUEFUNGEN haelt die Suche kurz.
+--
+-- wantDx/wantDz: Wunschrichtung (Einbahn-Splines, siehe getRoadPointInRichtung).
+-- Durchgang 1 nimmt nur Spuren in diese Richtung, Durchgang 2 die uebrigen.
+-- liefert x, z, Y-Rotation, Abstand - oder nil, wenn nichts taugt
+function NachbarFelderManager:sucheRettungsplatz(x, z, minD, maxD, veh, wantDx, wantDz)
+    if self.getSpawnKandidaten == nil then return nil end
+    local wx, wz = nil, nil
+    if wantDx ~= nil and wantDz ~= nil then
+        local wl = math.sqrt(wantDx * wantDx + wantDz * wantDz)
+        if wl > 0.001 then wx, wz = wantDx / wl, wantDz / wl end
+    end
+    local kandidaten = self:getSpawnKandidaten(x, z, minD, maxD)
+    local geprueft = 0
+    local schonGeprueft = {}
+    for durchgang = 1, (wx ~= nil and 2 or 1) do
+        for _, k in ipairs(kandidaten) do
+            if geprueft >= NachbarFelderManager.RETTUNG_PRUEFUNGEN then break end
+            local sp = k[1]
+            local rx, rz = sp[1], sp[2]
+            -- cos(60 Grad) = 0.5, wie in getRoadPointInRichtung
+            local passend = wx == nil or (sp[3] * wx + sp[4] * wz >= 0.5)
+            if (durchgang == 1 and passend) or (durchgang == 2 and not passend) then
+                local zuNah = false
+                for _, g in ipairs(schonGeprueft) do
+                    if MathUtil.vector2Length(rx - g[1], rz - g[2])
+                       < NachbarFelderManager.RETTUNG_STREUUNG then
+                        zuNah = true
+                        break
+                    end
+                end
+                if not zuNah then
+                    schonGeprueft[#schonGeprueft + 1] = { rx, rz }
+                    geprueft = geprueft + 1
+                    local ry = MathUtil.getYRotationFromDirection(sp[3], sp[4])
+                    local h, ueberkopf = self:getFahrbahnHoehe(rx, rz, sp[5])
+                    local gut = not ueberkopf
+                    if gut then gut = not self:isSpotBlockedByAnyVehicle(rx, rz, 10, veh) end
+                    if gut then
+                        gut = self:getIstSpawnFlaecheFrei(rx, h, rz, ry,
+                            NachbarFelderManager.RETTUNG_LAENGE,
+                            NachbarFelderManager.RETTUNG_BREITE)
+                    end
+                    if gut then gut = self:getIstNavmeshFrei(rx, rz, sp[3], sp[4]) end
+                    if gut then
+                        return rx, rz, ry, k[2]
+                    end
+                end
+            end
         end
     end
+    return nil
+end
+
+-- Festsitzendes Fahrzeug auf einen freien Punkt der KI-Strasse setzen.
+-- Sucht ab 10 m Abstand (raus aus der Engstelle) bis 150 m weit, Platzpruefung
+-- siehe sucheRettungsplatz. Nur fuer Fahrzeuge ohne laufenden Auftrag aufrufen.
+-- liefert true, wenn versetzt
+function NachbarFelderManager:rettungAufStrasse(veh, x, z)
+    if veh == nil or self.sucheRettungsplatz == nil then return false end
+    local rx, rz, rry, rdist = self:sucheRettungsplatz(x, z, 10, 150, veh)
     if rx == nil then return false end
     local ok = g_currentMission ~= nil and g_currentMission.teleportVehicle ~= nil
     if ok then
@@ -4911,7 +4977,7 @@ end
 -- liefert true, wenn ausgewichen
 function NachbarFelderManager:loeseBegegnung(eintrag, veh, x, z)
     local w = eintrag ~= nil and eintrag.NachbarFelderWorker or nil
-    if w == nil or w.waypoints == nil or #w.waypoints < 2 or self.getRoadPointInRichtung == nil then
+    if w == nil or w.waypoints == nil or #w.waypoints < 2 or self.sucheRettungsplatz == nil then
         return false
     end
     if (w.begegnungen or 0) >= NachbarFelderManager.BEGEGNUNG_MAX then return false end
@@ -4927,8 +4993,9 @@ function NachbarFelderManager:loeseBegegnung(eintrag, veh, x, z)
     local curDest = w.patrolDestIdx or 1
     local newDest = self:pickPatrolWaypoint(w.waypoints, curDest, x, z) or curDest
     local tx, tz = w.waypoints[newDest][1], w.waypoints[newDest][2]
-    local rx, rz, rry, rdist = self:getRoadPointInRichtung(x, z, 150, 25, tx - x, tz - z)
-    if rx == nil or self:isSpotBlockedByAnyVehicle(rx, rz, 8, veh) then return false end
+    -- Ausweichplatz wie beim Ladeplatz pruefen, nicht nur auf Fahrzeuge
+    local rx, rz, rry, rdist = self:sucheRettungsplatz(x, z, 25, 150, veh, tx - x, tz - z)
+    if rx == nil then return false end
     if g_currentMission == nil or g_currentMission.teleportVehicle == nil then return false end
 
     self:stopAIJobSafely(veh)
@@ -5054,19 +5121,18 @@ function NachbarFelderManager:findFreeSpawnWp(wps, preferIdx, excludeVeh)
 end
 
 -- Taugt der Standort als Schlafplatz? Steht in 25 m nichts, passt er. Sonst einen
--- freien Platz auf der KI-Strasse suchen (25-150 m).
+-- freien Platz auf der KI-Strasse suchen (25-150 m, Pruefung siehe sucheRettungsplatz:
+-- ein Schlaefer in der Hauswand stuende dort bis zum naechsten Morgen).
 -- Rueckgabe: false = nirgends Platz, das Fahrzeug darf nicht schlafen.
 --            true, nil = hier schlafen; true, {x, z, ry} = dorthin versetzen.
 function NachbarFelderManager:sucheSchlafplatz(tractor)
-    if tractor == nil or tractor.rootNode == nil or self.getNearestRoadPoint == nil then
+    if tractor == nil or tractor.rootNode == nil or self.sucheRettungsplatz == nil then
         return true, nil
     end
     local vx, _, vz = getWorldTranslation(tractor.rootNode)
     if not self:isSpotBlockedByAnyVehicle(vx, vz, 25, tractor) then return true, nil end
-    local rx, rz, rry = self:getNearestRoadPoint(vx, vz, 150, 25)
-    if rx == nil or self:isSpotBlockedByAnyVehicle(rx, rz, 12, tractor) then
-        return false, nil
-    end
+    local rx, rz, rry = self:sucheRettungsplatz(vx, vz, 25, 150, tractor)
+    if rx == nil then return false, nil end
     return true, { rx, rz, rry or 0 }
 end
 

@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 198
+## Update von Build 182 auf Build 199
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -36,6 +36,18 @@ Sekunden am neuen Ziel — auch dann, wenn dieses Ziel mitten auf der Straße la
 Gedacht waren dort zwei Sekunden: anhalten, weiterfahren. Jetzt gilt das wieder.
 Am deutlichsten merkt man es auf Karten, auf denen keine eigenen Wegpunkte
 gesetzt sind — dort sind alle Ziele Straßenziele.
+
+**Build 199 setzt kein Fahrzeug mehr in eine Hauswand.** Kommt ein Gespann
+nicht weiter, versetzt die Mod es auf die nächste KI-Straße. Geprüft wurde
+dabei bisher nur der Abstand zum nächsten Fahrzeug — Gebäude, Mauern und
+Zäune kamen in der Prüfung gar nicht vor, und die Länge des Gespanns auch
+nicht. In engen Ortsdurchfahrten landete das Gespann dann in der Wand, und die
+Physik stellte den Traktor hochkant. Diese Stellen prüfen den Platz jetzt
+genauso wie den regulären Abstellplatz: freier Raum über die ganze
+Gespannlänge, nichts über der Fahrbahn, befahrbares KI-Netz. Betroffen waren
+das Freifahren nach längerem Stillstand, das Ausweichen bei zwei Fahrzeugen,
+die aufeinander warten, der erste Weg vom Shop-Platz und der Platz fürs
+nächtliche Abstellen.
 
 **Die Tasten sind unverändert** — Strg+Alt+L, +O, +U, +C wie bisher.
 
