@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 222
+## Update von Build 182 auf Build 223
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie

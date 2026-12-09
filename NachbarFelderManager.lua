@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 222
+NachbarFelderManager.BUILD = 223
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -4090,12 +4090,24 @@ NachbarFelderManager.NF_MESS_MIN_KNOTEN = 50
 NachbarFelderManager.NF_MESS_PAARE = 40
 -- So weit muessen zwei Knoten auseinanderliegen, damit das Paar zaehlt
 NachbarFelderManager.NF_MESS_MIN_LUFT = 150
--- Stichprobe fuer die Gegenfahrbahn-Messung
-NachbarFelderManager.NF_MESS_GEGEN_PROBEN = 25
--- Bis zu diesem Abstand gilt ein Knoten als Zwilling auf der Gegenfahrbahn
-NachbarFelderManager.NF_MESS_GEGEN_NAH = 15
--- Ab dieser Gegenlaeufigkeit (Skalarprodukt der Richtungen) gilt er als Zwilling
-NachbarFelderManager.NF_MESS_GEGEN_COS = -0.7
+-- Startknoten fuer die Erreichbarkeitsmessung. Von jedem wird das Netz einmal
+-- vorwaerts und einmal rueckwaerts durchflutet.
+NachbarFelderManager.NF_MESS_FLUT_PROBEN = 8
+
+-- Ausweichen bei Gegenverkehr. Das greift erst, wenn es wirklich klemmt:
+-- jedes Ausweichen beendet den laufenden Fahrauftrag, und vorbeugend bei jeder
+-- Begegnung auszuweichen waere mehr Stockung als Nutzen.
+NachbarFelderManager.NF_AUSWEICH_AB_MS    = 2500   -- so lange muss es stehen
+NachbarFelderManager.NF_AUSWEICH_SICHT    = 30     -- m, so nah ist der Gegenverkehr
+NachbarFelderManager.NF_AUSWEICH_GEGEN    = -0.5   -- ab hier gilt er als entgegenkommend
+NachbarFelderManager.NF_AUSWEICH_VORAUS   = 12     -- m, so weit voraus liegt der Platz
+-- Wie weit nach rechts, von weit nach knapp. Genommen wird der weiteste Platz,
+-- den das Navmesh noch hergibt: auf einer Karte mit breiten Strassen rueckt das
+-- Fahrzeug richtig an den Rand, auf einem schmalen Wirtschaftsweg wenigstens
+-- ein Stueck. Ein fester Wert kann das nicht - er ist entweder auf engen Wegen
+-- zu viel oder auf breiten Strassen zu wenig.
+NachbarFelderManager.NF_AUSWEICH_SEITEN   = { 4.5, 3.0, 1.8 }
+NachbarFelderManager.NF_AUSWEICH_PAUSE_MS = 20000  -- Abklingzeit je Fahrzeug
 
 -- Takt, in dem laufende Fahrten begleitet werden
 NachbarFelderManager.NF_FORTSETZEN_TAKT_MS    = 500
@@ -4257,6 +4269,92 @@ function NachbarFelderManager:setzeNaechstesFahrziel(veh, w, spec)
     return true
 end
 
+--- Bei Gegenverkehr rechts ranfahren.
+--- Bisher gab es dafuer nur die Notbremse in loeseBegegnung: nach 30 Sekunden
+--- Stillstand wurde ein Fahrzeug an einen freien Platz versetzt. Das loest die
+--- Blockade, sieht aber nach nichts aus und dauert ewig. Hier wird schon nach
+--- zweieinhalb Sekunden ein Platz am rechten Fahrbahnrand angefahren, solange
+--- einer da ist - gefahren statt versetzt.
+--- Absichtlich nicht vorbeugend: jedes Ausweichen beendet den laufenden
+--- Auftrag, und Begegnungen gibt es viele, die sich von selbst erledigen.
+--- Ist rechts kein Platz, passiert nichts und die alte Notbremse bleibt.
+function NachbarFelderManager:pruefeAusweichen(veh, w, spec)
+    if (spec.stuckTime or 0) < NachbarFelderManager.NF_AUSWEICH_AB_MS then return false end
+    if w.ausweichBis ~= nil and g_time < w.ausweichBis then return false end
+    if veh.rootNode == nil or veh.setAITarget == nil then return false end
+    local task = spec.task
+    if task == nil or task.isFinished then return false end
+
+    local x, _, z = getWorldTranslation(veh.rootNode)
+    local fx, _, fz = localDirectionToWorld(veh.rootNode, 0, 0, 1)
+    local fl = math.sqrt(fx * fx + fz * fz)
+    if fl < 0.001 then return false end
+    fx, fz = fx / fl, fz / fl
+
+    -- Kommt mir einer entgegen? Zaehlt nur, wer vor mir liegt und in die
+    -- Gegenrichtung zeigt - ein Vordermann in gleicher Richtung ist kein
+    -- Begegnungsfall, da hilft Ausweichen nicht.
+    local gegner = nil
+    for _, k in pairs(self.vehicleType or {}) do
+        local w2 = k ~= nil and k.NachbarFelderWorker or nil
+        local v2 = (w2 ~= nil and k.vehicleType ~= nil) and k.vehicleType[1] or nil
+        if w2 ~= nil and w2 ~= w and v2 ~= nil and v2 ~= veh
+           and self:getIsVehicleAlive(v2) and v2.rootNode ~= nil then
+            local ox, _, oz = getWorldTranslation(v2.rootNode)
+            local dx, dz = ox - x, oz - z
+            local d = MathUtil.vector2Length(dx, dz)
+            if d > 0.5 and d <= NachbarFelderManager.NF_AUSWEICH_SICHT
+               and (dx * fx + dz * fz) / d > 0.5 then
+                local gx, _, gz = localDirectionToWorld(v2.rootNode, 0, 0, 1)
+                local gl = math.sqrt(gx * gx + gz * gz)
+                if gl > 0.001
+                   and (gx / gl) * fx + (gz / gl) * fz
+                       < NachbarFelderManager.NF_AUSWEICH_GEGEN then
+                    gegner = v2
+                    break
+                end
+            end
+        end
+    end
+    if gegner == nil then return false end
+
+    -- Platz rechts voraus. Die Querrichtung kommt von der Engine, damit sie
+    -- auch bei gedrehtem oder haengendem Fahrzeug stimmt.
+    local rx, _, rz = localDirectionToWorld(veh.rootNode, 1, 0, 0)
+    local rl = math.sqrt(rx * rx + rz * rz)
+    if rl < 0.001 then return false end
+    rx, rz = rx / rl, rz / rl
+
+    -- Die Stufen von weit nach knapp durchgehen und den ersten Platz nehmen,
+    -- der traegt. Ohne Navmesh ist ein Platz fuer die KI nicht da, egal wie
+    -- frei er aussieht.
+    local px, pz, seite = nil, nil, nil
+    for _, s in ipairs(NachbarFelderManager.NF_AUSWEICH_SEITEN) do
+        local tx = x + fx * NachbarFelderManager.NF_AUSWEICH_VORAUS + rx * s
+        local tz = z + fz * NachbarFelderManager.NF_AUSWEICH_VORAUS + rz * s
+        if self:getIstNavmeshFrei(tx, tz, fx, fz)
+           and not self:isSpotBlockedByAnyVehicle(tx, tz, 6, veh) then
+            px, pz, seite = tx, tz, s
+            break
+        end
+    end
+    if px == nil then return false end
+
+    local y = getTerrainHeightAtWorldPos(g_terrainNode, px, 0, pz)
+    task.x, task.z       = px, pz
+    task.dirX, task.dirZ = fx, fz
+    veh:setAITarget(task, px, y, pz, fx, 0, fz, w.tempoLimit)
+    w.ausweichBis  = g_time + NachbarFelderManager.NF_AUSWEICH_PAUSE_MS
+    -- Am Ausweichpunkt endet der Auftrag; Ziel und Route werden danach neu
+    -- gesetzt, weil das Fahrzeug dann woanders steht.
+    w.zwischenZiel = nil
+    w.routeKey     = nil
+    local name = string.match(gegner.configFileName or "", "[^/\\]+$") or "?"
+    self:log(2, string.format("LivingRoads: [TRAFFIC] Gegenverkehr %s - faehrt" ..
+        " %.1f m rechts ran (patrolId=%s)", name, seite, tostring(w.fieldId)))
+    return true
+end
+
 --- Laufende Fahrten begleiten: Tempo begrenzen und das naechste Teilstueck
 --- anhaengen, bevor das Fahrzeug am Haltepunkt zum Stehen kommt.
 function NachbarFelderManager:pruefeFahrtFortsetzung()
@@ -4273,11 +4371,15 @@ function NachbarFelderManager:pruefeFahrtFortsetzung()
             local spec = veh.spec_aiDrivable
             if spec ~= nil and spec.isRunning and spec.task ~= nil then
                 self:setzeTempolimit(veh, w, spec)
-                -- Nur waehrend einer Teilstrecke umsetzen. Am Etappenziel selbst
-                -- soll der Auftrag enden, sonst entfiele die Pause am Ziel.
-                if w.zwischenZiel and spec.distanceToTarget ~= nil
-                   and spec.distanceToTarget < NachbarFelderManager.NF_FORTSETZEN_ABSTAND then
-                    self:setzeNaechstesFahrziel(veh, w, spec)
+                -- Ausweichen hat Vorrang: wer gerade rechts ranfaehrt, bekommt
+                -- kein neues Teilstueck angehaengt.
+                if not self:pruefeAusweichen(veh, w, spec) then
+                    -- Nur waehrend einer Teilstrecke umsetzen. Am Etappenziel selbst
+                    -- soll der Auftrag enden, sonst entfiele die Pause am Ziel.
+                    if w.zwischenZiel and spec.distanceToTarget ~= nil
+                       and spec.distanceToTarget < NachbarFelderManager.NF_FORTSETZEN_ABSTAND then
+                        self:setzeNaechstesFahrziel(veh, w, spec)
+                    end
                 end
             end
         end
@@ -6184,68 +6286,59 @@ function NachbarFelderManager:vermisseStrassenNetz()
         print("LivingRoads: [NETZ] Umweg je Fahrt: keine brauchbare Stichprobe")
     end
 
-    -- 3. Gegenfahrbahn. KI-Strassen sind Einbahnen; die Gegenrichtung ist eine
-    -- eigene Spline wenige Meter daneben. Haengen die beiden nicht zusammen,
-    -- muss ein Fahrzeug fuer ein Ziel auf der anderen Strassenseite einmal um
-    -- den Block - genau das Bild, das die Umwegmessung zeigt. Gemessen wird,
-    -- was der Weg zum direkt gegenueberliegenden Knoten kostet.
-    local nah = math.max(NachbarFelderManager.NF_MESS_GEGEN_NAH, g.schritt or 20)
-    local kosten, zwillinge, geprueft = {}, 0, 0
-    for _ = 1, NachbarFelderManager.NF_MESS_GEGEN_PROBEN * 8 do
-        if geprueft >= NachbarFelderManager.NF_MESS_GEGEN_PROBEN then break end
-        local i = math.random(anz)
-        local a = nodes[i]
-        -- Zwilling suchen: nah dran und entgegengesetzt gerichtet
-        local partner = nil
-        local cx, cz = math.floor(a[1] / g.zelle), math.floor(a[2] / g.zelle)
-        for ox = -1, 1 do
-            for oz = -1, 1 do
-                local liste = g.raster[(cx + ox) .. ":" .. (cz + oz)]
-                if liste ~= nil then
-                    for _, j in ipairs(liste) do
-                        if j ~= i then
-                            local b = nodes[j]
-                            local d = MathUtil.vector2Length(b[1] - a[1], b[2] - a[2])
-                            if d <= nah
-                               and a[3] * b[3] + a[4] * b[4]
-                                   < NachbarFelderManager.NF_MESS_GEGEN_COS then
-                                partner = j
-                                break
-                            end
-                        end
-                    end
+    -- 3. Erreichbarkeit. Die Stichprobe oben sagt nur, wie viele Paare keinen
+    -- Weg haben, nicht warum. In einem Netz aus Einbahnen ist die typische
+    -- Ursache, dass es in einen Bereich hinein-, aber nicht wieder hinausgeht.
+    -- Das zeigt sich, wenn man von einem Knoten aus einmal in Fahrtrichtung
+    -- durchflutet und einmal entgegen: beide Zahlen muessen nahe bei 100 %
+    -- liegen, sonst zerfaellt das Netz in Bereiche, die nur in eine Richtung
+    -- zusammenhaengen.
+    local rueck = {}
+    for i = 1, anz do
+        for _, e in ipairs(adj[i] or {}) do
+            local j = e[1]
+            local liste = rueck[j]
+            if liste == nil then
+                liste = {}
+                rueck[j] = liste
+            end
+            liste[#liste + 1] = i
+        end
+    end
+
+    -- Breitensuche ueber eine Kantenliste. vorwaerts: Eintraege sind {ziel, kosten},
+    -- rueckwaerts: Eintraege sind der Knoten selbst.
+    local function flute(start, kanten, paare)
+        local gesehen = { [start] = true }
+        local stapel, oben, n = { start }, 1, 1
+        while oben > 0 do
+            local i = stapel[oben]
+            stapel[oben] = nil
+            oben = oben - 1
+            for _, e in ipairs(kanten[i] or {}) do
+                local j = paare and e[1] or e
+                if not gesehen[j] then
+                    gesehen[j] = true
+                    n = n + 1
+                    oben = oben + 1
+                    stapel[oben] = j
                 end
-                if partner ~= nil then break end
-            end
-            if partner ~= nil then break end
-        end
-        if partner ~= nil then
-            zwillinge = zwillinge + 1
-            geprueft = geprueft + 1
-            local b = nodes[partner]
-            local route = self:findeStrassenRoute(a[1], a[2], b[1], b[2])
-            local laenge = self:getRouteLaenge(route)
-            kosten[#kosten + 1] = laenge or -1
-        end
-    end
-    if #kosten > 0 then
-        local erreichbar = {}
-        local unerreichbar = 0
-        for _, v in ipairs(kosten) do
-            if v >= 0 then
-                erreichbar[#erreichbar + 1] = v
-            else
-                unerreichbar = unerreichbar + 1
             end
         end
-        local m = self:getMedian(erreichbar)
-        print(string.format("LivingRoads: [NETZ] Gegenfahrbahn (Zwilling bis %.0f m):" ..
-            " %d geprueft, Weg dorthin im Mittel %s, %d ohne Verbindung",
-            nah, #kosten, m ~= nil and string.format("%.0f m", m) or "-", unerreichbar))
-    else
-        print("LivingRoads: [NETZ] Gegenfahrbahn: keine Zwillingsspuren gefunden" ..
-            " - die Karte hat vermutlich echte Zweirichtungs-Splines")
+        return n
     end
+
+    local hin, her = {}, {}
+    for _ = 1, NachbarFelderManager.NF_MESS_FLUT_PROBEN do
+        local start = math.random(anz)
+        hin[#hin + 1] = flute(start, adj, true) * 100 / anz
+        her[#her + 1] = flute(start, rueck, false) * 100 / anz
+    end
+    table.sort(hin)
+    table.sort(her)
+    print(string.format("LivingRoads: [NETZ] Erreichbarkeit aus %d Stichproben:" ..
+        " vorwaerts %.0f-%.0f %% des Netzes, rueckwaerts %.0f-%.0f %%",
+        #hin, hin[1], hin[#hin], her[1], her[#her]))
 end
 
 --- Knoten des Netzes, der (x, z) am naechsten liegt; nil, wenn keiner in Reichweite.
