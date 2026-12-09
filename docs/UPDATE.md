@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 236
+## Update von Build 182 auf Build 237
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie

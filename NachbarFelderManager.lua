@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 236
+NachbarFelderManager.BUILD = 237
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -690,7 +690,11 @@ function NachbarFelderManager:pickPatrolWaypoint(waypoints, excludeIdx, refX, re
                     -- bekommt der Nächste denselben Punkt und bleibt davor stehen.
                     if d >= NF_HOP_MIN_M and d <= NF_HOP_MAX_M
                        and not self:isWpPosOccupied(wx, wz)
-                       and not self:isSpotBlockedByAnyVehicle(wx, wz, 12, nil) then
+                       and not self:isSpotBlockedByAnyVehicle(wx, wz, 12, nil)
+                       -- Liegt das Ziel an einem abgetrennten Stueck Strasse,
+                       -- weist die Spiel-KI die Fahrt sofort ab. Solche Punkte
+                       -- gar nicht erst anbieten.
+                       and self:getIstZielAmHauptnetz(wx, wz) then
                         nah[#nah + 1] = i
                     end
                 end
@@ -712,7 +716,8 @@ function NachbarFelderManager:pickPatrolWaypoint(waypoints, excludeIdx, refX, re
             local wp = waypoints[idx]
             local wx = wp ~= nil and (wp.x or wp[1]) or nil
             local wz = wp ~= nil and (wp.z or wp[2]) or nil
-            if not self:isWpPosOccupied(wx, wz) then
+            if not self:isWpPosOccupied(wx, wz)
+               and self:getIstZielAmHauptnetz(wx, wz) then
                 break
             end
         end
@@ -6320,10 +6325,68 @@ function NachbarFelderManager:buildRoadGraph()
         end
     end
 
+    -- Welcher Teil des Netzes ist untereinander befahrbar? Ein Fahrzeug muss
+    -- zum Ziel hin und spaeter wieder weg - gefragt ist also, zwischen welchen
+    -- Knoten es in beide Richtungen einen Weg gibt. Das ist einmal gerechnet
+    -- und erspart jede spaetere Fahrt, die sofort abgewiesen wird.
+    local rueck = {}
+    for i = 1, #nodes do
+        for _, e in ipairs(adj[i] or {}) do
+            local l = rueck[e[1]]
+            if l == nil then
+                l = {}
+                rueck[e[1]] = l
+            end
+            l[#l + 1] = i
+        end
+    end
+    local function flute(von, kanten, paare)
+        local gesehen = { [von] = true }
+        local stapel, oben = { von }, 1
+        while oben > 0 do
+            local i = stapel[oben]
+            stapel[oben] = nil
+            oben = oben - 1
+            for _, e in ipairs(kanten[i] or {}) do
+                local j = paare and e[1] or e
+                if not gesehen[j] then
+                    gesehen[j] = true
+                    oben = oben + 1
+                    stapel[oben] = j
+                end
+            end
+        end
+        return gesehen
+    end
+    -- Von mehreren ueber die Liste verteilten Knoten aus probieren und das
+    -- groesste Ergebnis nehmen. Ein einzelner Startknoten koennte in einem
+    -- abgetrennten Stueck liegen, und dann waere das halbe Netz gesperrt.
+    local haupt, hauptN = {}, 0
+    for k = 0, 4 do
+        local start = 1 + math.floor(#nodes * k / 5)
+        if start <= #nodes then
+            local hin = flute(start, adj, true)
+            local her = flute(start, rueck, false)
+            local menge, n = {}, 0
+            for i in pairs(hin) do
+                if her[i] then
+                    menge[i] = true
+                    n = n + 1
+                end
+            end
+            if n > hauptN then
+                haupt, hauptN = menge, n
+            end
+        end
+    end
+
     self.roadGraph = { nodes = nodes, adj = adj, raster = raster, zelle = zelle,
-        schritt = schritt, splineNach = splineNach, splineVor = splineVor }
+        schritt = schritt, splineNach = splineNach, splineVor = splineVor,
+        haupt = haupt, hauptN = hauptN }
     print(string.format("LivingRoads: Strassennetz fuer die Wegsuche aufgebaut" ..
-        " (%d Knoten, %.0f m Abstand, %.1f km Strasse)", #nodes, schritt, gesamt / 1000))
+        " (%d Knoten, %.0f m Abstand, %.1f km Strasse, %d Knoten hin und zurueck" ..
+        " befahrbar = %.0f %%)", #nodes, schritt, gesamt / 1000, hauptN,
+        hauptN * 100 / math.max(1, #nodes)))
     return true
 end
 
@@ -6667,6 +6730,22 @@ function NachbarFelderManager:vermisseStrassenNetz()
                 " - die Karte laesst ueberall den Standard gelten", #splines))
         end
     end
+end
+
+--- Liegt (x, z) an dem Teil des Netzes, der hin und zurueck befahrbar ist?
+--- Faellt im Zweifel auf "ja" zurueck: lieber eine Fahrt, die scheitert, als
+--- ein Verkehr, der stillsteht, weil etwas an der Pruefung nicht stimmt.
+function NachbarFelderManager:getIstZielAmHauptnetz(x, z)
+    if x == nil or z == nil then return true end
+    local g = self.roadGraph
+    if g == nil or g == false or g.haupt == nil or (g.hauptN or 0) < 1 then
+        return true
+    end
+    local i = self:getGraphKnoten(x, z, NachbarFelderManager.NF_GRAPH_ANSCHLUSS)
+    -- Kein Anschluss in Reichweite: das ist eine andere Baustelle, dafuer gibt
+    -- es isWaypointBadStart. Hier nicht zusaetzlich aussortieren.
+    if i == nil then return true end
+    return g.haupt[i] == true
 end
 
 --- Knoten des Netzes, der (x, z) am naechsten liegt; nil, wenn keiner in Reichweite.
