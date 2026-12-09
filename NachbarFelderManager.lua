@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 223
+NachbarFelderManager.BUILD = 224
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -6339,6 +6339,43 @@ function NachbarFelderManager:vermisseStrassenNetz()
     print(string.format("LivingRoads: [NETZ] Erreichbarkeit aus %d Stichproben:" ..
         " vorwaerts %.0f-%.0f %% des Netzes, rueckwaerts %.0f-%.0f %%",
         #hin, hin[1], hin[#hin], her[1], her[#her]))
+
+    -- 4. Breitenangabe. An einer KI-Spline kann ein maxWidth haengen: die
+    -- groesste Fahrzeugbreite, die dort durchpassen soll. Das ist nicht die
+    -- Fahrbahnbreite, aber eine Untergrenze dafuer - und damit genau das, was
+    -- beim Ausweichen fehlt, wo der Abstand zum Rand bisher in Stufen geraten
+    -- und gegen das Navmesh geprueft wird.
+    -- Das Attribut ist allerdings freiwillig. Setzt der Kartenbauer nichts,
+    -- gilt ueberall derselbe Standardwert und die Angabe sagt nichts aus.
+    -- Deshalb wird hier erst gezaehlt, bevor sich etwas darauf stuetzt.
+    local ai = g_currentMission ~= nil and g_currentMission.aiSystem or nil
+    local splines = ai ~= nil and ai.roadSplines or nil
+    if splines ~= nil and getUserAttribute ~= nil then
+        local mitWert, schmal, breit = 0, nil, nil
+        for _, spline in ipairs(splines) do
+            -- Erst am Spline selbst, dann am Elternknoten: das Spiel sucht die
+            -- Angabe in derselben Reihenfolge, gesetzt wird sie meist oben.
+            local b = tonumber(getUserAttribute(spline, "maxWidth"))
+            if b == nil and getParent ~= nil then
+                local eltern = getParent(spline)
+                if eltern ~= nil and eltern ~= 0 then
+                    b = tonumber(getUserAttribute(eltern, "maxWidth"))
+                end
+            end
+            if b ~= nil then
+                mitWert = mitWert + 1
+                if schmal == nil or b < schmal then schmal = b end
+                if breit  == nil or b > breit  then breit  = b end
+            end
+        end
+        if mitWert > 0 then
+            print(string.format("LivingRoads: [NETZ] Breitenangabe an %d von %d Splines," ..
+                " %.1f bis %.1f m", mitWert, #splines, schmal, breit))
+        else
+            print(string.format("LivingRoads: [NETZ] keine Breitenangabe an den %d Splines" ..
+                " - die Karte laesst ueberall den Standard gelten", #splines))
+        end
+    end
 end
 
 --- Knoten des Netzes, der (x, z) am naechsten liegt; nil, wenn keiner in Reichweite.
