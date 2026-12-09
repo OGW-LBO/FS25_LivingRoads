@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 207
+## Update von Build 182 auf Build 208
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -96,9 +96,11 @@ das Fahrzeug nach der nächsten Straße aus statt nach der Richtung, in der es b
 Setzen des Punktes stand — in einer Kurve oder einer Bucht steht es damit quer,
 und seit Anhänger im Verkehr mitfahren blieb deren hinteres Ende auf der Fahrbahn
 stehen und staute den Verkehr. Jetzt gilt am Parkplatz die gesetzte Richtung, und
-das Zugfahrzeug fährt um die Länge seines Anhängers weiter hinein, damit auch der
-noch auf den Platz passt. Reicht der Platz dafür nicht — geprüft wird am KI-Wegenetz
-—, bleibt es beim Punkt selbst.
+das Zugfahrzeug fährt so weit hinein, bis auch der Anhänger von der Fahrbahn
+herunter ist — geprüft wird Meter für Meter, bis zu 16 Meter weit, und nur dorthin,
+wo die KI fahren kann. Ist ein Parkpunkt dafür zu knapp, steht das einmal als Warnung
+im Log, mit der Nummer des Wegpunkts: dann hilft nur, ihn weiter weg von der Straße
+zu setzen.
 
 **Kein stehengelassenes Fahrzeug mehr auf der Fahrbahn.** Fahrzeuge, die nicht
 mehr gebraucht werden, legt die Mod schlafen und nimmt sie in einen Pool, statt sie

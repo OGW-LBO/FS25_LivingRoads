@@ -5,9 +5,12 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 207
+NachbarFelderManager.BUILD = 208
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
+-- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
+-- ganz vom Weg kommt; daraus wird nichts, wenn der Platz dafuer zu klein ist.
+NachbarFelderManager.NF_PARK_MAX_VERSATZ = 16
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -2748,21 +2751,43 @@ function NachbarFelderManager:update(dt)
                             local anhLaenge = self:getAnhaengerLaenge(vehicle)
                             if anhLaenge > 0 then
                                 -- Der Punkt markiert das Zugfahrzeug, das Geraet ragt nach
-                                -- hinten heraus. Also so weit hineinfahren, dass es noch auf
-                                -- den Platz passt - aber nur, wo die KI auch fahren kann.
+                                -- hinten heraus. Die Geraetelaenge allein reicht als Versatz
+                                -- nicht: liegt der Punkt selbst dicht an der Strasse, steht
+                                -- das Heck danach immer noch auf der Fahrbahn. Also so weit
+                                -- vorziehen, bis die Stelle hinter dem Fahrzeug frei von der
+                                -- Fahrbahn ist - und nur dorthin, wo die KI fahren kann.
                                 local fx, fz = math.sin(targetRy), math.cos(targetRy)
-                                local nx, nz = bx + fx * anhLaenge, bz + fz * anhLaenge
-                                if self:getIstNavmeshFrei(nx, nz) then
-                                    nfW.patrolTargetX, nfW.patrolTargetZ = nx, nz
+                                local versatz, gx, gz = anhLaenge, nil, nil
+                                while versatz <= NachbarFelderManager.NF_PARK_MAX_VERSATZ do
+                                    local nx, nz = bx + fx * versatz, bz + fz * versatz
+                                    local hx, hz = nx - fx * anhLaenge, nz - fz * anhLaenge
+                                    if self:getIstNavmeshFrei(nx, nz)
+                                       and not self:getIstAufFahrbahn(hx, hz) then
+                                        gx, gz = nx, nz
+                                        break
+                                    end
+                                    versatz = versatz + 2
+                                end
+                                if gx ~= nil then
+                                    nfW.patrolTargetX, nfW.patrolTargetZ = gx, gz
                                     self:log(2, string.format(
                                         "LivingRoads: [TRAFFIC] Parkpunkt %.1f m vorgezogen" ..
-                                        " (Geraetelaenge, patrolId=%s)",
-                                        anhLaenge, tostring(nfW.fieldId)))
+                                        " (Geraet %.1f m, patrolId=%s)",
+                                        versatz, anhLaenge, tostring(nfW.fieldId)))
                                 else
-                                    self:log(2, string.format(
-                                        "LivingRoads: [TRAFFIC] Parkpunkt bleibt (kein Platz fuer" ..
-                                        " %.1f m Geraet, patrolId=%s)",
-                                        anhLaenge, tostring(nfW.fieldId)))
+                                    -- Einmal je Wegpunkt melden, sonst steht es nach jeder
+                                    -- Parkfahrt erneut im Log.
+                                    local idx = nfW.patrolDestIdx or 0
+                                    self.parkZuEngGemeldet = self.parkZuEngGemeldet or {}
+                                    if not self.parkZuEngGemeldet[idx] then
+                                        self.parkZuEngGemeldet[idx] = true
+                                        print(string.format(
+                                            "LivingRoads: WARNUNG - Parkpunkt WP%d ist fuer Gespanne" ..
+                                            " zu knapp: auch %d m vorgezogen bliebe das %.1f m lange" ..
+                                            " Geraet auf der Fahrbahn. Punkt weiter weg von der" ..
+                                            " Strasse setzen.",
+                                            idx, NachbarFelderManager.NF_PARK_MAX_VERSATZ, anhLaenge))
+                                    end
                                 end
                             end
                         elseif roadRy ~= nil then
