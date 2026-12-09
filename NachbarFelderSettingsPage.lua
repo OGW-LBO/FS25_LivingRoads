@@ -25,6 +25,7 @@ function NachbarFelderSettingsPage.new(NachbarFelderManager)
 	self.settings["trafficLimit"] = NachbarFelderManager.trafficLimit
 	self.settings["trafficTrailerSize"] = NachbarFelderManager.trafficTrailerSize
 	self.settings["engeMap"] = NachbarFelderManager.engeMap
+	self.settings["parkenAktiv"] = NachbarFelderManager.parkenAktiv
 	self.settings["debugLog"] = NachbarFelderManager.debugLog == true
 
 	createFolder(modSettingDirectory)
@@ -34,6 +35,7 @@ function NachbarFelderSettingsPage.new(NachbarFelderManager)
     xmlSchema:register(XMLValueType.INT, baseXmlKey .. ".trafficLimit#value", "TrafficLimit")
     xmlSchema:register(XMLValueType.INT, baseXmlKey .. ".trafficTrailerSize#value", "TrafficTrailerSize")
     xmlSchema:register(XMLValueType.BOOL, baseXmlKey .. ".engeMap#value", "EngeMap")
+    xmlSchema:register(XMLValueType.BOOL, baseXmlKey .. ".parkenAktiv#value", "ParkenAktiv")
 	xmlSchema:register(XMLValueType.STRING, baseXmlKey .. ".mission(?)#type", "Missionname")
 	xmlSchema:register(XMLValueType.BOOL, baseXmlKey .. ".mission(?)#skip", "skipMission")
 	xmlSchema:register(XMLValueType.STRING, baseXmlKey .. ".mission(?)#active", "use Mission")
@@ -50,6 +52,7 @@ function NachbarFelderSettingsPage:init()
 		             "NF_trailerSize_mittel", "NF_trailerSize_alles" },
 		  valueOffset = 1, value = self.settings["trafficTrailerSize"]},
 		{ name = "engeMap", autoBind = true, nillable = false },
+		{ name = "parkenAktiv", autoBind = true, nillable = false },
 		{ name = "debugLog", autoBind = true, nillable = false },
     }
 
@@ -119,6 +122,7 @@ function NachbarFelderSettingsPage:refreshFromManager()
 	self.settings["trafficLimit"]          = m.trafficLimit or 4
 	self.settings["trafficTrailerSize"]    = m.trafficTrailerSize or 2
 	self.settings["engeMap"]               = m.engeMap ~= false
+	self.settings["parkenAktiv"]           = m.parkenAktiv ~= false
 	self.settings["debugLog"] = m.debugLog == true
 	for _, v in pairs(m.missionHelper or {}) do
 		if not v.skip then
@@ -159,6 +163,7 @@ function NachbarFelderSettingsPage:loadSettingsFromXML(properties)
 		self.settings["trafficLimit"]          = m.trafficLimit or 4
 		self.settings["trafficTrailerSize"]    = m.trafficTrailerSize or 2
 		self.settings["engeMap"]               = m.engeMap ~= false
+		self.settings["parkenAktiv"]           = m.parkenAktiv ~= false
 		self.settings["debugLog"] = m.debugLog == true
 		for _, v in pairs(properties) do
 			if v.name == "MAX_ASSISTANT_WORKERS" then
@@ -230,6 +235,11 @@ function NachbarFelderSettingsPage:loadSettingsFromXML(properties)
 		self.NachbarFelderManager.trafficVehicleList = nil
 		self.NachbarFelderManager.trafficTrailerList = nil
 	end
+	local parkVal = xmlFile:getBool(baseXmlKey .. ".parkenAktiv#value")
+	if parkVal ~= nil then
+		self.NachbarFelderManager.parkenAktiv = parkVal
+	end
+	self.settings["parkenAktiv"] = self.NachbarFelderManager.parkenAktiv ~= false
 	self.settings["engeMap"] = self.NachbarFelderManager.engeMap ~= false
 	self.settings["debugLog"] = self.NachbarFelderManager.debugLog == true
 
@@ -301,6 +311,7 @@ function NachbarFelderSettingsPage:saveToXML()
     xmlFile:setInt(baseXmlKey .. ".trafficLimit#value", mgr.trafficLimit or 2)
     xmlFile:setInt(baseXmlKey .. ".trafficTrailerSize#value", mgr.trafficTrailerSize or 2)
     xmlFile:setBool(baseXmlKey .. ".engeMap#value", mgr.engeMap ~= false)
+    xmlFile:setBool(baseXmlKey .. ".parkenAktiv#value", mgr.parkenAktiv ~= false)
 
     local baseKey = baseXmlKey .. ".mission"
     local i = 0

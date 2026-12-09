@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 208
+## Update von Build 182 auf Build 209
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -111,6 +111,18 @@ gesamten Verkehr. Geschlafen wird jetzt nur noch abseits der Fahrbahn. Ist dort 
 Platz, wird das Fahrzeug entfernt. Und ein Fahrzeug, dessen Fahrten zweimal in Folge
 abgewiesen wurden, bekommt auf der Fahrbahn keinen dritten Versuch mehr — der hätte
 nur weitere sechs Sekunden Stau gekostet.
+
+**Neue Einstellung „An Wegpunkten parken".** Steht sie auf aus, fahren die
+Nachbarn deine eigenen Wegpunkte nicht mehr an: Sie fahren nur noch durch und
+halten unterwegs nie. Das ist die ruhige Wahl für enge Karten — ein parkendes
+Gespann kann dann nichts mehr blockieren. Die Wegpunkte bleiben erhalten, auch
+Spawnpunkte funktionieren weiter. Auf dem Server lässt sich derselbe Wert als
+`parkenAktiv` vorgeben.
+
+**Zu knappe Parkplätze werden übersprungen.** Bevor ein Gespann zu einem
+Wegpunkt losfährt, prüft die Mod, ob es dort überhaupt ganz von der Fahrbahn
+herunterkommt. Wenn nicht, nimmt es gleich ein anderes Ziel, statt eine halbe
+Minute mit dem Heck auf der Straße zu stehen.
 
 **Die Tasten sind unverändert** — Strg+Alt+L, +O, +U, +C wie bisher.
 

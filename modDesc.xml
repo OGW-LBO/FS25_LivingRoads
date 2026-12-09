@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="113">
     <author>OGW</author>
-    <version>1.0.2.8</version>
+    <version>1.0.2.9</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -170,6 +170,16 @@ Dernière version et signalement de bugs : github.com/OGW-LBO/FS25_LivingRoads
             <en>What traffic tractors may tow. 0 = nothing | 1 = small (up to 4,000 l and 2 t) | 2 = medium (up to 8,000 l and 4 t) | 3 = all (up to 15,000 l and 6 t). Tippers, tankers, spreaders, bale and livestock trailers follow these limits; implements without a tank (tedder, windrower, mower, plough, roller, power harrow, mulcher) come along from level 1 on.</en>
             <de>Was die Verkehrstraktoren ziehen dürfen. 0 = nichts | 1 = klein (bis 4.000 l und 2 t) | 2 = mittel (bis 8.000 l und 4 t) | 3 = alles (bis 15.000 l und 6 t). An diese Grenzen halten sich Kipper, Fass, Streuer, Ballen- und Viehanhänger; Geräte ohne Fülltank (Wender, Schwader, Mähwerk, Pflug, Walze, Kreiselegge, Mulcher) fahren ab Stufe 1 mit.</de>
             <fr>Ce que les tracteurs de circulation peuvent tirer. 0 = rien | 1 = petit (jusqu'à 4 000 l et 2 t) | 2 = moyen (jusqu'à 8 000 l et 4 t) | 3 = tout (jusqu'à 15 000 l et 6 t). Bennes, citernes, épandeurs, remorques à balles et bétaillères suivent ces limites ; les outils sans cuve (faneuse, andaineur, faucheuse, charrue, rouleau, herse rotative, broyeur) circulent dès le niveau 1.</fr>
+        </text>
+        <text name="NF_parkenAktiv_short">
+            <en>Park at waypoints</en>
+            <de>An Wegpunkten parken</de>
+            <fr>Stationner aux points</fr>
+        </text>
+        <text name="NF_parkenAktiv_long">
+            <en>On: neighbours drive to your own waypoints and stop there for a while, which looks like someone is working nearby. Off: they only drive through and never stop on the way - the quiet option for narrow maps where a parked rig blocks the road.</en>
+            <de>An: die Nachbarn fahren deine eigenen Wegpunkte an und halten dort eine Weile, das sieht nach Arbeit in der Nachbarschaft aus. Aus: sie fahren nur durch und halten unterwegs nie - die ruhige Wahl für enge Karten, auf denen ein parkendes Gespann die Straße blockiert.</de>
+            <fr>Activé : les voisins rejoignent vos propres points et s'y arrêtent un moment, comme si quelqu'un travaillait à côté. Désactivé : ils ne font que passer et ne s'arrêtent jamais en chemin - le choix tranquille pour les cartes étroites.</fr>
         </text>
         <text name="NF_engeMap_short">
             <en>Narrow map</en>

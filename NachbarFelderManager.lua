@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 208
+NachbarFelderManager.BUILD = 209
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -141,6 +141,7 @@ function NachbarFelderManager.new()
     self.trafficPaused = false      -- Konsole: nachbarFelderTrafficStop/Start
     self.trafficTrailerSize = 2     -- 0 = keine Anhänger, 1 = bis 4 kL, 2 = bis 8 kL, 3 = bis 15 kL
     self.engeMap        = true      -- enge Karte: nur Kleintraktoren und leichte Anbaugeräte
+    self.parkenAktiv    = true      -- an eigenen Wegpunkten halten; aus = nur durchfahren
     self.debugLog       = false     -- ausführliches Log (Einstellung oder logLevel=2)
     self.spawnBereichRadius = 25    -- m, so weit muss der Shop-Spawn frei sein
     self.spawnLookAt    = nil       -- Cache für die Spawn-Blickrichtung {x=,z=,quelle=}
@@ -208,6 +209,7 @@ function NachbarFelderManager.new()
     xmlSchema:register(XMLValueType.INT,    baseXmlKey .. ".settings#trafficLimit",       "TrafficLimit")
     xmlSchema:register(XMLValueType.INT,    baseXmlKey .. ".settings#trafficTrailerSize", "TrafficTrailerSize")
     xmlSchema:register(XMLValueType.BOOL,   baseXmlKey .. ".settings#engeMap",            "EngeMap")
+    xmlSchema:register(XMLValueType.BOOL,   baseXmlKey .. ".settings#parkenAktiv",        "ParkenAktiv")
     xmlSchema:register(XMLValueType.BOOL,   baseXmlKey .. ".settings#debugLog",           "DebugLog")
     xmlSchema:register(XMLValueType.STRING, baseXmlKey .. ".settings.mission(?)#type",   "MissionType")
     xmlSchema:register(XMLValueType.BOOL,   baseXmlKey .. ".settings.mission(?)#active", "MissionActive")
@@ -235,6 +237,7 @@ function NachbarFelderManager:getSettingsState()
         trafficLimit       = self.trafficLimit or 4,
         trafficTrailerSize = self.trafficTrailerSize or 2,
         engeMap            = self.engeMap ~= false,
+        parkenAktiv        = self.parkenAktiv ~= false,
         debugLog           = self.debugLog == true,
         missions           = missions,
         -- Clients brauchen die Helfer-Farm, um deren Kartensymbole auszublenden; 0 = noch unbekannt
@@ -273,6 +276,9 @@ function NachbarFelderManager:applySettingsState(state)
             self.trafficTrailerList = nil
         end
         self.engeMap = neu
+    end
+    if state.parkenAktiv ~= nil then
+        self.parkenAktiv = state.parkenAktiv == true
     end
     if state.debugLog ~= nil then
         -- logLevel=2 in der Server-Konfig ist die Ansage des Betreibers. Sie wird
@@ -322,6 +328,8 @@ function NachbarFelderManager:applySettingEdit(name, value)
         self.trafficTrailerList = nil
     elseif name == "debugLog" then
         self:setDebugLog(asBool(value))
+    elseif name == "parkenAktiv" then
+        self.parkenAktiv = asBool(value)
     elseif name == "engeMap" then
         self.engeMap = asBool(value)
         self.trafficVehicleList = nil
@@ -538,6 +546,15 @@ function NachbarFelderManager:getIsEigenerWaypoint(idx)
        and idx <= #self.userTrafficWaypoints
 end
 
+--- Ist das Parken abgeschaltet und dieser Wegpunkt deshalb als Ziel gesperrt?
+--- Gilt nur fuer die selbst gesetzten Punkte und nur, solange es Strassenziele
+--- gibt - sonst bliebe keine Fahrt uebrig.
+function NachbarFelderManager:getIstParkenAus(idx)
+    if self.parkenAktiv ~= false then return false end
+    if (self.zielQuelle or "strassen") ~= "strassen" then return false end
+    return self:getIsEigenerWaypoint(idx)
+end
+
 -- Parkpunkt in der Zielliste dieses Fahrzeugs?
 function NachbarFelderManager:getIsParkpunkt(w, idx)
     if idx == nil then return false end
@@ -655,6 +672,7 @@ function NachbarFelderManager:pickPatrolWaypoint(waypoints, excludeIdx, refX, re
             -- Spawnpunkte nie als Ziel, sonst parkt dort jemand
             if i ~= excludeIdx and not self:isWaypointBlocked(i)
                and not self:isWaypointBadStart(i)
+               and not self:getIstParkenAus(i)
                and not self:getIstSpawnpunkt(waypoints[i]) then
                 local wp = waypoints[i]
                 local wx, wz = wp.x or wp[1], wp.z or wp[2]
@@ -682,6 +700,7 @@ function NachbarFelderManager:pickPatrolWaypoint(waypoints, excludeIdx, refX, re
     for _ = 1, 30 do
         if idx ~= excludeIdx and not self:isWaypointBlocked(idx)
            and not self:isWaypointBadStart(idx)
+           and not self:getIstParkenAus(idx)
            and not self:getIstSpawnpunkt(waypoints[idx]) then
             local wp = waypoints[idx]
             local wx = wp ~= nil and (wp.x or wp[1]) or nil
@@ -719,6 +738,7 @@ function NachbarFelderManager:loadServerConfig()
                 setXMLInt(xf, root .. ".trafficLimit",        self.trafficLimit)
                 setXMLInt(xf, root .. ".trafficTrailerSize",  self.trafficTrailerSize)
                 setXMLBool(xf, root .. ".engeMap",            self.engeMap ~= false)
+                setXMLBool(xf, root .. ".parkenAktiv",        self.parkenAktiv ~= false)
                 setXMLInt(xf, root .. ".spawnBereichRadius",  self.spawnBereichRadius or 25)
                 setXMLInt(xf, root .. ".firstSpawnDelaySecs", 180)
                 setXMLInt(xf, root .. ".patrolHopsMin",       10)
@@ -833,6 +853,8 @@ function NachbarFelderManager:loadServerConfig()
         self.rueckwaertsPlanen = readBool("rueckwaertsPlanen", self.rueckwaertsPlanen ~= false)
 
         self.spielverkehrAnmelden = readBool("spielverkehrAnmelden", self.spielverkehrAnmelden ~= false)
+        -- Parken an eigenen Wegpunkten: aus heisst, der Verkehr faehrt nur durch
+        self.parkenAktiv = readBool("parkenAktiv", self.parkenAktiv ~= false)
 
         -- Enge Karte: schmale Wege, nur Kleintraktoren mit leichtem Gerät
         local em = readBool("engeMap", nil)
@@ -878,6 +900,7 @@ function NachbarFelderManager:loadServerConfig()
             " zielQuelle=" .. tostring(self.zielQuelle) ..
             " trailerChance=" .. tostring(self.trailerChance) .. "%" ..
             " engeMap=" .. tostring(self.engeMap ~= false) ..
+            " parkenAktiv=" .. tostring(self.parkenAktiv ~= false) ..
             " spawnRadius=" .. tostring(self.spawnBereichRadius) .. "m" ..
             " Kategorien: S=" .. tostring(c.TRACTORSS) .. " M=" .. tostring(c.TRACTORSM) ..
             " L=" .. tostring(c.TRACTORSL) .. " Radlader=" .. tostring(c.WHEELLOADERVEHICLES) ..
@@ -2720,6 +2743,36 @@ function NachbarFelderManager:update(dt)
                     -- Strasse im Umkreis von 20 m gilt die gespeicherte WP-Richtung.
                     -- Strassenziele wandern zusaetzlich auf die Fahrbahn: daneben haelt die KI im
                     -- Seitenstreifen und kommt von dort nicht mehr weg.
+                    -- Parkziel vorher auf Eignung pruefen: passt das Gespann dort nicht
+                    -- ganz von der Fahrbahn herunter, waere es eine halbe Minute Stau.
+                    -- Dann lieber ein anderes Ziel, hoechstens dreimal probiert.
+                    local anhPruef = self:getAnhaengerLaenge(vehicle)
+                    if anhPruef > 0 and nfW.waypoints ~= nil then
+                        for _ = 1, 3 do
+                            local pIdx = nfW.patrolDestIdx
+                            if pIdx == nil or not self:getIsParkpunkt(nfW, pIdx) then break end
+                            local pWp = nfW.waypoints[pIdx]
+                            if pWp == nil then break end
+                            if self:getParkZiel(pWp[1], pWp[2], pWp[3] or 0, anhPruef) ~= nil then
+                                break
+                            end
+                            local vx0, vz0 = nil, nil
+                            if vehicle.rootNode ~= nil then
+                                local px0, _, pz0 = getWorldTranslation(vehicle.rootNode)
+                                vx0, vz0 = px0, pz0
+                            end
+                            local neuIdx = self:pickPatrolWaypoint(nfW.waypoints, pIdx, vx0, vz0)
+                            if neuIdx == nil or neuIdx == pIdx then break end
+                            self:log(2, string.format(
+                                "LivingRoads: [TRAFFIC] Parkpunkt WP%d zu knapp fuer %.1f m Geraet" ..
+                                " - stattdessen WP%d (patrolId=%s)",
+                                pIdx, anhPruef, neuIdx, tostring(nfW.fieldId)))
+                            nfW.patrolDestIdx = neuIdx
+                            local nWp = nfW.waypoints[neuIdx]
+                            nfW.patrolTargetX, nfW.patrolTargetZ = nWp[1], nWp[2]
+                        end
+                    end
+
                     -- cos(32 Grad). Weicht die Fahrbahnrichtung am Ziel staerker von der
                     -- Anfahrt ab, wird sie nicht erzwungen: die KI wuerde sonst drehen,
                     -- bis sie passt, und darf dabei nicht zurueckstossen.
@@ -2750,24 +2803,7 @@ function NachbarFelderManager:update(dt)
                             local bz = nfW.patrolTargetZ or wp[2]
                             local anhLaenge = self:getAnhaengerLaenge(vehicle)
                             if anhLaenge > 0 then
-                                -- Der Punkt markiert das Zugfahrzeug, das Geraet ragt nach
-                                -- hinten heraus. Die Geraetelaenge allein reicht als Versatz
-                                -- nicht: liegt der Punkt selbst dicht an der Strasse, steht
-                                -- das Heck danach immer noch auf der Fahrbahn. Also so weit
-                                -- vorziehen, bis die Stelle hinter dem Fahrzeug frei von der
-                                -- Fahrbahn ist - und nur dorthin, wo die KI fahren kann.
-                                local fx, fz = math.sin(targetRy), math.cos(targetRy)
-                                local versatz, gx, gz = anhLaenge, nil, nil
-                                while versatz <= NachbarFelderManager.NF_PARK_MAX_VERSATZ do
-                                    local nx, nz = bx + fx * versatz, bz + fz * versatz
-                                    local hx, hz = nx - fx * anhLaenge, nz - fz * anhLaenge
-                                    if self:getIstNavmeshFrei(nx, nz)
-                                       and not self:getIstAufFahrbahn(hx, hz) then
-                                        gx, gz = nx, nz
-                                        break
-                                    end
-                                    versatz = versatz + 2
-                                end
+                                local gx, gz, versatz = self:getParkZiel(bx, bz, targetRy, anhLaenge)
                                 if gx ~= nil then
                                     nfW.patrolTargetX, nfW.patrolTargetZ = gx, gz
                                     self:log(2, string.format(
@@ -3882,6 +3918,25 @@ function NachbarFelderManager:getAnhaengerLaenge(vehicle)
         end
     end
     return math.min(summe, 14)
+end
+
+--- Zielpunkt fuer ein parkendes Gespann. Vom Wegpunkt aus wird in Blickrichtung
+--- vorgezogen, bis die Stelle hinter dem Fahrzeug nicht mehr zur Fahrbahn gehoert:
+--- der Punkt markiert das Zugfahrzeug, das Geraet ragt nach hinten heraus. Liefert
+--- die neue Position und den Versatz, oder nil, wenn der Platz dafuer nicht reicht.
+function NachbarFelderManager:getParkZiel(x, z, ry, anhLaenge)
+    if anhLaenge == nil or anhLaenge <= 0 then return x, z, 0 end
+    local fx, fz = math.sin(ry or 0), math.cos(ry or 0)
+    local versatz = anhLaenge
+    while versatz <= NachbarFelderManager.NF_PARK_MAX_VERSATZ do
+        local nx, nz = x + fx * versatz, z + fz * versatz
+        local hx, hz = nx - fx * anhLaenge, nz - fz * anhLaenge
+        if self:getIstNavmeshFrei(nx, nz) and not self:getIstAufFahrbahn(hx, hz) then
+            return nx, nz, versatz
+        end
+        versatz = versatz + 2
+    end
+    return nil
 end
 
 -- Ist das KI-Navmesh an dieser Stelle befahrbar? Die Platzsuche kennt nur die Splines
@@ -6035,6 +6090,7 @@ function NachbarFelderManager:saveToXMLFile()
         xmlFile:setInt( baseXmlKey .. ".settings#trafficLimit",       math.floor(tonumber(st.trafficLimit) or 0))
         xmlFile:setInt( baseXmlKey .. ".settings#trafficTrailerSize", math.floor(tonumber(st.trafficTrailerSize) or 0))
         xmlFile:setBool(baseXmlKey .. ".settings#engeMap",            st.engeMap ~= false)
+        xmlFile:setBool(baseXmlKey .. ".settings#parkenAktiv",        st.parkenAktiv ~= false)
         xmlFile:setBool(baseXmlKey .. ".settings#debugLog",           st.debugLog == true)
         local j = 0
         for mName, mActive in pairs(st.missions or {}) do
@@ -6065,6 +6121,7 @@ function NachbarFelderManager:loadFromXML()
             trafficLimit       = xmlFile:getValue(baseXmlKey .. ".settings#trafficLimit"),
             trafficTrailerSize = xmlFile:getValue(baseXmlKey .. ".settings#trafficTrailerSize"),
             engeMap            = xmlFile:getValue(baseXmlKey .. ".settings#engeMap"),
+            parkenAktiv        = xmlFile:getValue(baseXmlKey .. ".settings#parkenAktiv"),
             debugLog           = xmlFile:getValue(baseXmlKey .. ".settings#debugLog"),
             missions           = {},
         }

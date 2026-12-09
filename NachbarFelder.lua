@@ -228,6 +228,7 @@ function NachbarFelderSettingsSyncEvent:writeStream(streamId, connection)
     streamWriteUInt8(streamId, math.max(0, math.min(12, st.trafficLimit or 4)))
     streamWriteUInt8(streamId, math.max(0, math.min(3,  st.trafficTrailerSize or 2)))
     streamWriteUInt8(streamId, (st.engeMap ~= false) and 1 or 0)
+    streamWriteUInt8(streamId, (st.parkenAktiv ~= false) and 1 or 0)
     local missions = st.missions or {}
     local count = 0
     for _ in pairs(missions) do count = count + 1 end
@@ -247,6 +248,7 @@ function NachbarFelderSettingsSyncEvent:readStream(streamId, connection)
     state.trafficLimit       = streamReadUInt8(streamId)
     state.trafficTrailerSize = streamReadUInt8(streamId)
     state.engeMap            = streamReadUInt8(streamId) == 1
+    state.parkenAktiv        = streamReadUInt8(streamId) == 1
     state.missions = {}
     local count = streamReadUInt8(streamId)
     for _ = 1, count do
