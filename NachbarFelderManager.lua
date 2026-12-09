@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 235
+NachbarFelderManager.BUILD = 236
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -4127,6 +4127,10 @@ NachbarFelderManager.NF_AUSWEICH_PAUSE_MS = 20000  -- Abklingzeit je Fahrzeug
 -- So selten darf gemeldet werden, dass kein Platz zum Ausweichen da war.
 -- Ohne Drossel kaeme die Zeile im Stau alle 500 ms.
 NachbarFelderManager.NF_AUSWEICH_KLAGE_MS = 15000
+-- Luft zwischen zwei Fahrzeugen, die aneinander vorbeifahren
+NachbarFelderManager.NF_AUSWEICH_LUFT     = 0.8
+-- Rueckfallbreite, wenn ein Fahrzeug keine Groessenangabe mitbringt
+NachbarFelderManager.NF_AUSWEICH_BREITE   = 3.0
 
 -- Takt, in dem laufende Fahrten begleitet werden
 NachbarFelderManager.NF_FORTSETZEN_TAKT_MS    = 500
@@ -4291,14 +4295,23 @@ end
 --- Bei Gegenverkehr rechts ranfahren.
 --- Bisher gab es dafuer nur die Notbremse in loeseBegegnung: nach 30 Sekunden
 --- Stillstand wurde ein Fahrzeug an einen freien Platz versetzt. Das loest die
---- Blockade, sieht aber nach nichts aus und dauert ewig. Hier wird schon nach
---- zweieinhalb Sekunden ein Platz am rechten Fahrbahnrand angefahren, solange
---- einer da ist - gefahren statt versetzt.
---- Absichtlich nicht vorbeugend: jedes Ausweichen beendet den laufenden
---- Auftrag, und Begegnungen gibt es viele, die sich von selbst erledigen.
+--- Blockade, sieht aber nach nichts aus und dauert ewig. Hier wird ein Platz
+--- am rechten Fahrbahnrand angefahren, solange einer da ist - gefahren statt
+--- versetzt.
+--- Der erste Anlauf wartete auf zweieinhalb Sekunden Stillstand und kam
+--- deshalb nie zum Zug: die Spiel-KI loest eine Begegnung laengst selbst,
+--- indem sie weitraeumig ueber die Wiese ausschert. Wer erst eingreift, wenn
+--- sich zwei schon blockieren, kommt dafuer zu spaet.
+--- Deshalb jetzt vorausschauend. Damit das nicht bei jeder Begegnung auf
+--- breiter Strasse passiert, entscheidet der seitliche Versatz: liegt der
+--- Entgegenkommende quer zur Fahrtrichtung naeher als die halben Breiten
+--- beider Fahrzeuge plus etwas Luft, treffen wir uns und einer muss Platz
+--- machen. Liegt er weiter weg, ist das eine Gegenspur und niemand muss
+--- etwas tun. Das misst die Lage der Fahrzeuge statt der Breite der Strasse
+--- und gilt deshalb auch dort, wo breiter gebaut wurde.
+--- Wer bereits steht, weicht in jedem Fall aus - da ist nichts mehr zu retten.
 --- Ist rechts kein Platz, passiert nichts und die alte Notbremse bleibt.
 function NachbarFelderManager:pruefeAusweichen(veh, w, spec)
-    if (spec.stuckTime or 0) < NachbarFelderManager.NF_AUSWEICH_AB_MS then return false end
     if w.ausweichBis ~= nil and g_time < w.ausweichBis then return false end
     if veh.rootNode == nil or veh.setAITarget == nil then return false end
     local task = spec.task
@@ -4310,10 +4323,27 @@ function NachbarFelderManager:pruefeAusweichen(veh, w, spec)
     if fl < 0.001 then return false end
     fx, fz = fx / fl, fz / fl
 
+    -- Querrichtung. Kommt von der Engine, damit sie auch bei gedrehtem oder
+    -- haengendem Fahrzeug stimmt.
+    local rx, _, rz = localDirectionToWorld(veh.rootNode, 1, 0, 0)
+    local rl = math.sqrt(rx * rx + rz * rz)
+    if rl < 0.001 then return false end
+    rx, rz = rx / rl, rz / rl
+
+    -- Wer schon steht, weicht aus, egal wie der andere liegt - da ist ohnehin
+    -- nichts mehr zu retten. Wer noch faehrt, weicht nur aus, wenn der
+    -- Entgegenkommende auch wirklich auf seiner Spur liegt.
+    local festgefahren = (spec.stuckTime or 0)
+        >= NachbarFelderManager.NF_AUSWEICH_AB_MS
+    local meineBreite = NachbarFelderManager.NF_AUSWEICH_BREITE
+    if veh.size ~= nil and veh.size.width ~= nil then
+        meineBreite = veh.size.width
+    end
+
     -- Kommt mir einer entgegen? Zaehlt nur, wer vor mir liegt und in die
     -- Gegenrichtung zeigt - ein Vordermann in gleicher Richtung ist kein
     -- Begegnungsfall, da hilft Ausweichen nicht.
-    local gegner = nil
+    local gegner, gegnerQuer = nil, 0
     for _, k in pairs(self.vehicleType or {}) do
         local w2 = k ~= nil and k.NachbarFelderWorker or nil
         local v2 = (w2 ~= nil and k.vehicleType ~= nil) and k.vehicleType[1] or nil
@@ -4329,21 +4359,29 @@ function NachbarFelderManager:pruefeAusweichen(veh, w, spec)
                 if gl > 0.001
                    and (gx / gl) * fx + (gz / gl) * fz
                        < NachbarFelderManager.NF_AUSWEICH_GEGEN then
-                    gegner = v2
-                    break
+                    -- Wie weit liegt er quer zu meiner Fahrtrichtung? Darueber
+                    -- entscheidet sich, ob wir uns treffen oder ob er auf der
+                    -- Gegenspur an mir vorbeipasst. Das misst die Lage der
+                    -- beiden Fahrzeuge statt der Breite der Strasse und gilt
+                    -- deshalb auch dort, wo breiter gebaut wurde.
+                    local quer = math.abs(dx * rx + dz * rz)
+                    local seineBreite = NachbarFelderManager.NF_AUSWEICH_BREITE
+                    if v2.size ~= nil and v2.size.width ~= nil then
+                        seineBreite = v2.size.width
+                    end
+                    local noetig = (meineBreite + seineBreite) * 0.5
+                        + NachbarFelderManager.NF_AUSWEICH_LUFT
+                    if festgefahren or quer < noetig then
+                        gegner, gegnerQuer = v2, quer
+                        break
+                    end
                 end
             end
         end
     end
     if gegner == nil then return false end
 
-    -- Platz rechts voraus. Die Querrichtung kommt von der Engine, damit sie
-    -- auch bei gedrehtem oder haengendem Fahrzeug stimmt.
-    local rx, _, rz = localDirectionToWorld(veh.rootNode, 1, 0, 0)
-    local rl = math.sqrt(rx * rx + rz * rz)
-    if rl < 0.001 then return false end
-    rx, rz = rx / rl, rz / rl
-
+    -- Platz rechts voraus.
     -- Die Stufen von weit nach knapp durchgehen und den ersten Platz nehmen,
     -- der traegt. Ohne Navmesh ist ein Platz fuer die KI nicht da, egal wie
     -- frei er aussieht.
@@ -4364,9 +4402,9 @@ function NachbarFelderManager:pruefeAusweichen(veh, w, spec)
             w.ausweichKlageBis = g_time
                 + NachbarFelderManager.NF_AUSWEICH_KLAGE_MS
             local name = string.match(gegner.configFileName or "", "[^/\\]+$") or "?"
-            self:log(2, string.format("LivingRoads: [TRAFFIC] Gegenverkehr %s -" ..
-                " kein Platz zum Ausweichen (patrolId=%s)", name,
-                tostring(w.fieldId)))
+            self:log(2, string.format("LivingRoads: [TRAFFIC] Gegenverkehr %s" ..
+                " %.1f m quer - kein Platz zum Ausweichen (patrolId=%s)", name,
+                gegnerQuer, tostring(w.fieldId)))
         end
         return false
     end
@@ -4381,8 +4419,9 @@ function NachbarFelderManager:pruefeAusweichen(veh, w, spec)
     w.zwischenZiel = nil
     w.routeKey     = nil
     local name = string.match(gegner.configFileName or "", "[^/\\]+$") or "?"
-    self:log(2, string.format("LivingRoads: [TRAFFIC] Gegenverkehr %s - faehrt" ..
-        " %.1f m rechts ran (patrolId=%s)", name, seite, tostring(w.fieldId)))
+    self:log(2, string.format("LivingRoads: [TRAFFIC] Gegenverkehr %s %.1f m" ..
+        " quer - faehrt %.1f m rechts ran (patrolId=%s)", name, gegnerQuer,
+        seite, tostring(w.fieldId)))
     return true
 end
 
