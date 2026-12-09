@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 211
+## Update von Build 182 auf Build 212
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -142,6 +142,14 @@ von einem Platz wirklich los und fährt seine erste Etappe zu Ende, wird der Pla
 dauerhaft gemerkt, bis zu zwanzig Stück je Karte. Beim nächsten Mal wird zuerst dort
 geladen. Die Mod lernt die brauchbaren Stellen einer Karte also selbst, ohne dass
 jemand Spawnpunkte setzen muss - wer welche setzt, behält weiterhin Vorrang.
+
+**Die Mod sperrt nicht mehr den Falschen.** Wenn eine Fahrt sofort abgewiesen
+wird, stand bisher immer der Ladeplatz unter Verdacht — obwohl genauso gut das Ziel
+schuld sein kann. Auf einer Testkarte waren dadurch zwölf von zwölf Ladeplätzen
+gesperrt, während dieselben zwei untauglichen Ziele munter weiter vergeben wurden.
+Jetzt wird beides beobachtet: Ein Ladeplatz wird erst gesperrt, wenn von dort
+mindestens zwei verschiedene Ziele gescheitert sind, und ein Ziel, wenn es auch von
+einer weit entfernten Stelle abgewiesen wurde.
 
 **Die Tasten sind unverändert** — Strg+Alt+L, +O, +U, +C wie bisher.
 

@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 211
+NachbarFelderManager.BUILD = 212
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -3398,6 +3398,53 @@ function NachbarFelderManager:merkeSpawnFehlschlag(w, x, z, grund, maxDist, diag
     end
     diagnose(string.format("steht %.0f m vom Ladeplatz x=%d z=%d - Platz gilt als untauglich",
         dist, math.floor(sp.x), math.floor(sp.z)))
+
+    -- Platz oder Ziel? Eine sofort abgewiesene Fahrt sagt fuer sich genommen nicht,
+    -- woran es lag. Bisher zahlte immer der Ladeplatz - mit der Folge, dass auf
+    -- Bergisch Land 12 von 12 Plaetzen gesperrt waren, waehrend dieselben zwei Ziele
+    -- (WP26, WP56) munter weiter vergeben wurden. Deshalb wird jetzt beides gezaehlt
+    -- und erst gesperrt, wenn die Schuld feststeht:
+    --   Platz schuld: von hier scheitern mindestens zwei verschiedene Ziele.
+    --   Ziel schuld:  dieses Ziel scheitert auch von einem weit entfernten Platz.
+    if grund == "Verkehr sofort abgewiesen" then
+        local zielIdx = w.patrolDestIdx
+        if zielIdx ~= nil then
+            -- Ziel beobachten: zweite Stelle, weit weg von der ersten, ueberfuehrt es
+            self.zielAbweisung = self.zielAbweisung or {}
+            local letzte = self.zielAbweisung[zielIdx]
+            if letzte == nil then
+                self.zielAbweisung[zielIdx] = { x, z }
+            elseif MathUtil.vector2Length(x - letzte[1], z - letzte[2])
+                   > NachbarFelderManager.ZIEL_SCHULD_ABSTAND then
+                self.zielAbweisung[zielIdx] = { x, z }
+                print(string.format("LivingRoads: Ziel WP%d wurde von zwei weit auseinander" ..
+                    " liegenden Stellen sofort abgewiesen - das Ziel ist schuld, nicht der" ..
+                    " Ladeplatz", zielIdx))
+                -- registerWaypointFail sperrt beim zweiten Fehlversuch: der erste
+                -- ist diese Abweisung, der zweite die von der anderen Stelle
+                self.wpFails = self.wpFails or {}
+                if (self.wpFails[zielIdx] or 0) < 1 then self.wpFails[zielIdx] = 1 end
+                self:registerWaypointFail(zielIdx)
+                w.spawnPlatzGemeldet = true
+                return
+            end
+        end
+        -- Platz beobachten: erst ab dem zweiten verschiedenen Ziel ist er ueberfuehrt
+        self.platzZiele = self.platzZiele or {}
+        local key = string.format("%d:%d", math.floor(sp.x / 40), math.floor(sp.z / 40))
+        local gescheitert = self.platzZiele[key] or {}
+        gescheitert[tostring(zielIdx or "?")] = true
+        self.platzZiele[key] = gescheitert
+        local anzahl = 0
+        for _ in pairs(gescheitert) do anzahl = anzahl + 1 end
+        if anzahl < 2 then
+            self:log(2, string.format("LivingRoads: [TRAFFIC] Ladeplatz x=%d z=%d - erst ein" ..
+                " gescheitertes Ziel (WP%s), Platz bleibt vorerst frei",
+                math.floor(sp.x), math.floor(sp.z), tostring(zielIdx or "?")))
+            w.spawnPlatzGemeldet = true
+            return
+        end
+    end
     w.spawnPlatzGemeldet = true
     -- Stillstand sagt nichts ueber den Platz. Seit Build 188 prueft die Platzsuche das
     -- Navmesh, und was danach noch stehen bleibt, liegt am Fahrzeug oder an einer
@@ -3953,6 +4000,9 @@ NachbarFelderManager.LADEPLATZ_SPERR_RADIUS   = 40
 NachbarFelderManager.LADEPLATZ_SPERR_MAX      = 12
 -- So viele bewaehrte Ladeplaetze merkt sich die Mod je Karte
 NachbarFelderManager.LADEPLATZ_GUT_MAX        = 20
+-- Ab diesem Abstand zaehlen zwei abgewiesene Fahrten als "von ganz woanders":
+-- scheitert dasselbe Ziel zweimal so weit auseinander, liegt es am Ziel
+NachbarFelderManager.ZIEL_SCHULD_ABSTAND      = 150
 -- So viele Fahrzeuge muessen an derselben Stelle nach dem Start stehen bleiben,
 -- bevor der Ladeplatz gesperrt wird. Eins sagt nichts: das Gespann kann selbst schuld
 -- sein (Build 188 hat deshalb gar nicht mehr gesperrt - mit der Folge, dass alle
