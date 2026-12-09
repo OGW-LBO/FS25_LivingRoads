@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 228
+NachbarFelderManager.BUILD = 229
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -6438,10 +6438,13 @@ function NachbarFelderManager:vermisseStrassenNetz()
                     end
                 end
             end
-            groesse[#groesse + 1] = { n, sx / n, sz / n }
+            groesse[#groesse + 1] = { n, sx / n, sz / n, start }
         end
     end
     table.sort(groesse, function(a, b) return a[1] > b[1] end)
+    -- Fuer nachbarFelderZumStueck merken: dort will man sich ansehen, warum
+    -- genau diese Splines keinen Anschluss haben.
+    self.netzStuecke = groesse
 
     if anzahl <= 1 then
         print("LivingRoads: [NETZ] Das Netz haengt als ein Stueck zusammen -" ..
@@ -7765,6 +7768,46 @@ function NachbarFelderManager:addConsoleCommands()
     addConsoleCommand("nachbarFelderNetzMessen",
         "LivingRoads: Strassennetz vermessen und die Zahlen ausgeben",
         "consoleCommandNachbarFelderNetzMessen", self)
+    addConsoleCommand("nachbarFelderZumStueck",
+        "LivingRoads: zum abgetrennten Netzstueck <Nummer> fahren",
+        "consoleCommandNachbarFelderZumStueck", self)
+end
+
+--- Das eigene Fahrzeug an die Mitte eines abgetrennten Netzstuecks setzen.
+--- Die Messung sagt, wie gross die Stuecke sind und wo sie liegen; sehen muss
+--- man sich vor Ort, warum dort kein Anschluss zustande kommt. Ohne das waere
+--- man darauf angewiesen, Koordinaten auf der Karte zu schaetzen.
+function NachbarFelderManager:consoleCommandNachbarFelderZumStueck(nummer)
+    if self.netzStuecke == nil then
+        return "LivingRoads: erst nachbarFelderNetzMessen ausfuehren"
+    end
+    -- Stueck 1 ist das groesste und damit das Netz selbst; gemeint sind die
+    -- abgetrennten, die in der Ausgabe ab 1 durchgezaehlt werden.
+    local n = tonumber(nummer)
+    if n == nil or n < 1 then
+        return "LivingRoads: Nummer angeben, z.B. nachbarFelderZumStueck 1" ..
+            " (" .. tostring(math.max(0, #self.netzStuecke - 1)) .. " abgetrennte Stuecke)"
+    end
+    local s = self.netzStuecke[n + 1]
+    if s == nil then
+        return "LivingRoads: Stueck " .. tostring(n) .. " gibt es nicht"
+    end
+
+    local player = self.localPlayer or g_localPlayer
+    local vehicle = nil
+    if player ~= nil and player.getCurrentVehicle ~= nil then
+        vehicle = player:getCurrentVehicle()
+    end
+    if vehicle == nil or vehicle.rootNode == nil then
+        return string.format("LivingRoads: Stueck %d liegt bei x=%.0f z=%.0f -" ..
+            " zum Hinfahren in ein Fahrzeug setzen", n, s[2], s[3])
+    end
+    if g_currentMission == nil or g_currentMission.teleportVehicle == nil then
+        return "LivingRoads: Teleport steht hier nicht zur Verfuegung"
+    end
+    g_currentMission:teleportVehicle(vehicle, s[2], s[3], 0)
+    return string.format("LivingRoads: Stueck %d - %d Knoten, Mitte x=%.0f z=%.0f",
+        n, s[1], s[2], s[3])
 end
 
 --- Die Vermessung laeuft von allein nur im Leerlauf, weil die Stichproben je
