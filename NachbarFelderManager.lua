@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 229
+NachbarFelderManager.BUILD = 230
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -6416,11 +6416,13 @@ function NachbarFelderManager:vermisseStrassenNetz()
             teil[start] = anzahl
             local stapel, oben, n = { start }, 1, 0
             local sx, sz = 0, 0
+            local mitglieder = {}
             while oben > 0 do
                 local i = stapel[oben]
                 stapel[oben] = nil
                 oben = oben - 1
                 n = n + 1
+                mitglieder[n] = i
                 sx = sx + nodes[i][1]
                 sz = sz + nodes[i][2]
                 for _, e in ipairs(adj[i] or {}) do
@@ -6438,7 +6440,7 @@ function NachbarFelderManager:vermisseStrassenNetz()
                     end
                 end
             end
-            groesse[#groesse + 1] = { n, sx / n, sz / n, start }
+            groesse[#groesse + 1] = { n, sx / n, sz / n, start, mitglieder }
         end
     end
     table.sort(groesse, function(a, b) return a[1] > b[1] end)
@@ -6455,10 +6457,54 @@ function NachbarFelderManager:vermisseStrassenNetz()
         print(string.format("LivingRoads: [NETZ] Netz zerfaellt in %d Stuecke:" ..
             " groesstes %d Knoten (%.0f %%), abgetrennt %d Knoten",
             anzahl, haupt, haupt * 100 / anz, anz - haupt))
+        -- Wie weit ist jedes abgetrennte Stueck vom Hauptnetz entfernt? Das
+        -- trennt die beiden Faelle endgueltig: liegen wenige Meter dazwischen,
+        -- verwirft unsere Kreuzungssuche eine Verbindung, die es gibt. Sind es
+        -- hunderte, hat die Karte dort keine, und die Mod sollte das Stueck
+        -- meiden statt Ziele darin zu vergeben.
+        -- Gesucht wird ueber das Raster des Netzes, nicht ueber alle Paare:
+        -- auf einer grossen Karte waeren das Millionen Vergleiche fuer eine
+        -- Zahl, die ohnehin nur zwischen "ein paar Meter" und "weit weg"
+        -- unterscheiden soll. Der Umkreis reicht dafuer.
+        local imHaupt = {}
+        for _, b in ipairs(groesse[1][5] or {}) do imHaupt[b] = true end
+        local weite = math.max(2, math.ceil(100 / g.zelle))
         for i = 2, math.min(#groesse, NachbarFelderManager.NF_MESS_FRAGMENTE + 1) do
-            print(string.format("LivingRoads: [NETZ]   Stueck %d: %d Knoten," ..
-                " Mitte bei x=%.0f z=%.0f", i - 1, groesse[i][1],
-                groesse[i][2], groesse[i][3]))
+            local nah, nx, nz = nil, nil, nil
+            for _, a in ipairs(groesse[i][5] or {}) do
+                local pa = nodes[a]
+                local cx = math.floor(pa[1] / g.zelle)
+                local cz = math.floor(pa[2] / g.zelle)
+                for ox = -weite, weite do
+                    for oz = -weite, weite do
+                        local liste = g.raster[(cx + ox) .. ":" .. (cz + oz)]
+                        if liste ~= nil then
+                            for _, b in ipairs(liste) do
+                                if imHaupt[b] then
+                                    local pb = nodes[b]
+                                    local d = MathUtil.vector2Length(pb[1] - pa[1],
+                                                                     pb[2] - pa[2])
+                                    if nah == nil or d < nah then
+                                        nah = d
+                                        nx = (pa[1] + pb[1]) / 2
+                                        nz = (pa[2] + pb[2]) / 2
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+            if nah ~= nil then
+                print(string.format("LivingRoads: [NETZ]   Stueck %d: %d Knoten," ..
+                    " Mitte bei x=%.0f z=%.0f - dem Netz am naechsten bei" ..
+                    " x=%.0f z=%.0f (%.1f m)", i - 1, groesse[i][1],
+                    groesse[i][2], groesse[i][3], nx, nz, nah))
+            else
+                print(string.format("LivingRoads: [NETZ]   Stueck %d: %d Knoten," ..
+                    " Mitte bei x=%.0f z=%.0f", i - 1, groesse[i][1],
+                    groesse[i][2], groesse[i][3]))
+            end
         end
     end
 
