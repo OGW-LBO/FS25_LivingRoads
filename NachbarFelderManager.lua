@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 214
+NachbarFelderManager.BUILD = 215
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -4033,6 +4033,25 @@ NachbarFelderManager.NF_ROUTE_ABSTAND         = 7
 NachbarFelderManager.NF_ROUTE_PROBEN          = 4
 -- So viel naeher muss ein Haltepunkt dem Ziel kommen, sonst gilt er nicht
 NachbarFelderManager.NF_ZWISCHENZIEL_GEWINN   = 30
+-- Knotenabstand im Strassennetz der Wegsuche
+NachbarFelderManager.NF_GRAPH_SCHRITT         = 20
+-- Hoechstzahl Knoten (grosse Karten brechen sonst die Suche auf)
+NachbarFelderManager.NF_GRAPH_MAX             = 12000
+-- Rasterweite fuer die Nachbarsuche im Netz
+NachbarFelderManager.NF_GRAPH_ZELLE           = 32
+-- Bis hierher gelten zwei Knoten verschiedener Splines als verbunden
+NachbarFelderManager.NF_GRAPH_VERBINDUNG      = 10
+-- Aufschlag fuer einen Spline-Wechsel, haelt die Route auf der Hauptfahrbahn
+NachbarFelderManager.NF_GRAPH_WECHSEL         = 5
+-- Darunter gelten zwei Richtungen als gegenlaeufig (keine Kehrtwende auf Einbahnen)
+NachbarFelderManager.NF_GRAPH_GEGEN           = -0.3
+-- So weit darf der Anschluss an das Netz hoechstens entfernt liegen
+NachbarFelderManager.NF_GRAPH_ANSCHLUSS       = 60
+-- Deckel fuer die Wegsuche
+NachbarFelderManager.NF_ASTAR_MAX             = 6000
+-- Spanne fuer den naechsten Haltepunkt auf der Route
+NachbarFelderManager.NF_HALT_MIN              = 60
+NachbarFelderManager.NF_HALT_MAX              = 200
 -- So viele Fahrzeuge muessen an derselben Stelle nach dem Start stehen bleiben,
 -- bevor der Ladeplatz gesperrt wird. Eins sagt nichts: das Gespann kann selbst schuld
 -- sein (Build 188 hat deshalb gar nicht mehr gesperrt - mit der Folge, dass alle
@@ -5699,6 +5718,240 @@ function NachbarFelderManager:getIstStreckeAufFahrbahn(x1, z1, x2, z2)
     return true
 end
 
+--- Knotennetz der KI-Strassen fuer die Wegsuche.
+--- roadSamples liegen in einem Raster und haben ihre Reihenfolge verloren; fuer
+--- eine Route braucht es aber die Abfolge entlang des Splines. Deshalb ein eigenes
+--- Netz: alle 20 m ein Knoten, Kanten in Fahrtrichtung des Splines, dazu kurze
+--- Verbindungen zwischen Splines an Kreuzungen und Einmuendungen. KI-Strassen sind
+--- Einbahnen, eine Kehrtwende darf es also nicht geben - Verbindungen entstehen nur,
+--- wenn die Richtungen nicht gegenlaeufig sind.
+--- Wird erst beim ersten Bedarf gebaut und dann behalten.
+function NachbarFelderManager:buildRoadGraph()
+    if self.roadGraph ~= nil then return self.roadGraph ~= false end
+    self.roadGraph = false
+    local ai = g_currentMission ~= nil and g_currentMission.aiSystem or nil
+    local splines = ai ~= nil and ai.roadSplines or nil
+    if splines == nil or #splines == 0 then return false end
+
+    -- Schrittweite nach Kartengroesse: auf einer 4-fach-Karte mit hunderten
+    -- Kilometern Strasse waere ein 20-m-Netz zu gross fuer Speicher und Suche.
+    -- Lieber grober abtasten als das Netz mittendrin abschneiden - dann endet
+    -- es kartenweit sauber statt in einer Haelfte ohne Anschluss.
+    local gesamt = 0
+    for _, spline in ipairs(splines) do
+        local len = getSplineLength(spline)
+        if len ~= nil then gesamt = gesamt + len end
+    end
+    local schritt = NachbarFelderManager.NF_GRAPH_SCHRITT
+    if gesamt > 0 then
+        schritt = math.max(schritt, math.ceil(gesamt / NachbarFelderManager.NF_GRAPH_MAX))
+    end
+    local nodes, adj = {}, {}
+
+    local function kante(a, b, kosten)
+        local liste = adj[a]
+        if liste == nil then
+            liste = {}
+            adj[a] = liste
+        end
+        liste[#liste + 1] = { b, kosten }
+    end
+
+    for _, spline in ipairs(splines) do
+        do
+            local len = getSplineLength(spline)
+            if len ~= nil and len >= schritt then
+                local stufen = math.max(1, math.floor(len / schritt))
+                local vorher = nil
+                for i = 0, stufen do
+                    local x, _, z = getSplinePosition(spline, i / stufen)
+                    if x ~= nil and z ~= nil then
+                        nodes[#nodes + 1] = { x, z, 0, 0 }
+                        local idx = #nodes
+                        if vorher ~= nil then
+                            local vx, vz = nodes[vorher][1], nodes[vorher][2]
+                            local dx, dz = x - vx, z - vz
+                            local d = math.sqrt(dx * dx + dz * dz)
+                            if d > 0.01 then
+                                nodes[vorher][3] = dx / d
+                                nodes[vorher][4] = dz / d
+                                kante(vorher, idx, d)
+                            end
+                        end
+                        vorher = idx
+                    end
+                end
+                -- letzter Knoten erbt die Richtung des vorletzten
+                if vorher ~= nil and vorher > 1 then
+                    nodes[vorher][3] = nodes[vorher - 1][3]
+                    nodes[vorher][4] = nodes[vorher - 1][4]
+                end
+            end
+        end
+    end
+    if #nodes < 2 then return false end
+
+    -- Raster fuer die Nachbarsuche
+    local zelle = NachbarFelderManager.NF_GRAPH_ZELLE
+    local raster = {}
+    for i, nd in ipairs(nodes) do
+        local key = math.floor(nd[1] / zelle) .. ":" .. math.floor(nd[2] / zelle)
+        local liste = raster[key]
+        if liste == nil then
+            liste = {}
+            raster[key] = liste
+        end
+        liste[#liste + 1] = i
+    end
+
+    -- Uebergaenge zwischen Splines: nah beieinander und nicht gegenlaeufig.
+    -- Der Aufschlag haelt die Suche auf der durchgehenden Fahrbahn, solange
+    -- die nicht laenger ist als der Umweg ueber einen Nachbarspline.
+    -- Bei grober Abtastung muessen auch die Uebergaenge weiter greifen, sonst
+    -- bleiben Kreuzungen unverbunden und die Suche findet nichts.
+    local nah       = math.max(NachbarFelderManager.NF_GRAPH_VERBINDUNG, schritt * 0.6)
+    local aufschlag = NachbarFelderManager.NF_GRAPH_WECHSEL
+    for i, a in ipairs(nodes) do
+        local cx, cz = math.floor(a[1] / zelle), math.floor(a[2] / zelle)
+        for ox = -1, 1 do
+            for oz = -1, 1 do
+                local liste = raster[(cx + ox) .. ":" .. (cz + oz)]
+                if liste ~= nil then
+                    for _, j in ipairs(liste) do
+                        if j ~= i then
+                            local b = nodes[j]
+                            local dx, dz = b[1] - a[1], b[2] - a[2]
+                            local d = math.sqrt(dx * dx + dz * dz)
+                            if d > 0.01 and d <= nah
+                               and a[3] * b[3] + a[4] * b[4] > NachbarFelderManager.NF_GRAPH_GEGEN then
+                                kante(i, j, d + aufschlag)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    self.roadGraph = { nodes = nodes, adj = adj, raster = raster, zelle = zelle }
+    print(string.format("LivingRoads: Strassennetz fuer die Wegsuche aufgebaut" ..
+        " (%d Knoten, %.0f m Abstand, %.1f km Strasse)", #nodes, schritt, gesamt / 1000))
+    return true
+end
+
+--- Knoten des Netzes, der (x, z) am naechsten liegt; nil, wenn keiner in Reichweite.
+function NachbarFelderManager:getGraphKnoten(x, z, maxDist)
+    if not self:buildRoadGraph() then return nil end
+    local g = self.roadGraph
+    local zelle = g.zelle
+    local cx, cz = math.floor(x / zelle), math.floor(z / zelle)
+    local weite = math.max(1, math.ceil((maxDist or zelle) / zelle))
+    local besterIdx, besterD = nil, nil
+    for ox = -weite, weite do
+        for oz = -weite, weite do
+            local liste = g.raster[(cx + ox) .. ":" .. (cz + oz)]
+            if liste ~= nil then
+                for _, i in ipairs(liste) do
+                    local nd = g.nodes[i]
+                    local d = MathUtil.vector2Length(nd[1] - x, nd[2] - z)
+                    if besterD == nil or d < besterD then
+                        besterIdx, besterD = i, d
+                    end
+                end
+            end
+        end
+    end
+    if besterD ~= nil and besterD <= (maxDist or 1e9) then return besterIdx, besterD end
+    return nil
+end
+
+--- Weg ueber das Strassennetz von (startX, startZ) nach (zielX, zielZ).
+--- A* mit Luftlinie als Schaetzung, Binaerhaufen als Warteschlange: eine lineare
+--- Suche ueber mehrere tausend Knoten waere auf dem Server zu teuer.
+--- liefert eine Liste { {x, z}, ... } entlang der Fahrbahn oder nil.
+function NachbarFelderManager:findeStrassenRoute(startX, startZ, zielX, zielZ)
+    local vonIdx = self:getGraphKnoten(startX, startZ, NachbarFelderManager.NF_GRAPH_ANSCHLUSS)
+    local zuIdx  = self:getGraphKnoten(zielX,  zielZ,  NachbarFelderManager.NF_GRAPH_ANSCHLUSS)
+    if vonIdx == nil or zuIdx == nil or vonIdx == zuIdx then return nil end
+    local g     = self.roadGraph
+    local nodes = g.nodes
+    local ziel  = nodes[zuIdx]
+
+    local function schaetzung(i)
+        local nd = nodes[i]
+        return MathUtil.vector2Length(ziel[1] - nd[1], ziel[2] - nd[2])
+    end
+
+    -- Binaerhaufen ueber den Schaetzwerten
+    local haufen, hn = {}, 0
+    local function hoch(pos)
+        while pos > 1 do
+            local eltern = math.floor(pos / 2)
+            if haufen[eltern][2] <= haufen[pos][2] then break end
+            haufen[eltern], haufen[pos] = haufen[pos], haufen[eltern]
+            pos = eltern
+        end
+    end
+    local function runter(pos)
+        while true do
+            local l, r, klein = pos * 2, pos * 2 + 1, pos
+            if l <= hn and haufen[l][2] < haufen[klein][2] then klein = l end
+            if r <= hn and haufen[r][2] < haufen[klein][2] then klein = r end
+            if klein == pos then break end
+            haufen[klein], haufen[pos] = haufen[pos], haufen[klein]
+            pos = klein
+        end
+    end
+    local function einfuegen(idx, wert)
+        hn = hn + 1
+        haufen[hn] = { idx, wert }
+        hoch(hn)
+    end
+    local function entnehmen()
+        if hn == 0 then return nil end
+        local oben = haufen[1]
+        haufen[1] = haufen[hn]
+        haufen[hn] = nil
+        hn = hn - 1
+        if hn > 0 then runter(1) end
+        return oben[1]
+    end
+
+    local kosten, vorgaenger, fertig = { [vonIdx] = 0 }, {}, {}
+    einfuegen(vonIdx, schaetzung(vonIdx))
+    local schritte = 0
+    local gefunden = false
+    while hn > 0 do
+        schritte = schritte + 1
+        if schritte > NachbarFelderManager.NF_ASTAR_MAX then break end
+        local i = entnehmen()
+        if i == zuIdx then
+            gefunden = true
+            break
+        end
+        if not fertig[i] then
+            fertig[i] = true
+            for _, k in ipairs(g.adj[i] or {}) do
+                local j, c = k[1], k[2]
+                local neu = kosten[i] + c
+                if kosten[j] == nil or neu < kosten[j] then
+                    kosten[j]     = neu
+                    vorgaenger[j] = i
+                    einfuegen(j, neu + schaetzung(j))
+                end
+            end
+        end
+    end
+    if not gefunden then return nil end
+
+    local route, i = {}, zuIdx
+    while i ~= nil do
+        table.insert(route, 1, { nodes[i][1], nodes[i][2] })
+        i = vorgaenger[i]
+    end
+    return route
+end
+
 --- Naechster Haltepunkt auf dem Weg zum Etappenziel.
 --- Die Mod gibt dem Spiel nur das Ziel vor, den Weg plant das Spiel ueber das
 --- Navmesh - und fuer das Navmesh ist ein bestelltes Feld so befahrbar wie eine
@@ -5718,6 +5971,52 @@ function NachbarFelderManager:getStrassenZwischenziel(vehicle, w)
     local dx, dz = w.patrolTargetX - vx, w.patrolTargetZ - vz
     local dist = MathUtil.vector2Length(dx, dz)
     if dist <= NachbarFelderManager.NF_ZWISCHENZIEL_AB then return nil end
+
+    -- Route einmal je Etappenziel suchen und dann abfahren. Die Schritt-fuer-Schritt-
+    -- Suche weiter unten sieht nur einen Schritt voraus und findet um einen Bogen
+    -- herum nichts; die Wegsuche kennt den ganzen Verlauf.
+    local zielKey = string.format("%.0f:%.0f", w.patrolTargetX, w.patrolTargetZ)
+    if w.routeKey ~= zielKey then
+        w.routeKey = zielKey
+        w.route    = self:findeStrassenRoute(vx, vz, w.patrolTargetX, w.patrolTargetZ)
+        w.routeIdx = 1
+        if w.route ~= nil then
+            self:log(2, string.format("LivingRoads: [TRAFFIC] Route ueber %d Punkte zu WP%s" ..
+                " (patrolId=%s)", #w.route, tostring(w.patrolDestIdx), tostring(w.fieldId)))
+        end
+    end
+
+    if w.route ~= nil then
+        -- Den weitesten Punkt der Route nehmen, dessen Luftlinie noch der Fahrbahn
+        -- folgt: auf gerader Strecke springt die Fahrt weit, in Kurven kurz. Sonst
+        -- schneidet die Wegplanung zwischen zwei Routenpunkten doch wieder ab.
+        local bx, bz, bIdx = nil, nil, nil
+        local i = math.max(1, w.routeIdx or 1)
+        while i <= #w.route do
+            local p = w.route[i]
+            local d = MathUtil.vector2Length(p[1] - vx, p[2] - vz)
+            if d > NachbarFelderManager.NF_HALT_MAX then break end
+            if d >= NachbarFelderManager.NF_HALT_MIN
+               and self:getIstStreckeAufFahrbahn(vx, vz, p[1], p[2]) then
+                bx, bz, bIdx = p[1], p[2], i
+            end
+            i = i + 1
+        end
+        if bx ~= nil then
+            w.routeIdx = bIdx
+            local ry = nil
+            local vorher = w.route[bIdx - 1]
+            if vorher ~= nil then
+                local rdx, rdz = bx - vorher[1], bz - vorher[2]
+                if math.abs(rdx) + math.abs(rdz) > 0.01 then
+                    ry = MathUtil.getYRotationFromDirection(rdx, rdz)
+                end
+            end
+            return bx, bz, ry
+        end
+    end
+
+    -- Ohne Route: ein Schritt in Zielrichtung, besser als quer ueber den Acker
     dx, dz = dx / dist, dz / dist
     -- Erst weit greifen, dann kuerzer: in engen Kurven traegt nur ein kurzer Schritt
     for _, reichweite in ipairs(NachbarFelderManager.NF_ZWISCHENZIEL_STUFEN) do

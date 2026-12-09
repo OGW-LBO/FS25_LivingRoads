@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 214
+## Update von Build 182 auf Build 215
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -150,6 +150,13 @@ gesperrt, während dieselben zwei untauglichen Ziele munter weiter vergeben wurd
 Jetzt wird beides beobachtet: Ein Ladeplatz wird erst gesperrt, wenn von dort
 mindestens zwei verschiedene Ziele gescheitert sind, und ein Ziel, wenn es auch von
 einer weit entfernten Stelle abgewiesen wurde.
+
+**Der Verkehr sucht sich seinen Weg über die Straßen.** Die Mod baut aus den
+KI-Splines ein Knotennetz — alle zwanzig Meter ein Punkt, Verbindungen in
+Fahrtrichtung, Übergänge an Kreuzungen — und sucht darauf die Route zum Etappenziel,
+wie ein Navigationsgerät. Abgefahren wird sie in Sprüngen: immer bis zum weitesten
+Punkt, dessen Luftlinie noch der Fahrbahn folgt. Auf gerader Strecke sind das
+zweihundert Meter am Stück, in Kurven entsprechend weniger.
 
 **Der Verkehr bleibt auf der Straße.** Bisher bekam ein Fahrzeug nur sein Ziel
 genannt, den Weg dorthin plante das Spiel selbst - und für dessen Wegplanung ist ein

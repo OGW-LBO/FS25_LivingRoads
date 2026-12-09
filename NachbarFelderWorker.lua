@@ -442,6 +442,8 @@ function NachbarFelderWorker:onAIJobFinished(...)
                 return
             end
             tt.zwischenAnzahl = nil
+            tt.route          = nil   -- naechste Etappe bekommt eine eigene Route
+            tt.routeKey       = nil
             -- Am Ziel einfach stehen lassen, wie die KI angehalten hat: sie steht dann
             -- in Fahrtrichtung auf der Strasse. Ein Teleport auf die WP-Koordinate
             -- stellt das Gespann in Kurven quer, bewegt das Anbaugeraet nicht mit
