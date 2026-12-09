@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 231
+NachbarFelderManager.BUILD = 232
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -6212,8 +6212,14 @@ function NachbarFelderManager:buildRoadGraph()
                                 -- Fall 1: der Knoten selbst liegt nah genug.
                                 -- Faengt die Enden der Splines ab, die keine
                                 -- ausgehende Strecke mehr haben.
+                                -- Der Abstand darf null sein. Wo zwei Splines
+                                -- sich an genau einem Punkt beruehren, ist der
+                                -- Uebergang so eindeutig wie nur moeglich - und
+                                -- genau der fiel bisher durch, weil ein Mindest-
+                                -- abstand verlangt wurde. Dass ein Knoten sich
+                                -- selbst findet, schliesst j ~= i oben aus.
                                 local d = MathUtil.vector2Length(b[1] - a[1], b[2] - a[2])
-                                if d > 0.01 and d <= nah then
+                                if d <= nah then
                                     kanteEinmal(i, j, d + aufschlag)
                                 end
                                 -- Fall 2: die Strecke, die von diesem Knoten
@@ -6483,7 +6489,7 @@ function NachbarFelderManager:vermisseStrassenNetz()
         for _, b in ipairs(groesse[1][5] or {}) do imHaupt[b] = true end
         local weite = math.max(2, math.ceil(100 / g.zelle))
         for i = 2, math.min(#groesse, NachbarFelderManager.NF_MESS_FRAGMENTE + 1) do
-            local nah, nx, nz = nil, nil, nil
+            local nah, nx, nz, richt = nil, nil, nil, nil
             for _, a in ipairs(groesse[i][5] or {}) do
                 local pa = nodes[a]
                 local cx = math.floor(pa[1] / g.zelle)
@@ -6501,6 +6507,13 @@ function NachbarFelderManager:vermisseStrassenNetz()
                                         nah = d
                                         nx = (pa[1] + pb[1]) / 2
                                         nz = (pa[2] + pb[2]) / 2
+                                        -- Zeigen die beiden Strassen an der
+                                        -- engsten Stelle ueberhaupt in eine
+                                        -- aehnliche Richtung? Wo nicht, wuerde
+                                        -- die Kreuzungssuche auch bei kleinerem
+                                        -- Abstand nichts verbinden - sie haelt
+                                        -- Gegenspuren bewusst getrennt.
+                                        richt = pa[3] * pb[3] + pa[4] * pb[4]
                                     end
                                 end
                             end
@@ -6511,8 +6524,8 @@ function NachbarFelderManager:vermisseStrassenNetz()
             if nah ~= nil then
                 print(string.format("LivingRoads: [NETZ]   Stueck %d: %d Knoten" ..
                     " ab x=%.0f z=%.0f - dem Netz am naechsten bei" ..
-                    " x=%.0f z=%.0f (%.1f m)", i - 1, groesse[i][1],
-                    groesse[i][2], groesse[i][3], nx, nz, nah))
+                    " x=%.0f z=%.0f (%.1f m, Richtung %.2f)", i - 1, groesse[i][1],
+                    groesse[i][2], groesse[i][3], nx, nz, nah, richt or 0))
             else
                 print(string.format("LivingRoads: [NETZ]   Stueck %d: %d Knoten" ..
                     " ab x=%.0f z=%.0f", i - 1, groesse[i][1],
