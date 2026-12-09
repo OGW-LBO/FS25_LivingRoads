@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 202
+## Update von Build 182 auf Build 203
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -68,6 +68,22 @@ Stufe 1 bis 4.000 Liter und 2 Tonnen durch, Stufe 2 bis 8.000 Liter und 4
 Tonnen, Stufe 3 bis 15.000 Liter und 6 Tonnen. Geräte ohne Fülltank fahren ab
 Stufe 1 mit, und 0 heißt wie bisher: alle fahren ohne alles. Wer die Stufe im
 Menü ändert, bekommt die neue Auswahl beim nächsten Fahrzeug, das losfährt.
+
+**Traktoren drehen am Ziel keine Runden mehr.** Am Ende jeder Etappe soll das
+Fahrzeug längs zur Straße stehen. Die Spiel-KI rangiert dafür so lange, bis der
+Winkel stimmt, und darf dabei nicht zurücksetzen. An Einmündungen liegen zwei
+Fahrbahnen im Prüfradius — traf es die quer verlaufende, drehte das Gespann
+Runden über Wiese und Hof, bis die Stellung passte, und blockierte dabei alles,
+was entgegenkam. Weicht die Fahrbahnrichtung um mehr als etwa 30 Grad von der
+Anfahrt ab, wird sie jetzt nicht mehr erzwungen: Das Fahrzeug hält an, wie es
+ankommt, und fährt nach der Pause weiter. An den eigenen Parkpunkten bleibt die
+saubere Längsausrichtung.
+
+**Die Größenstufen greifen wirklich.** Das Füllvolumen stand nicht als Zahl in
+den Shop-Daten, sondern als Liste der Füllstand-Konfigurationen — gelesen wurde
+daraus nichts, und damit galt jeder Anhänger als volumenlos. Im Log stand „0 l"
+an einem 14.000-Liter-Streuer. Jetzt wird der Wert richtig geholt, und „klein"
+heißt auch klein.
 
 **Die Tasten sind unverändert** — Strg+Alt+L, +O, +U, +C wie bisher.
 

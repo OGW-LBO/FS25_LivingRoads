@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 202
+NachbarFelderManager.BUILD = 203
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -2715,6 +2715,10 @@ function NachbarFelderManager:update(dt)
                     -- Strasse im Umkreis von 20 m gilt die gespeicherte WP-Richtung.
                     -- Strassenziele wandern zusaetzlich auf die Fahrbahn: daneben haelt die KI im
                     -- Seitenstreifen und kommt von dort nicht mehr weg.
+                    -- cos(32 Grad). Weicht die Fahrbahnrichtung am Ziel staerker von der
+                    -- Anfahrt ab, wird sie nicht erzwungen: die KI wuerde sonst drehen,
+                    -- bis sie passt, und darf dabei nicht zurueckstossen.
+                    local ZIEL_WINKEL_COS = 0.85
                     local targetRy = 0
                     local wps = nfW.waypoints
                     local wp  = (wps ~= nil and nfW.patrolDestIdx ~= nil)
@@ -2737,6 +2741,26 @@ function NachbarFelderManager:update(dt)
                             -- das Fahrzeug neben der Fahrbahn stehen.
                             if not self:getIsParkpunkt(nfW, nfW.patrolDestIdx) then
                                 nfW.patrolTargetX, nfW.patrolTargetZ = rx, rz
+                                -- Durchfahrt: ankommen reicht, die Stellung ist egal. An
+                                -- Einmuendungen liegen zwei Fahrbahnen im Pruefradius; trifft
+                                -- es die quer liegende, dreht das Gespann am Ziel Runden, weil
+                                -- rueckwaerts nicht geplant werden darf. Dann zaehlt die
+                                -- Anfahrtsrichtung, und das Fahrzeug haelt einfach an.
+                                if wdx ~= nil and wdz ~= nil then
+                                    local wl = math.sqrt(wdx * wdx + wdz * wdz)
+                                    if wl > 0.001 then
+                                        local ax, az = wdx / wl, wdz / wl
+                                        local fx, fz = math.sin(roadRy), math.cos(roadRy)
+                                        if fx * ax + fz * az < ZIEL_WINKEL_COS then
+                                            targetRy = MathUtil.getYRotationFromDirection(ax, az)
+                                            self:log(2, string.format(
+                                                "LivingRoads: [TRAFFIC] Ziel-Stellung nicht erzwungen" ..
+                                                " (Fahrbahn %.0f Grad neben der Anfahrt, patrolId=%s)",
+                                                math.deg(math.acos(math.max(-1, math.min(1,
+                                                    fx * ax + fz * az)))), tostring(nfW.fieldId)))
+                                        end
+                                    end
+                                end
                             end
                         elseif vx ~= nil then
                             -- ohne KI-Strasse im Umkreis (Parkpunkt abseits): nach Anfahrtsrichtung
