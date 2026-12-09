@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 217
+NachbarFelderManager.BUILD = 218
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -5315,6 +5315,21 @@ function NachbarFelderManager:getVehicleAiDiag(veh)
         add("Agent " .. (spec.agentId ~= nil and "ja" or "NEIN"))
         if spec.agentInfo ~= nil then
             add("AgentInfo " .. tostring(spec.agentInfo.isValid))
+        end
+        -- Was die KI selbst vorhat. Entscheidend ist die Sollgeschwindigkeit: das
+        -- Spiel zaehlt ein Fahrzeug nur als festgefahren, wenn es fahren will und
+        -- nicht kann (AIDrivable.lua: lastMaxSpeed > 0 und Tempo < 1). Steht das
+        -- Soll auf 0, haelt die KI absichtlich - und von aussen sieht beides gleich
+        -- aus. "KI-Ziel" ist der Punkt, den die KI anfaehrt; weicht er von unserem
+        -- Ziel ab, faehrt sie etwas anderes an als beauftragt.
+        if spec.lastMaxSpeed ~= nil then
+            add(string.format("Soll %.1f km/h", spec.lastMaxSpeed))
+        end
+        if spec.stuckTime ~= nil then
+            add(string.format("KI meldet fest seit %.0f s", spec.stuckTime / 1000))
+        end
+        if spec.distanceToTarget ~= nil then
+            add(string.format("KI-Ziel %.0f m", spec.distanceToTarget))
         end
     end
     if veh.getCanStartAIVehicle ~= nil then
