@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 224
+NachbarFelderManager.BUILD = 225
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -6059,32 +6059,83 @@ function NachbarFelderManager:buildRoadGraph()
             local len = getSplineLength(spline)
             if len ~= nil and len >= schritt then
                 splineNr = splineNr + 1
-                local stufen = math.max(1, math.floor(len / schritt))
-                local vorher = nil
-                for i = 0, stufen do
-                    local x, _, z = getSplinePosition(spline, i / stufen)
+                -- Abgetastet wird nach gefahrener Strecke, nicht nach dem
+                -- Kurvenparameter. Beides faellt nur auf einer Geraden
+                -- zusammen; in Kurven laeuft der Parameter schneller oder
+                -- langsamer als die Strecke, und dann stehen die Knoten mal
+                -- 10 und mal 35 m auseinander, obwohl 20 gerechnet waren.
+                -- Wo sie zu weit auseinanderstehen, findet die Kreuzungssuche
+                -- weiter unten nichts mehr - das Netz zerfaellt an genau den
+                -- Stellen, an denen es zusammenhaengen muesste.
+                local vorher, t, sicherung = nil, 0, 0
+                while t < 1 and sicherung < 100000 do
+                    sicherung = sicherung + 1
+                    local x, _, z = getSplinePosition(spline, t)
                     if x ~= nil and z ~= nil then
                         nodes[#nodes + 1] = { x, z, 0, 0 }
                         local idx = #nodes
                         splineId[idx] = splineNr
+                        -- Richtung direkt an dieser Stelle der Kurve. Aus zwei
+                        -- Knoten gemittelt war sie in Kurven zu flach, und der
+                        -- jeweils letzte Knoten musste sie vom vorletzten
+                        -- erben - ausgerechnet dort, wo Splines aneinander
+                        -- stossen und die Richtung ueber den Anschluss
+                        -- entscheidet.
+                        if getSplineDirection ~= nil then
+                            local rx, _, rz = getSplineDirection(spline, t)
+                            if rx ~= nil and rz ~= nil then
+                                local rl = math.sqrt(rx * rx + rz * rz)
+                                if rl > 0.001 then
+                                    nodes[idx][3] = rx / rl
+                                    nodes[idx][4] = rz / rl
+                                end
+                            end
+                        end
                         if vorher ~= nil then
                             splineNach[vorher] = idx
-                            local vx, vz = nodes[vorher][1], nodes[vorher][2]
-                            local dx, dz = x - vx, z - vz
-                            local d = math.sqrt(dx * dx + dz * dz)
+                            local d = MathUtil.vector2Length(x - nodes[vorher][1],
+                                                             z - nodes[vorher][2])
                             if d > 0.01 then
-                                nodes[vorher][3] = dx / d
-                                nodes[vorher][4] = dz / d
+                                -- Ersatz, falls die Engine keine Richtung gab
+                                if nodes[vorher][3] == 0 and nodes[vorher][4] == 0 then
+                                    nodes[vorher][3] = (x - nodes[vorher][1]) / d
+                                    nodes[vorher][4] = (z - nodes[vorher][2]) / d
+                                end
                                 kante(vorher, idx, d)
                             end
                         end
                         vorher = idx
                     end
-                end
-                -- letzter Knoten erbt die Richtung des vorletzten
-                if vorher ~= nil and vorher > 1 then
-                    nodes[vorher][3] = nodes[vorher - 1][3]
-                    nodes[vorher][4] = nodes[vorher - 1][4]
+
+                    -- Eine Schrittweite weiter, gemessen auf der Kurve
+                    local t2 = nil
+                    if getSplinePositionWithDistance ~= nil then
+                        local _, _, _, tn = getSplinePositionWithDistance(spline, t,
+                            schritt, true, 0.01)
+                        if tn ~= nil and tn > t then t2 = tn end
+                    end
+                    -- Ohne die Funktion bleibt nur der Parameterschritt von
+                    -- frueher: ungleichmaessig, aber besser als abzubrechen.
+                    if t2 == nil then t2 = t + schritt / len end
+                    if t2 >= 1 then
+                        -- Das Ende der Spline gehoert dazu, sonst fehlt genau
+                        -- der Knoten, an dem die naechste Spline anschliesst.
+                        local ex, _, ez = getSplinePosition(spline, 1)
+                        if ex ~= nil and ez ~= nil and vorher ~= nil then
+                            local d = MathUtil.vector2Length(ex - nodes[vorher][1],
+                                                             ez - nodes[vorher][2])
+                            if d > 1 then
+                                nodes[#nodes + 1] = { ex, ez,
+                                    nodes[vorher][3], nodes[vorher][4] }
+                                local idx = #nodes
+                                splineId[idx] = splineNr
+                                splineNach[vorher] = idx
+                                kante(vorher, idx, d)
+                            end
+                        end
+                        break
+                    end
+                    t = t2
                 end
             end
         end
