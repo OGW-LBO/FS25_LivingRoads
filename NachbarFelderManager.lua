@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 221
+NachbarFelderManager.BUILD = 222
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -4079,6 +4079,11 @@ NachbarFelderManager.NF_HALT_STREUUNG         = 0.6
 -- Ab dieser Abweichung zwischen Anfahrt und Routenrichtung gilt am Haltepunkt
 -- die Anfahrtsrichtung (sonst dreht das Gespann dort Runden, siehe Build 203)
 NachbarFelderManager.NF_HALT_WINKEL_COS       = 0.85
+-- So nah muss ein Knoten an der Strecke eines anderen Splines liegen, damit
+-- dort abgebogen werden darf. Gemessen wird der Abstand zur Strecke, nicht zum
+-- naechsten Knoten: eine Kreuzung liegt fast nie genau auf einem Knoten.
+NachbarFelderManager.NF_GRAPH_STRECKE = 10
+
 -- Vermessung des Knotennetzes: Mindestgroesse, damit die Zahlen etwas aussagen
 NachbarFelderManager.NF_MESS_MIN_KNOTEN = 50
 -- Zufaellige Knotenpaare fuer die Umwegmessung
@@ -5931,6 +5936,12 @@ function NachbarFelderManager:buildRoadGraph()
         schritt = math.max(schritt, math.ceil(gesamt / NachbarFelderManager.NF_GRAPH_MAX))
     end
     local nodes, adj = {}, {}
+    -- Welcher Spline ein Knoten angehoert und welcher Knoten auf demselben
+    -- Spline als naechster kommt. Beides braucht die Kreuzungssuche weiter
+    -- unten: sie prueft Strecken, und eine Strecke sind zwei aufeinander
+    -- folgende Knoten desselben Splines.
+    local splineId, splineNach = {}, {}
+    local splineNr = 0
 
     local function kante(a, b, kosten)
         local liste = adj[a]
@@ -5945,6 +5956,7 @@ function NachbarFelderManager:buildRoadGraph()
         do
             local len = getSplineLength(spline)
             if len ~= nil and len >= schritt then
+                splineNr = splineNr + 1
                 local stufen = math.max(1, math.floor(len / schritt))
                 local vorher = nil
                 for i = 0, stufen do
@@ -5952,7 +5964,9 @@ function NachbarFelderManager:buildRoadGraph()
                     if x ~= nil and z ~= nil then
                         nodes[#nodes + 1] = { x, z, 0, 0 }
                         local idx = #nodes
+                        splineId[idx] = splineNr
                         if vorher ~= nil then
+                            splineNach[vorher] = idx
                             local vx, vz = nodes[vorher][1], nodes[vorher][2]
                             local dx, dz = x - vx, z - vz
                             local d = math.sqrt(dx * dx + dz * dz)
@@ -5975,8 +5989,11 @@ function NachbarFelderManager:buildRoadGraph()
     end
     if #nodes < 2 then return false end
 
-    -- Raster fuer die Nachbarsuche
-    local zelle = NachbarFelderManager.NF_GRAPH_ZELLE
+    -- Raster fuer die Nachbarsuche. Die Zelle muss groesser sein als ein
+    -- Streckenstueck, sonst liegt bei grober Abtastung der zweite Knoten einer
+    -- Strecke ausserhalb der neun durchsuchten Zellen und die Kreuzung dort
+    -- wird uebersehen.
+    local zelle = math.max(NachbarFelderManager.NF_GRAPH_ZELLE, schritt * 1.5)
     local raster = {}
     for i, nd in ipairs(nodes) do
         local key = math.floor(nd[1] / zelle) .. ":" .. math.floor(nd[2] / zelle)
@@ -5988,13 +6005,34 @@ function NachbarFelderManager:buildRoadGraph()
         liste[#liste + 1] = i
     end
 
-    -- Uebergaenge zwischen Splines: nah beieinander und nicht gegenlaeufig.
-    -- Der Aufschlag haelt die Suche auf der durchgehenden Fahrbahn, solange
-    -- die nicht laenger ist als der Umweg ueber einen Nachbarspline.
-    -- Bei grober Abtastung muessen auch die Uebergaenge weiter greifen, sonst
-    -- bleiben Kreuzungen unverbunden und die Suche findet nichts.
+    -- Uebergaenge zwischen Splines. Frueher wurden dafuer die Knoten zweier
+    -- Splines verglichen: lagen zwei naeher beieinander als die Verbindungs-
+    -- reichweite, entstand eine Kante. Das konnte nicht aufgehen, weil die
+    -- Reichweite kleiner war als der Knotenabstand - eine Kreuzung liegt fast
+    -- nie genau auf zwei Knoten, sondern irgendwo zwischen ihnen, und wurde
+    -- deshalb meistens uebersehen. Das Netz zerfiel in Teilstuecke: auf
+    -- Bergisch Land fand die Wegsuche bei 40 % zufaelliger Punktpaare gar
+    -- keinen Weg, und auf die Gegenspur 20 m daneben ging es im Mittel ueber
+    -- einen Bogen von 449 m.
+    --
+    -- Jetzt wird der Abstand zur *Strecke* gemessen, also zum Stueck zwischen
+    -- zwei Knoten. Damit wird eine Kreuzung unabhaengig davon gefunden, wo sie
+    -- zwischen den Knoten liegt, und die Reichweite darf klein bleiben - was
+    -- gerade verhindert, dass zwei nur parallel laufende Strassen verbunden
+    -- werden und die Fahrzeuge quer ueber den Mittelstreifen springen.
     local nah       = math.max(NachbarFelderManager.NF_GRAPH_VERBINDUNG, schritt * 0.6)
+    local strecke   = NachbarFelderManager.NF_GRAPH_STRECKE
     local aufschlag = NachbarFelderManager.NF_GRAPH_WECHSEL
+    -- Gegen doppelte Kanten: dieselbe Verbindung kann ueber die Strecke und
+    -- ueber den Knoten gefunden werden.
+    local gebaut = {}
+    local function kanteEinmal(von, nach, kosten)
+        local key = von * 1000000 + nach
+        if gebaut[key] then return end
+        gebaut[key] = true
+        kante(von, nach, kosten)
+    end
+
     for i, a in ipairs(nodes) do
         local cx, cz = math.floor(a[1] / zelle), math.floor(a[2] / zelle)
         for ox = -1, 1 do
@@ -6002,13 +6040,32 @@ function NachbarFelderManager:buildRoadGraph()
                 local liste = raster[(cx + ox) .. ":" .. (cz + oz)]
                 if liste ~= nil then
                     for _, j in ipairs(liste) do
-                        if j ~= i then
+                        if j ~= i and splineId[j] ~= splineId[i] then
                             local b = nodes[j]
-                            local dx, dz = b[1] - a[1], b[2] - a[2]
-                            local d = math.sqrt(dx * dx + dz * dz)
-                            if d > 0.01 and d <= nah
-                               and a[3] * b[3] + a[4] * b[4] > NachbarFelderManager.NF_GRAPH_GEGEN then
-                                kante(i, j, d + aufschlag)
+                            -- Gegenlaeufiges bleibt getrennt: KI-Strassen sind
+                            -- Einbahnen, die Gegenspur ist ein eigener Spline.
+                            if a[3] * b[3] + a[4] * b[4] > NachbarFelderManager.NF_GRAPH_GEGEN then
+                                -- Fall 1: der Knoten selbst liegt nah genug.
+                                -- Faengt die Enden der Splines ab, die keine
+                                -- ausgehende Strecke mehr haben.
+                                local d = MathUtil.vector2Length(b[1] - a[1], b[2] - a[2])
+                                if d > 0.01 and d <= nah then
+                                    kanteEinmal(i, j, d + aufschlag)
+                                end
+                                -- Fall 2: die Strecke, die von diesem Knoten
+                                -- weggeht, fuehrt nah an uns vorbei. Dann geht
+                                -- es auf ihren vorausliegenden Knoten weiter.
+                                local n = splineNach[j]
+                                if n ~= nil and n ~= i then
+                                    local c = nodes[n]
+                                    local qd, t = self:getAbstandZurStrecke(a[1], a[2],
+                                        b[1], b[2], c[1], c[2])
+                                    if qd <= strecke then
+                                        local rest = (1 - t)
+                                            * MathUtil.vector2Length(c[1] - b[1], c[2] - b[2])
+                                        kanteEinmal(i, n, qd + rest + aufschlag)
+                                    end
+                                end
                             end
                         end
                     end
@@ -6022,6 +6079,22 @@ function NachbarFelderManager:buildRoadGraph()
     print(string.format("LivingRoads: Strassennetz fuer die Wegsuche aufgebaut" ..
         " (%d Knoten, %.0f m Abstand, %.1f km Strasse)", #nodes, schritt, gesamt / 1000))
     return true
+end
+
+--- Abstand des Punktes (px, pz) zur Strecke (ax, az) - (bx, bz) und die Lage
+--- des Lotpunktes auf der Strecke (0 am Anfang, 1 am Ende). Ausserhalb der
+--- Strecke wird auf ihre Enden begrenzt, damit zwei Strassen nicht ueber die
+--- Verlaengerung einer Geraden verbunden werden, die dort gar nicht liegt.
+function NachbarFelderManager:getAbstandZurStrecke(px, pz, ax, az, bx, bz)
+    local vx, vz = bx - ax, bz - az
+    local len2 = vx * vx + vz * vz
+    if len2 < 0.0001 then
+        return MathUtil.vector2Length(px - ax, pz - az), 0
+    end
+    local t = ((px - ax) * vx + (pz - az) * vz) / len2
+    t = math.max(0, math.min(1, t))
+    local qx, qz = ax + vx * t, az + vz * t
+    return MathUtil.vector2Length(px - qx, pz - qz), t
 end
 
 --- Laenge einer Route in Metern. Die Wegsuche liefert nur die Punktliste.
