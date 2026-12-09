@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 227
+NachbarFelderManager.BUILD = 228
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -4102,6 +4102,8 @@ NachbarFelderManager.NF_MESS_MIN_LUFT = 150
 -- Startknoten fuer die Erreichbarkeitsmessung. Von jedem wird das Netz einmal
 -- vorwaerts und einmal rueckwaerts durchflutet.
 NachbarFelderManager.NF_MESS_FLUT_PROBEN = 8
+-- So viele der groessten abgetrennten Stuecke werden mit Lage ausgegeben
+NachbarFelderManager.NF_MESS_FRAGMENTE = 5
 
 -- Ausweichen bei Gegenverkehr. Das greift erst, wenn es wirklich klemmt:
 -- jedes Ausweichen beendet den laufenden Fahrauftrag, und vorbeugend bei jeder
@@ -6399,6 +6401,63 @@ function NachbarFelderManager:vermisseStrassenNetz()
     print(string.format("LivingRoads: [NETZ] Erreichbarkeit aus %d Stichproben:" ..
         " vorwaerts %.0f-%.0f %% des Netzes, rueckwaerts %.0f-%.0f %%",
         #hin, hin[1], hin[#hin], her[1], her[#her]))
+
+    -- 3b. Wo liegen die abgetrennten Stuecke? Hier zaehlt die Verbindung ohne
+    -- Rechts und Links: wer nur hinkommt, aber nicht zurueck, gilt noch als
+    -- verbunden. Das trennt die beiden moeglichen Ursachen voneinander. Faellt
+    -- das Netz schon so auseinander, fehlen Verbindungen - dann liegt an den
+    -- ausgegebenen Stellen eine Luecke, die man sich im Spiel ansehen kann.
+    -- Haengt es dagegen zusammen und nur die Erreichbarkeit oben ist schlecht,
+    -- sind die Verbindungen da und die Fahrtrichtungen das Problem.
+    local teil, groesse, anzahl = {}, {}, 0
+    for start = 1, anz do
+        if teil[start] == nil then
+            anzahl = anzahl + 1
+            teil[start] = anzahl
+            local stapel, oben, n = { start }, 1, 0
+            local sx, sz = 0, 0
+            while oben > 0 do
+                local i = stapel[oben]
+                stapel[oben] = nil
+                oben = oben - 1
+                n = n + 1
+                sx = sx + nodes[i][1]
+                sz = sz + nodes[i][2]
+                for _, e in ipairs(adj[i] or {}) do
+                    if teil[e[1]] == nil then
+                        teil[e[1]] = anzahl
+                        oben = oben + 1
+                        stapel[oben] = e[1]
+                    end
+                end
+                for _, j in ipairs(rueck[i] or {}) do
+                    if teil[j] == nil then
+                        teil[j] = anzahl
+                        oben = oben + 1
+                        stapel[oben] = j
+                    end
+                end
+            end
+            groesse[#groesse + 1] = { n, sx / n, sz / n }
+        end
+    end
+    table.sort(groesse, function(a, b) return a[1] > b[1] end)
+
+    if anzahl <= 1 then
+        print("LivingRoads: [NETZ] Das Netz haengt als ein Stueck zusammen -" ..
+            " unerreichbare Ziele liegen dann an den Fahrtrichtungen, nicht an" ..
+            " fehlenden Verbindungen")
+    else
+        local haupt = groesse[1][1]
+        print(string.format("LivingRoads: [NETZ] Netz zerfaellt in %d Stuecke:" ..
+            " groesstes %d Knoten (%.0f %%), abgetrennt %d Knoten",
+            anzahl, haupt, haupt * 100 / anz, anz - haupt))
+        for i = 2, math.min(#groesse, NachbarFelderManager.NF_MESS_FRAGMENTE + 1) do
+            print(string.format("LivingRoads: [NETZ]   Stueck %d: %d Knoten," ..
+                " Mitte bei x=%.0f z=%.0f", i - 1, groesse[i][1],
+                groesse[i][2], groesse[i][3]))
+        end
+    end
 
     -- 4. Breitenangabe. An einer KI-Spline kann ein maxWidth haengen: die
     -- groesste Fahrzeugbreite, die dort durchpassen soll. Das ist nicht die
