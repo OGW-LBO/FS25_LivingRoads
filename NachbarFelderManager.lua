@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 213
+NachbarFelderManager.BUILD = 214
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -4031,6 +4031,8 @@ NachbarFelderManager.NF_ZWISCHENZIEL_MAX      = 12
 NachbarFelderManager.NF_ROUTE_ABSTAND         = 7
 -- Stichproben je Teilstrecke
 NachbarFelderManager.NF_ROUTE_PROBEN          = 4
+-- So viel naeher muss ein Haltepunkt dem Ziel kommen, sonst gilt er nicht
+NachbarFelderManager.NF_ZWISCHENZIEL_GEWINN   = 30
 -- So viele Fahrzeuge muessen an derselben Stelle nach dem Start stehen bleiben,
 -- bevor der Ladeplatz gesperrt wird. Eins sagt nichts: das Gespann kann selbst schuld
 -- sein (Build 188 hat deshalb gar nicht mehr gesperrt - mit der Folge, dass alle
@@ -5720,8 +5722,15 @@ function NachbarFelderManager:getStrassenZwischenziel(vehicle, w)
     -- Erst weit greifen, dann kuerzer: in engen Kurven traegt nur ein kurzer Schritt
     for _, reichweite in ipairs(NachbarFelderManager.NF_ZWISCHENZIEL_STUFEN) do
         local px, pz, pry = self:getRoadPointInRichtung(vx, vz, reichweite, reichweite * 0.6, dx, dz)
-        if px ~= nil and self:getIstStreckeAufFahrbahn(vx, vz, px, pz) then
-            return px, pz, pry
+        if px ~= nil then
+            -- Der Punkt muss dem Ziel naeher kommen. getRoadPointInRichtung laesst
+            -- 60 Grad Abweichung zu; fuehrt die Fahrbahn dort weg, lag das Ziel nach
+            -- dem Haltepunkt weiter entfernt als davor (gemessen: 401 m, danach 522 m).
+            local restNeu = MathUtil.vector2Length(w.patrolTargetX - px, w.patrolTargetZ - pz)
+            if restNeu < dist - NachbarFelderManager.NF_ZWISCHENZIEL_GEWINN
+               and self:getIstStreckeAufFahrbahn(vx, vz, px, pz) then
+                return px, pz, pry
+            end
         end
     end
     return nil
