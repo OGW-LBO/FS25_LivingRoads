@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 201
+## Update von Build 182 auf Build 202
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie

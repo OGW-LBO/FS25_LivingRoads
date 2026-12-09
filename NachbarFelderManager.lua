@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 201
+NachbarFelderManager.BUILD = 202
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -4494,8 +4494,15 @@ end
 local function nfGetItemCapacity(item)
     nfLoadSpecs(item)
     local cap = nil
-    if item.specs ~= nil then
-        cap = tonumber(item.specs.maxCapacity) or tonumber(item.specs.capacity)
+    -- specs.capacity ist keine Zahl, sondern die Liste der Fuellstand-Konfigurationen
+    -- (FillUnit.loadSpecValueCapacity). Die Summe je Konfiguration liefert erst
+    -- FillUnit.getSpecValueCapacity - mit returnValues gibt sie Zahlen zurueck,
+    -- mit returnRange (min, max, Einheit), sonst (Wert, Einheit). Es zaehlt der groesste
+    -- Wert, weil die geladene Konfiguration nicht sicher bekannt ist.
+    if item ~= nil and item.specs ~= nil and item.specs.capacity ~= nil
+       and FillUnit ~= nil and FillUnit.getSpecValueCapacity ~= nil then
+        local a, b = FillUnit.getSpecValueCapacity(item, nil, nil, nil, true, true)
+        cap = math.max(tonumber(a) or 0, tonumber(b) or 0)
     end
     return (type(cap) == "number" and cap > 0) and cap or nil
 end
