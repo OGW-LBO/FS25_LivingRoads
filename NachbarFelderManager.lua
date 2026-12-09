@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 226
+NachbarFelderManager.BUILD = 227
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -2151,29 +2151,38 @@ function NachbarFelderManager:update(dt)
     self:entferneAltlasten()
     self:pruefeFahrbahnWaechter()
     self:pruefeFahrtFortsetzung()
-    -- Strassen-Stuetzpunkte vorberechnen, solange niemand online ist, damit die
-    -- einmalige Rechenzeit keinen Spieler trifft. Ohne Splines nur ein Tabellen-Check.
-    if self.roadSamples == nil and g_currentMission:getIsServer()
-       and (self.playersOnline or 0) == 0 then
+    -- Vorberechnungen: Stuetzpunkte, Knotennetz und die Fahrzeuglisten, die
+    -- pro Kandidat eine XML-Datei lesen. Jede davon kostet einmalig Rechenzeit,
+    -- und die soll nicht mitten im Spiel anfallen.
+    --
+    -- Frueher hing das an "niemand online". Das passte zum Dedicated Server,
+    -- der oft leer laeuft, aber im Einzelspieler ist ab dem Laden ein Spieler
+    -- da - dort lief also keine einzige Vorberechnung im Voraus, und alle
+    -- fielen beim ersten Spawn an, also im denkbar ungeeignetsten Moment.
+    -- Richtig ist nicht "niemand da", sondern "noch kein Verkehr unterwegs":
+    -- bis zum ersten Spawn vergehen standardmaessig drei Minuten, und solange
+    -- stoert die Rechnung niemanden. Auf dem leeren Dedi aendert sich nichts,
+    -- im Einzelspieler ist die Arbeit erledigt, bevor sie gebraucht wird.
+    -- Je Durchlauf nur ein Schritt, damit sie sich nicht in einem Frame haeufen.
+    local darfVorrechnen = g_currentMission:getIsServer()
+        and not self:getHatFahrzeugeUnterwegs()
+    if self.roadSamples == nil and darfVorrechnen then
         self:buildRoadSamples()
-    -- Das Knotennetz der Wegsuche genauso: der Aufbau laeuft sonst beim ersten
-    -- Spawn und damit mitten im Spiel.
-    elseif self.roadGraph == nil and g_currentMission:getIsServer()
-       and (self.playersOnline or 0) == 0 then
+    elseif self.roadGraph == nil and darfVorrechnen then
         self:buildRoadGraph()
-    -- Netz steht und niemand spielt: einmal vermessen. Die Stichproben kosten je
-    -- einen Suchlauf, deshalb nicht waehrend des Spiels.
+    elseif self.serverConfigLoaded and darfVorrechnen
+       and self.trafficVehicleList == nil then
+        self:buildTrafficVehicleList()
+    elseif self.serverConfigLoaded and darfVorrechnen
+       and self.trafficTrailerList == nil then
+        self:buildTrafficTrailerList()
+    -- Die Vermessung bleibt am leeren Server: ihre Stichproben kosten je einen
+    -- Suchlauf, und anders als die Vorberechnungen wird sie fuer den Betrieb
+    -- nicht gebraucht. Im Einzelspieler gibt es dafuer nachbarFelderNetzMessen.
     elseif self.roadGraph ~= nil and self.roadGraph ~= false and not self.netzVermessen
        and g_currentMission:getIsServer() and (self.playersOnline or 0) == 0
        and self.logLevel ~= nil and self.logLevel >= 2 then
         self:vermisseStrassenNetz()
-    end
-    -- Fahrzeug- und Geraetelisten ebenfalls ohne Spieler bauen: sie lesen pro
-    -- Kandidat eine XML-Datei (nfLoadSpecs).
-    if self.serverConfigLoaded and g_currentMission:getIsServer()
-       and (self.playersOnline or 0) == 0 then
-        if self.trafficVehicleList == nil then self:buildTrafficVehicleList() end
-        if self.trafficTrailerList == nil then self:buildTrafficTrailerList() end
     end
 
     local perfActive = true
