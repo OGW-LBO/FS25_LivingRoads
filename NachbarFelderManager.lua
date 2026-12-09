@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 212
+NachbarFelderManager.BUILD = 213
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -2872,8 +2872,25 @@ function NachbarFelderManager:update(dt)
                             end
                         end
                     end
-                    self:driveToField(vehicle, nfW.fieldId,
-                        nfW.patrolTargetX, 0, nfW.patrolTargetZ, targetRy)
+                    -- Auf langen Etappen zuerst einen Haltepunkt auf der Strasse
+                    -- anfahren, sonst plant das Spiel quer durch die Frucht
+                    local fahrX, fahrZ, fahrRy = nfW.patrolTargetX, nfW.patrolTargetZ, targetRy
+                    nfW.zwischenZiel = nil
+                    local zx, zz, zry = self:getStrassenZwischenziel(vehicle, nfW)
+                    if zx ~= nil then
+                        fahrX, fahrZ   = zx, zz
+                        fahrRy         = zry or targetRy
+                        nfW.zwischenZiel  = true
+                        nfW.zwischenAnzahl = (nfW.zwischenAnzahl or 0) + 1
+                        self:log(2, string.format(
+                            "LivingRoads: [TRAFFIC] Haltepunkt %d auf der Strasse" ..
+                            " (Ziel WP%s noch %.0f m, patrolId=%s)",
+                            nfW.zwischenAnzahl,
+                            tostring(nfW.patrolDestIdx),
+                            MathUtil.vector2Length(nfW.patrolTargetX - zx, nfW.patrolTargetZ - zz),
+                            tostring(nfW.fieldId)))
+                    end
+                    self:driveToField(vehicle, nfW.fieldId, fahrX, 0, fahrZ, fahrRy)
 
                 elseif s == 60 then
                     -- Rückfahrt zum Spawn-Punkt
@@ -4003,6 +4020,17 @@ NachbarFelderManager.LADEPLATZ_GUT_MAX        = 20
 -- Ab diesem Abstand zaehlen zwei abgewiesene Fahrten als "von ganz woanders":
 -- scheitert dasselbe Ziel zweimal so weit auseinander, liegt es am Ziel
 NachbarFelderManager.ZIEL_SCHULD_ABSTAND      = 150
+-- Ab dieser Entfernung zum Etappenziel faehrt das Fahrzeug ueber Haltepunkte
+-- auf der Strasse, statt die Wegplanung quer ueber die Felder abkuerzen zu lassen
+NachbarFelderManager.NF_ZWISCHENZIEL_AB       = 220
+-- Reichweiten fuer den naechsten Haltepunkt, von weit nach kurz
+NachbarFelderManager.NF_ZWISCHENZIEL_STUFEN   = { 200, 140, 90 }
+-- Hoechstzahl Haltepunkte je Etappe
+NachbarFelderManager.NF_ZWISCHENZIEL_MAX      = 12
+-- Zulaessiger Abstand der Luftlinie zur Fahrbahnmitte
+NachbarFelderManager.NF_ROUTE_ABSTAND         = 7
+-- Stichproben je Teilstrecke
+NachbarFelderManager.NF_ROUTE_PROBEN          = 4
 -- So viele Fahrzeuge muessen an derselben Stelle nach dem Start stehen bleiben,
 -- bevor der Ladeplatz gesperrt wird. Eins sagt nichts: das Gespann kann selbst schuld
 -- sein (Build 188 hat deshalb gar nicht mehr gesperrt - mit der Folge, dass alle
@@ -5653,6 +5681,52 @@ end
 
 --- Steht dieser Punkt auf der Fahrbahn der KI-Strasse? Gemessen wird zur Mitte
 --- der Spline; alles bis NF_FAHRBAHN_ABSTAND zaehlt als Fahrbahn.
+--- Liegt die Luftlinie zwischen zwei Punkten durchgehend auf der Fahrbahn?
+--- Stichproben auf der Strecke, weil ein Bogen sonst unbemerkt ueber die Wiese
+--- abschneidet. Die Toleranz ist die halbe Fahrbahnbreite plus Reserve.
+function NachbarFelderManager:getIstStreckeAufFahrbahn(x1, z1, x2, z2)
+    if self.getNearestRoadPoint == nil then return false end
+    local proben = NachbarFelderManager.NF_ROUTE_PROBEN
+    for i = 1, proben do
+        local t  = i / (proben + 1)
+        local px = x1 + (x2 - x1) * t
+        local pz = z1 + (z2 - z1) * t
+        local _, _, _, d = self:getNearestRoadPoint(px, pz, 15)
+        if d == nil or d > NachbarFelderManager.NF_ROUTE_ABSTAND then return false end
+    end
+    return true
+end
+
+--- Naechster Haltepunkt auf dem Weg zum Etappenziel.
+--- Die Mod gibt dem Spiel nur das Ziel vor, den Weg plant das Spiel ueber das
+--- Navmesh - und fuer das Navmesh ist ein bestelltes Feld so befahrbar wie eine
+--- Strasse. Auf langen Etappen schneidet es deshalb quer durch die Frucht. Bei
+--- eingeschalteter Fruchtzerstoerung bleibt davon eine tote Spur zurueck.
+--- Deshalb bekommt das Fahrzeug statt des Fernziels einen Punkt auf der Strasse,
+--- dessen Luftlinie noch der Fahrbahn folgt. Am Haltepunkt wird der naechste
+--- bestimmt, bis das Ziel nah genug ist - eine Kette, die sich selbst fortsetzt.
+--- nil heisst: direkt zum Ziel fahren.
+function NachbarFelderManager:getStrassenZwischenziel(vehicle, w)
+    if w == nil or vehicle == nil or vehicle.rootNode == nil then return nil end
+    if w.patrolTargetX == nil or w.patrolTargetZ == nil then return nil end
+    if self.getRoadPointInRichtung == nil then return nil end
+    -- Deckel gegen endlose Ketten, falls die Haltepunkte kaum vorankommen
+    if (w.zwischenAnzahl or 0) >= NachbarFelderManager.NF_ZWISCHENZIEL_MAX then return nil end
+    local vx, _, vz = getWorldTranslation(vehicle.rootNode)
+    local dx, dz = w.patrolTargetX - vx, w.patrolTargetZ - vz
+    local dist = MathUtil.vector2Length(dx, dz)
+    if dist <= NachbarFelderManager.NF_ZWISCHENZIEL_AB then return nil end
+    dx, dz = dx / dist, dz / dist
+    -- Erst weit greifen, dann kuerzer: in engen Kurven traegt nur ein kurzer Schritt
+    for _, reichweite in ipairs(NachbarFelderManager.NF_ZWISCHENZIEL_STUFEN) do
+        local px, pz, pry = self:getRoadPointInRichtung(vx, vz, reichweite, reichweite * 0.6, dx, dz)
+        if px ~= nil and self:getIstStreckeAufFahrbahn(vx, vz, px, pz) then
+            return px, pz, pry
+        end
+    end
+    return nil
+end
+
 function NachbarFelderManager:getIstAufFahrbahn(x, z)
     if self.getNearestRoadPoint == nil then return false end
     local _, _, _, dist = self:getNearestRoadPoint(x, z, 8)

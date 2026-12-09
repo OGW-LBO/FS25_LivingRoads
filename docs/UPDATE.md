@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 212
+## Update von Build 182 auf Build 213
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -150,6 +150,15 @@ gesperrt, während dieselben zwei untauglichen Ziele munter weiter vergeben wurd
 Jetzt wird beides beobachtet: Ein Ladeplatz wird erst gesperrt, wenn von dort
 mindestens zwei verschiedene Ziele gescheitert sind, und ein Ziel, wenn es auch von
 einer weit entfernten Stelle abgewiesen wurde.
+
+**Der Verkehr bleibt auf der Straße.** Bisher bekam ein Fahrzeug nur sein Ziel
+genannt, den Weg dorthin plante das Spiel selbst - und für dessen Wegplanung ist ein
+bestelltes Feld genauso befahrbar wie eine Straße. Auf langen Etappen wurde deshalb
+quer durch die Frucht abgekürzt, was bei eingeschalteter Fruchtzerstörung eine tote
+Spur hinterlässt. Jetzt bekommt das Fahrzeug auf Etappen über 220 Meter zuerst einen
+Haltepunkt auf der Straße, dessen Luftlinie noch der Fahrbahn folgt; dort wird der
+nächste bestimmt, bis das Ziel nah genug ist. Am Haltepunkt wird nicht geparkt,
+sondern sofort weitergefahren.
 
 **Die Tasten sind unverändert** — Strg+Alt+L, +O, +U, +C wie bisher.
 

@@ -430,6 +430,18 @@ function NachbarFelderWorker:onAIJobFinished(...)
         tt.roadSnapped        = nil   -- Strassen-Korrektur hoechstens einmal je Fahrt
 
         if tt.isPatrol then
+            -- War das nur ein Haltepunkt auf der Strasse, geht es ohne Pause weiter:
+            -- das Etappenziel steht unveraendert, die naechste Teilstrecke wird beim
+            -- Losfahren neu bestimmt. Die Stillstandsuhr faengt dabei von vorne an.
+            if tt.zwischenZiel then
+                tt.zwischenZiel  = nil
+                tt.patrolWdLastX = nil
+                tt.patrolWdStage = 0
+                tt.status        = 1
+                tt.needTimer     = true
+                return
+            end
+            tt.zwischenAnzahl = nil
             -- Am Ziel einfach stehen lassen, wie die KI angehalten hat: sie steht dann
             -- in Fahrtrichtung auf der Strasse. Ein Teleport auf die WP-Koordinate
             -- stellt das Gespann in Kurven quer, bewegt das Anbaugeraet nicht mit
