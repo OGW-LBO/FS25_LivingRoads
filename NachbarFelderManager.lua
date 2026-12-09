@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 237
+NachbarFelderManager.BUILD = 238
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -15,6 +15,8 @@ NachbarFelderManager.NF_PARK_MAX_VERSATZ = 16
 NachbarFelderManager.NF_WAECHTER_TAKT_MS   = 2000
 NachbarFelderManager.NF_WAECHTER_RETTEN_MS = 45000
 NachbarFelderManager.NF_WAECHTER_WEG_MS    = 90000
+-- Ab dieser Hoehe ueber dem Gelaende gilt eine Fahrbahn als Bruecke
+NachbarFelderManager.NF_BRUECKE_AB_M       = 1.5
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -3744,6 +3746,20 @@ end
 -- gilt ein Treffer mehr als HOEHE_UEBERKOPF ueber der Bezugshoehe als Hindernis: Rueckgabe
 -- ist dann die Bezugshoehe und ueberkopf = true. Ohne Spline-Hoehe (Admin-Spawnpunkt,
 -- evtl. auf einer Bruecke) zaehlt der Treffer.
+--- Liegt die Fahrbahn an (x, z) deutlich ueber dem Gelaende, ist dort also
+--- eine Bruecke? Das ist wichtig, bevor ein Fahrzeug abgesetzt wird:
+--- teleportVehicle nimmt nur x und z entgegen und bestimmt die Hoehe selbst,
+--- und auf einer Bruecke geht das schief - das Fahrzeug landet unten im
+--- Gelaende statt oben auf der Fahrbahn. Also solche Plaetze meiden; zum
+--- Ausweichen oder Parken taugt eine Bruecke ohnehin nicht.
+function NachbarFelderManager:getIstAufBruecke(x, z, splineH)
+    if g_terrainNode == nil then return false end
+    local gelaende = getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z)
+    local fahrbahn = self:getFahrbahnHoehe(x, z, splineH)
+    if fahrbahn == nil then return false end
+    return (fahrbahn - gelaende) > NachbarFelderManager.NF_BRUECKE_AB_M
+end
+
 -- liefert Hoehe, boolean ueberkopf
 function NachbarFelderManager:getFahrbahnHoehe(x, z, splineH)
     local gelaende = splineH or 0
@@ -4614,6 +4630,9 @@ function NachbarFelderManager:getIstLadeplatzGut(sp, rx, rz, ry, h, streng, ohne
         local _, ueberkopf = self:getFahrbahnHoehe(rx + dx * d, rz + dz * d, sp[5])
         if ueberkopf then return false end
     end
+    -- Auf einer Bruecke wird das Fahrzeug beim Absetzen nach unten ins
+    -- Gelaende gesetzt - dort nicht laden und nicht parken.
+    if self:getIstAufBruecke(rx, rz, sp[5]) then return false end
     if self:getNearestRoadPoint(rx - dx * 9, rz - dz * 9, 2.5, 0) == nil then return false end
     if self:isSpotBlockedByAnyVehicle(rx + dx * 16, rz + dz * 16, 10, nil) then return false end
     if not streng then
@@ -5820,6 +5839,9 @@ function NachbarFelderManager:sucheRettungsplatz(x, z, minD, maxD, veh, wantDx, 
                     local ry = MathUtil.getYRotationFromDirection(sp[3], sp[4])
                     local h, ueberkopf = self:getFahrbahnHoehe(rx, rz, sp[5])
                     local gut = not ueberkopf
+                    -- Nicht auf einer Bruecke absetzen, sonst steht das
+                    -- Fahrzeug anschliessend mit der Schnauze im Gelaende.
+                    if gut then gut = not self:getIstAufBruecke(rx, rz, sp[5]) end
                     if gut then gut = not self:isSpotBlockedByAnyVehicle(rx, rz, 10, veh) end
                     if gut then
                         gut = self:getIstSpawnFlaecheFrei(rx, h, rz, ry,
