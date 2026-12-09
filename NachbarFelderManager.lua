@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 220
+NachbarFelderManager.BUILD = 221
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -2161,6 +2161,12 @@ function NachbarFelderManager:update(dt)
     elseif self.roadGraph == nil and g_currentMission:getIsServer()
        and (self.playersOnline or 0) == 0 then
         self:buildRoadGraph()
+    -- Netz steht und niemand spielt: einmal vermessen. Die Stichproben kosten je
+    -- einen Suchlauf, deshalb nicht waehrend des Spiels.
+    elseif self.roadGraph ~= nil and self.roadGraph ~= false and not self.netzVermessen
+       and g_currentMission:getIsServer() and (self.playersOnline or 0) == 0
+       and self.logLevel ~= nil and self.logLevel >= 2 then
+        self:vermisseStrassenNetz()
     end
     -- Fahrzeug- und Geraetelisten ebenfalls ohne Spieler bauen: sie lesen pro
     -- Kandidat eine XML-Datei (nfLoadSpecs).
@@ -4073,6 +4079,19 @@ NachbarFelderManager.NF_HALT_STREUUNG         = 0.6
 -- Ab dieser Abweichung zwischen Anfahrt und Routenrichtung gilt am Haltepunkt
 -- die Anfahrtsrichtung (sonst dreht das Gespann dort Runden, siehe Build 203)
 NachbarFelderManager.NF_HALT_WINKEL_COS       = 0.85
+-- Vermessung des Knotennetzes: Mindestgroesse, damit die Zahlen etwas aussagen
+NachbarFelderManager.NF_MESS_MIN_KNOTEN = 50
+-- Zufaellige Knotenpaare fuer die Umwegmessung
+NachbarFelderManager.NF_MESS_PAARE = 40
+-- So weit muessen zwei Knoten auseinanderliegen, damit das Paar zaehlt
+NachbarFelderManager.NF_MESS_MIN_LUFT = 150
+-- Stichprobe fuer die Gegenfahrbahn-Messung
+NachbarFelderManager.NF_MESS_GEGEN_PROBEN = 25
+-- Bis zu diesem Abstand gilt ein Knoten als Zwilling auf der Gegenfahrbahn
+NachbarFelderManager.NF_MESS_GEGEN_NAH = 15
+-- Ab dieser Gegenlaeufigkeit (Skalarprodukt der Richtungen) gilt er als Zwilling
+NachbarFelderManager.NF_MESS_GEGEN_COS = -0.7
+
 -- Takt, in dem laufende Fahrten begleitet werden
 NachbarFelderManager.NF_FORTSETZEN_TAKT_MS    = 500
 -- Ab dieser Restentfernung zum Haltepunkt wird das naechste Teilstueck angehaengt.
@@ -5998,10 +6017,162 @@ function NachbarFelderManager:buildRoadGraph()
         end
     end
 
-    self.roadGraph = { nodes = nodes, adj = adj, raster = raster, zelle = zelle }
+    self.roadGraph = { nodes = nodes, adj = adj, raster = raster, zelle = zelle,
+        schritt = schritt }
     print(string.format("LivingRoads: Strassennetz fuer die Wegsuche aufgebaut" ..
         " (%d Knoten, %.0f m Abstand, %.1f km Strasse)", #nodes, schritt, gesamt / 1000))
     return true
+end
+
+--- Laenge einer Route in Metern. Die Wegsuche liefert nur die Punktliste.
+function NachbarFelderManager:getRouteLaenge(route)
+    if route == nil or #route < 2 then return nil end
+    local l = 0
+    for i = 2, #route do
+        l = l + MathUtil.vector2Length(route[i][1] - route[i - 1][1],
+                                       route[i][2] - route[i - 1][2])
+    end
+    return l
+end
+
+--- Mittlerer Wert einer Zahlenliste (Median, nicht Durchschnitt: ein einzelner
+--- Ausreisser von 14-facher Laenge soll das Bild nicht kippen).
+function NachbarFelderManager:getMedian(werte)
+    if werte == nil or #werte == 0 then return nil end
+    table.sort(werte)
+    return werte[math.ceil(#werte / 2)]
+end
+
+--- Einmalige Vermessung des Knotennetzes.
+--- Hintergrund: Im Betrieb waren die gefahrenen Wege im Mittel fast dreimal so
+--- lang wie die Luftlinie. Diese Messung soll zeigen, woran das liegt - an
+--- Luecken im Netz, an Sackgassen, oder daran, dass die Gegenfahrbahn nur ueber
+--- einen weiten Bogen erreichbar ist. Sie greift nicht ins Fahren ein und laeuft
+--- nur im Leerlauf, weil die Stichproben je einen Suchlauf kosten.
+--- Alle Schwellen haengen an der Kartengroesse oder sind Verhaeltniszahlen,
+--- damit die Messung auf jeder Karte dasselbe aussagt.
+function NachbarFelderManager:vermisseStrassenNetz()
+    if self.netzVermessen then return end
+    self.netzVermessen = true
+    if not self:buildRoadGraph() then return end
+
+    local g     = self.roadGraph
+    local nodes = g.nodes
+    local adj   = g.adj
+    local anz   = #nodes
+    if anz < NachbarFelderManager.NF_MESS_MIN_KNOTEN then return end
+
+    -- 1. Kantenbild. Eine Sackgasse ist ein Knoten, von dem keine Kante abgeht:
+    -- wer dort landet, kommt nur zurueck, wenn die Gegenspur angebunden ist.
+    local kanten, ohneAusgang, nurEine = 0, 0, 0
+    for i = 1, anz do
+        local k = adj[i] ~= nil and #adj[i] or 0
+        kanten = kanten + k
+        if k == 0 then
+            ohneAusgang = ohneAusgang + 1
+        elseif k == 1 then
+            nurEine = nurEine + 1
+        end
+    end
+    print(string.format("LivingRoads: [NETZ] %d Knoten, %d Kanten (%.2f je Knoten)," ..
+        " %d ohne Ausgang (%.1f %%), %d mit nur einem", anz, kanten, kanten / anz,
+        ohneAusgang, ohneAusgang * 100 / anz, nurEine))
+
+    -- 2. Umwege. Zufaellige Paare, gefahrene Strecke gegen Luftlinie. Bei einem
+    -- brauchbaren Strassennetz liegt der Mittelwert um 1,3; alles ab 2 heisst,
+    -- dass die Fahrzeuge regelmaessig Boegen fahren statt den direkten Weg.
+    local verhaeltnisse, ohneRoute, versuche = {}, 0, 0
+    for _ = 1, NachbarFelderManager.NF_MESS_PAARE * 3 do
+        if #verhaeltnisse >= NachbarFelderManager.NF_MESS_PAARE then break end
+        local a = nodes[math.random(anz)]
+        local b = nodes[math.random(anz)]
+        local luft = MathUtil.vector2Length(b[1] - a[1], b[2] - a[2])
+        if luft >= NachbarFelderManager.NF_MESS_MIN_LUFT then
+            versuche = versuche + 1
+            local route = self:findeStrassenRoute(a[1], a[2], b[1], b[2])
+            local laenge = self:getRouteLaenge(route)
+            if laenge ~= nil then
+                verhaeltnisse[#verhaeltnisse + 1] = laenge / luft
+            else
+                ohneRoute = ohneRoute + 1
+            end
+        end
+    end
+    local mittel = self:getMedian(verhaeltnisse)
+    if mittel ~= nil then
+        local schlimm = 0
+        for _, v in ipairs(verhaeltnisse) do
+            if v > 3 then schlimm = schlimm + 1 end
+        end
+        print(string.format("LivingRoads: [NETZ] Umweg je Fahrt: Mittelwert %.1f-fache" ..
+            " Luftlinie, %d von %d ueber 3-fach, %d von %d Suchen ohne Ergebnis",
+            mittel, schlimm, #verhaeltnisse, ohneRoute, versuche))
+    else
+        print("LivingRoads: [NETZ] Umweg je Fahrt: keine brauchbare Stichprobe")
+    end
+
+    -- 3. Gegenfahrbahn. KI-Strassen sind Einbahnen; die Gegenrichtung ist eine
+    -- eigene Spline wenige Meter daneben. Haengen die beiden nicht zusammen,
+    -- muss ein Fahrzeug fuer ein Ziel auf der anderen Strassenseite einmal um
+    -- den Block - genau das Bild, das die Umwegmessung zeigt. Gemessen wird,
+    -- was der Weg zum direkt gegenueberliegenden Knoten kostet.
+    local nah = math.max(NachbarFelderManager.NF_MESS_GEGEN_NAH, g.schritt or 20)
+    local kosten, zwillinge, geprueft = {}, 0, 0
+    for _ = 1, NachbarFelderManager.NF_MESS_GEGEN_PROBEN * 8 do
+        if geprueft >= NachbarFelderManager.NF_MESS_GEGEN_PROBEN then break end
+        local i = math.random(anz)
+        local a = nodes[i]
+        -- Zwilling suchen: nah dran und entgegengesetzt gerichtet
+        local partner = nil
+        local cx, cz = math.floor(a[1] / g.zelle), math.floor(a[2] / g.zelle)
+        for ox = -1, 1 do
+            for oz = -1, 1 do
+                local liste = g.raster[(cx + ox) .. ":" .. (cz + oz)]
+                if liste ~= nil then
+                    for _, j in ipairs(liste) do
+                        if j ~= i then
+                            local b = nodes[j]
+                            local d = MathUtil.vector2Length(b[1] - a[1], b[2] - a[2])
+                            if d <= nah
+                               and a[3] * b[3] + a[4] * b[4]
+                                   < NachbarFelderManager.NF_MESS_GEGEN_COS then
+                                partner = j
+                                break
+                            end
+                        end
+                    end
+                end
+                if partner ~= nil then break end
+            end
+            if partner ~= nil then break end
+        end
+        if partner ~= nil then
+            zwillinge = zwillinge + 1
+            geprueft = geprueft + 1
+            local b = nodes[partner]
+            local route = self:findeStrassenRoute(a[1], a[2], b[1], b[2])
+            local laenge = self:getRouteLaenge(route)
+            kosten[#kosten + 1] = laenge or -1
+        end
+    end
+    if #kosten > 0 then
+        local erreichbar = {}
+        local unerreichbar = 0
+        for _, v in ipairs(kosten) do
+            if v >= 0 then
+                erreichbar[#erreichbar + 1] = v
+            else
+                unerreichbar = unerreichbar + 1
+            end
+        end
+        local m = self:getMedian(erreichbar)
+        print(string.format("LivingRoads: [NETZ] Gegenfahrbahn (Zwilling bis %.0f m):" ..
+            " %d geprueft, Weg dorthin im Mittel %s, %d ohne Verbindung",
+            nah, #kosten, m ~= nil and string.format("%.0f m", m) or "-", unerreichbar))
+    else
+        print("LivingRoads: [NETZ] Gegenfahrbahn: keine Zwillingsspuren gefunden" ..
+            " - die Karte hat vermutlich echte Zweirichtungs-Splines")
+    end
 end
 
 --- Knoten des Netzes, der (x, z) am naechsten liegt; nil, wenn keiner in Reichweite.
