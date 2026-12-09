@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 204
+## Update von Build 182 auf Build 205
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -90,6 +90,15 @@ Zahlenregler, der 1 bis 4 anzeigte, während intern 0 bis 3 gemeint waren — ma
 musste raten, wo man steht. Stattdessen steht dort jetzt *aus*, *klein*,
 *mittel* oder *alles*. Die gespeicherten Werte ändern sich nicht, eingestellte
 Stufen bleiben erhalten.
+
+**Parkende Gespanne stehen nicht mehr auf dem Weg.** Am Parkpunkt richtete sich
+das Fahrzeug nach der nächsten Straße aus statt nach der Richtung, in der es beim
+Setzen des Punktes stand — in einer Kurve oder einer Bucht steht es damit quer,
+und seit Anhänger im Verkehr mitfahren blieb deren hinteres Ende auf der Fahrbahn
+stehen und staute den Verkehr. Jetzt gilt am Parkplatz die gesetzte Richtung, und
+das Zugfahrzeug fährt um die Länge seines Anhängers weiter hinein, damit auch der
+noch auf den Platz passt. Reicht der Platz dafür nicht — geprüft wird am KI-Wegenetz
+—, bleibt es beim Punkt selbst.
 
 **Die Tasten sind unverändert** — Strg+Alt+L, +O, +U, +C wie bisher.
 

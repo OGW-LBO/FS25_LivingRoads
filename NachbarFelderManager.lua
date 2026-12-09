@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 204
+NachbarFelderManager.BUILD = 205
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -2735,30 +2735,56 @@ function NachbarFelderManager:update(dt)
                         local wdx, wdz = nil, nil
                         if vx ~= nil then wdx, wdz = wp[1] - vx, wp[2] - vz end
                         local rx, rz, roadRy = self:getRoadPointInRichtung(wp[1], wp[2], 20, 0, wdx, wdz)
-                        if roadRy ~= nil then
+                        local istParkpunkt = self:getIsParkpunkt(nfW, nfW.patrolDestIdx)
+                        if istParkpunkt then
+                            -- Auf dem Parkplatz gilt die Richtung, in der beim Setzen das
+                            -- Fahrzeug stand. Die Strassenrichtung passt in einer Kurve oder
+                            -- einer Bucht nicht dazu und stellt das Gespann quer, worauf der
+                            -- Anhaenger auf der Fahrbahn stehen bleibt.
+                            local bx = nfW.patrolTargetX or wp[1]
+                            local bz = nfW.patrolTargetZ or wp[2]
+                            local anhLaenge = self:getAnhaengerLaenge(vehicle)
+                            if anhLaenge > 0 then
+                                -- Der Punkt markiert das Zugfahrzeug, das Geraet ragt nach
+                                -- hinten heraus. Also so weit hineinfahren, dass es noch auf
+                                -- den Platz passt - aber nur, wo die KI auch fahren kann.
+                                local fx, fz = math.sin(targetRy), math.cos(targetRy)
+                                local nx, nz = bx + fx * anhLaenge, bz + fz * anhLaenge
+                                if self:getIstNavmeshFrei(nx, nz) then
+                                    nfW.patrolTargetX, nfW.patrolTargetZ = nx, nz
+                                    self:log(2, string.format(
+                                        "LivingRoads: [TRAFFIC] Parkpunkt %.1f m vorgezogen" ..
+                                        " (Geraetelaenge, patrolId=%s)",
+                                        anhLaenge, tostring(nfW.fieldId)))
+                                else
+                                    self:log(2, string.format(
+                                        "LivingRoads: [TRAFFIC] Parkpunkt bleibt (kein Platz fuer" ..
+                                        " %.1f m Geraet, patrolId=%s)",
+                                        anhLaenge, tostring(nfW.fieldId)))
+                                end
+                            end
+                        elseif roadRy ~= nil then
                             targetRy = roadRy
-                            -- Parkpunkte (eigene Wegpunkte) nicht auf die Strasse ziehen, dort soll
-                            -- das Fahrzeug neben der Fahrbahn stehen.
-                            if not self:getIsParkpunkt(nfW, nfW.patrolDestIdx) then
-                                nfW.patrolTargetX, nfW.patrolTargetZ = rx, rz
-                                -- Durchfahrt: ankommen reicht, die Stellung ist egal. An
-                                -- Einmuendungen liegen zwei Fahrbahnen im Pruefradius; trifft
-                                -- es die quer liegende, dreht das Gespann am Ziel Runden, weil
-                                -- rueckwaerts nicht geplant werden darf. Dann zaehlt die
-                                -- Anfahrtsrichtung, und das Fahrzeug haelt einfach an.
-                                if wdx ~= nil and wdz ~= nil then
-                                    local wl = math.sqrt(wdx * wdx + wdz * wdz)
-                                    if wl > 0.001 then
-                                        local ax, az = wdx / wl, wdz / wl
-                                        local fx, fz = math.sin(roadRy), math.cos(roadRy)
-                                        if fx * ax + fz * az < ZIEL_WINKEL_COS then
-                                            targetRy = MathUtil.getYRotationFromDirection(ax, az)
-                                            self:log(2, string.format(
-                                                "LivingRoads: [TRAFFIC] Ziel-Stellung nicht erzwungen" ..
-                                                " (Fahrbahn %.0f Grad neben der Anfahrt, patrolId=%s)",
-                                                math.deg(math.acos(math.max(-1, math.min(1,
-                                                    fx * ax + fz * az)))), tostring(nfW.fieldId)))
-                                        end
+                            -- Strassenziele wandern auf die Fahrbahn: daneben haelt die KI im
+                            -- Seitenstreifen und kommt von dort nicht mehr weg.
+                            nfW.patrolTargetX, nfW.patrolTargetZ = rx, rz
+                            -- Durchfahrt: ankommen reicht, die Stellung ist egal. An
+                            -- Einmuendungen liegen zwei Fahrbahnen im Pruefradius; trifft
+                            -- es die quer liegende, dreht das Gespann am Ziel Runden, weil
+                            -- rueckwaerts nicht geplant werden darf. Dann zaehlt die
+                            -- Anfahrtsrichtung, und das Fahrzeug haelt einfach an.
+                            if wdx ~= nil and wdz ~= nil then
+                                local wl = math.sqrt(wdx * wdx + wdz * wdz)
+                                if wl > 0.001 then
+                                    local ax, az = wdx / wl, wdz / wl
+                                    local fx, fz = math.sin(roadRy), math.cos(roadRy)
+                                    if fx * ax + fz * az < ZIEL_WINKEL_COS then
+                                        targetRy = MathUtil.getYRotationFromDirection(ax, az)
+                                        self:log(2, string.format(
+                                            "LivingRoads: [TRAFFIC] Ziel-Stellung nicht erzwungen" ..
+                                            " (Fahrbahn %.0f Grad neben der Anfahrt, patrolId=%s)",
+                                            math.deg(math.acos(math.max(-1, math.min(1,
+                                                fx * ax + fz * az)))), tostring(nfW.fieldId)))
                                     end
                                 end
                             end
@@ -3813,6 +3839,22 @@ function NachbarFelderManager:zaehleStillstandAmPlatz(x, z)
     end
     table.insert(self.stillstandZaehler, { x, z, 1 })
     return 1
+end
+
+-- Laenge der angehaengten Geraete in Metern, 0 ohne Anhang. Auf einem Parkplatz
+-- steht das Zugfahrzeug auf dem Punkt, alles Weitere ragt nach hinten heraus - auf
+-- schmalen Wegen also auf die Fahrbahn. Mehr als 14 m werden nicht beruecksichtigt,
+-- sonst landet das Fahrzeug beim Vorziehen irgendwo im Gelaende.
+function NachbarFelderManager:getAnhaengerLaenge(vehicle)
+    if vehicle == nil or vehicle.getAttachedImplements == nil then return 0 end
+    local summe = 0
+    for _, impl in ipairs(vehicle:getAttachedImplements() or {}) do
+        local obj = impl.object
+        if obj ~= nil and obj.size ~= nil and type(obj.size.length) == "number" then
+            summe = summe + obj.size.length
+        end
+    end
+    return math.min(summe, 14)
 end
 
 -- Ist das KI-Navmesh an dieser Stelle befahrbar? Die Platzsuche kennt nur die Splines
