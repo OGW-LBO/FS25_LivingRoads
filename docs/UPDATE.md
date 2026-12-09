@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 216
+## Update von Build 182 auf Build 217
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -150,6 +150,12 @@ gesperrt, während dieselben zwei untauglichen Ziele munter weiter vergeben wurd
 Jetzt wird beides beobachtet: Ein Ladeplatz wird erst gesperrt, wenn von dort
 mindestens zwei verschiedene Ziele gescheitert sind, und ein Ziel, wenn es auch von
 einer weit entfernten Stelle abgewiesen wurde.
+
+**Die Fahrzeuge halten nicht mehr alle an derselben Stelle.** Weil die Route für
+alle gleich berechnet wird, lagen auch die Haltepunkte übereinander — zwei Fahrzeuge
+auf derselben Strecke hielten am selben Punkt, und das hintere lief auf. Die
+Reichweite bis zum nächsten Haltepunkt wird jetzt je Teilstrecke gestreut, und ein
+Punkt, an dem schon jemand steht, wird übersprungen.
 
 **Der Verkehr sucht sich seinen Weg über die Straßen.** Die Mod baut aus den
 KI-Splines ein Knotennetz — alle zwanzig Meter ein Punkt, Verbindungen in

@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 216
+NachbarFelderManager.BUILD = 217
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -4052,6 +4052,11 @@ NachbarFelderManager.NF_ASTAR_MAX             = 6000
 -- Spanne fuer den naechsten Haltepunkt auf der Route
 NachbarFelderManager.NF_HALT_MIN              = 60
 NachbarFelderManager.NF_HALT_MAX              = 200
+-- Anteil der Spanne, der immer gilt; der Rest wird je Teilstrecke gewuerfelt
+NachbarFelderManager.NF_HALT_STREUUNG         = 0.6
+-- Ab dieser Abweichung zwischen Anfahrt und Routenrichtung gilt am Haltepunkt
+-- die Anfahrtsrichtung (sonst dreht das Gespann dort Runden, siehe Build 203)
+NachbarFelderManager.NF_HALT_WINKEL_COS       = 0.85
 -- So viele Fahrzeuge muessen an derselben Stelle nach dem Start stehen bleiben,
 -- bevor der Ladeplatz gesperrt wird. Eins sagt nichts: das Gespann kann selbst schuld
 -- sein (Build 188 hat deshalb gar nicht mehr gesperrt - mit der Folge, dass alle
@@ -5985,6 +5990,10 @@ function NachbarFelderManager:getStrassenZwischenziel(vehicle, w)
         w.routeKey = zielKey
         w.route    = self:findeStrassenRoute(vx, vz, w.patrolTargetX, w.patrolTargetZ)
         w.routeIdx = 1
+        -- Neues Ziel, neue Route: auch der Deckel faengt von vorne an. Sonst waere er
+        -- nach ein paar Zielwechseln der Stau-Logik erreicht, und ausgerechnet das
+        -- festgefahrene Fahrzeug fuehre ohne Haltepunkte weiter.
+        w.zwischenAnzahl = 0
         if w.route ~= nil then
             self:log(2, string.format("LivingRoads: [TRAFFIC] Route ueber %d Punkte zu WP%s" ..
                 " (patrolId=%s)", #w.route, tostring(w.patrolDestIdx), tostring(w.fieldId)))
@@ -5995,17 +6004,39 @@ function NachbarFelderManager:getStrassenZwischenziel(vehicle, w)
         -- Den weitesten Punkt der Route nehmen, dessen Luftlinie noch der Fahrbahn
         -- folgt: auf gerader Strecke springt die Fahrt weit, in Kurven kurz. Sonst
         -- schneidet die Wegplanung zwischen zwei Routenpunkten doch wieder ab.
-        local bx, bz, bIdx = nil, nil, nil
+        -- Reichweite je Teilstrecke wuerfeln: waere es immer der weiteste zulaessige
+        -- Punkt, hielten zwei Fahrzeuge auf derselben Route an genau derselben Stelle,
+        -- und der Hintere liefe beim Halt auf. Gestreut ziehen sich Kolonnen auseinander.
+        local spanne = NachbarFelderManager.NF_HALT_MAX
+            * (NachbarFelderManager.NF_HALT_STREUUNG
+               + (1 - NachbarFelderManager.NF_HALT_STREUUNG) * math.random())
+        local kandidaten = {}
         local i = math.max(1, w.routeIdx or 1)
         while i <= #w.route do
             local p = w.route[i]
             local d = MathUtil.vector2Length(p[1] - vx, p[2] - vz)
-            if d > NachbarFelderManager.NF_HALT_MAX then break end
+            if d > spanne then break end
             if d >= NachbarFelderManager.NF_HALT_MIN
                and self:getIstStreckeAufFahrbahn(vx, vz, p[1], p[2]) then
-                bx, bz, bIdx = p[1], p[2], i
+                kandidaten[#kandidaten + 1] = i
             end
             i = i + 1
+        end
+        -- Vom weitesten her den ersten freien Punkt nehmen. isSpotBlockedByAnyVehicle
+        -- geht alle Fahrzeuge der Karte durch, deshalb erst hier und nicht fuer jeden
+        -- Kandidaten einzeln - im Regelfall bleibt es bei einem Aufruf. Ist alles
+        -- belegt, gilt trotzdem der weiteste: dicht auffahren ist besser, als ohne
+        -- Haltepunkt zu fahren und quer ueber die Felder zu schneiden.
+        local bx, bz, bIdx = nil, nil, kandidaten[#kandidaten]
+        for n = #kandidaten, 1, -1 do
+            local p = w.route[kandidaten[n]]
+            if not self:isSpotBlockedByAnyVehicle(p[1], p[2], 12, vehicle) then
+                bIdx = kandidaten[n]
+                break
+            end
+        end
+        if bIdx ~= nil then
+            bx, bz = w.route[bIdx][1], w.route[bIdx][2]
         end
         if bx ~= nil then
             w.routeIdx = bIdx
@@ -6015,6 +6046,22 @@ function NachbarFelderManager:getStrassenZwischenziel(vehicle, w)
                 local rdx, rdz = bx - vorher[1], bz - vorher[2]
                 if math.abs(rdx) + math.abs(rdz) > 0.01 then
                     ry = MathUtil.getYRotationFromDirection(rdx, rdz)
+                end
+            end
+            -- Die Stellung am Haltepunkt nur erzwingen, wenn sie zur Anfahrt passt.
+            -- Die Routenrichtung stammt vom vorigen Knoten; liegt dazwischen eine
+            -- enge Kurve, zeigt sie quer zur Anfahrt, und das Gespann dreht am
+            -- Haltepunkt Runden, weil rueckwaerts nicht geplant werden darf. Genau
+            -- das Muster, das bei den Etappenzielen in Build 203 behoben wurde.
+            if ry ~= nil then
+                local adx, adz = bx - vx, bz - vz
+                local al = math.sqrt(adx * adx + adz * adz)
+                if al > 0.001 then
+                    adx, adz = adx / al, adz / al
+                    if math.sin(ry) * adx + math.cos(ry) * adz
+                       < NachbarFelderManager.NF_HALT_WINKEL_COS then
+                        ry = MathUtil.getYRotationFromDirection(adx, adz)
+                    end
                 end
             end
             return bx, bz, ry
