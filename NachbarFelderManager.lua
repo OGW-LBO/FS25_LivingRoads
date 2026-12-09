@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 215
+NachbarFelderManager.BUILD = 216
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -5975,7 +5975,12 @@ function NachbarFelderManager:getStrassenZwischenziel(vehicle, w)
     -- Route einmal je Etappenziel suchen und dann abfahren. Die Schritt-fuer-Schritt-
     -- Suche weiter unten sieht nur einen Schritt voraus und findet um einen Bogen
     -- herum nichts; die Wegsuche kennt den ganzen Verlauf.
-    local zielKey = string.format("%.0f:%.0f", w.patrolTargetX, w.patrolTargetZ)
+    -- Schluessel ist die Zielnummer, nicht die Koordinate: Durchfahrtsziele werden
+    -- vor jeder Teilstrecke neu auf die Fahrbahn gesetzt, und zwar nach der aktuellen
+    -- Anfahrtsrichtung. Mit der Koordinate als Schluessel suchte die Mod deshalb an
+    -- jedem Haltepunkt eine neue Route zum selben Wegpunkt (im Log dreimal zu WP58).
+    local zielKey = w.patrolDestIdx ~= nil and ("WP" .. tostring(w.patrolDestIdx))
+        or string.format("%.0f:%.0f", w.patrolTargetX, w.patrolTargetZ)
     if w.routeKey ~= zielKey then
         w.routeKey = zielKey
         w.route    = self:findeStrassenRoute(vx, vz, w.patrolTargetX, w.patrolTargetZ)
