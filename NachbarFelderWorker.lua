@@ -323,12 +323,25 @@ function NachbarFelderWorker:onAIJobFinished(...)
                         -- Drei Ziele in Folge abgewiesen: der Standort taugt nicht.
                         local veh = tt.vehiclesToLoad and tt.vehiclesToLoad[1]
                         nfMarkStartPlaceBad(tt, mgr, veh)
+                        -- Auf der Fahrbahn wird nicht geparkt. Der Pool spart Ladezeit,
+                        -- aber ein schlafendes Gespann quer auf der Strasse haelt den
+                        -- gesamten Spielverkehr auf und loest sich von selbst nie wieder.
+                        if veh ~= nil and veh.rootNode ~= nil and mgr.getNearestRoadPoint ~= nil then
+                            local vx, _, vz = getWorldTranslation(veh.rootNode)
+                            local _, _, _, distStrasse = mgr:getNearestRoadPoint(vx, vz, 8)
+                            if distStrasse ~= nil and distStrasse <= 5 then
+                                tt.noPool = true
+                                print(("LivingRoads: [TRAFFIC] %s steht %.1f m von der" ..
+                                    " KI-Strasse - wird entfernt statt geparkt"):format(
+                                    mgr:getWorkerName(tt), distStrasse))
+                            end
+                        end
                         if veh ~= nil then
                             local fname = veh.configFileName or ""
                             local base  = string.match(fname, "[^/\\]+$") or fname
                             print("LivingRoads: [TRAFFIC] " .. base ..
                                 " - drei Ziele in Folge sofort abgewiesen, Fahrzeug geht an Ort und" ..
-                                " Stelle in den Pool (bei vollem Pool: entfernt).")
+                                " Stelle in den Pool (auf der Fahrbahn oder bei vollem Pool: entfernt).")
                         end
                         -- Pool statt Loeschen: jedes neu geladene Modell kostet den Server
                         -- mehrere hundert Millisekunden. sleepPatrolEntry laesst das

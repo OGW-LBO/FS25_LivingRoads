@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 205
+## Update von Build 182 auf Build 206
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -99,6 +99,14 @@ stehen und staute den Verkehr. Jetzt gilt am Parkplatz die gesetzte Richtung, un
 das Zugfahrzeug fährt um die Länge seines Anhängers weiter hinein, damit auch der
 noch auf den Platz passt. Reicht der Platz dafür nicht — geprüft wird am KI-Wegenetz
 —, bleibt es beim Punkt selbst.
+
+**Kein stehengelassenes Fahrzeug mehr auf der Fahrbahn.** Wird ein Fahrzeug
+dreimal hintereinander von der Spiel-KI abgewiesen, taugt sein Standort nicht —
+bisher legte die Mod es dann an Ort und Stelle schlafen, statt es zu löschen, weil
+jedes neu geladene Modell den Server mehrere hundert Millisekunden kostet. Stand es
+dabei auf der Straße, blieb es dort für immer stehen und staute den kompletten
+Verkehr. Jetzt wird geprüft, wie weit das Fahrzeug von der KI-Straße entfernt steht:
+bis fünf Meter wird es entfernt, erst weiter draußen geparkt.
 
 **Die Tasten sind unverändert** — Strg+Alt+L, +O, +U, +C wie bisher.
 
