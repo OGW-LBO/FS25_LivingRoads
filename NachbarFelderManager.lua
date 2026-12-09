@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 232
+NachbarFelderManager.BUILD = 233
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -6184,6 +6184,12 @@ function NachbarFelderManager:buildRoadGraph()
     -- zwischen den Knoten liegt, und die Reichweite darf klein bleiben - was
     -- gerade verhindert, dass zwei nur parallel laufende Strassen verbunden
     -- werden und die Fahrzeuge quer ueber den Mittelstreifen springen.
+    -- Welcher Knoten ist Anfang einer Spline? Wer keinen Vorgaenger hat.
+    local splineVor = {}
+    for von, nach in pairs(splineNach) do
+        splineVor[nach] = von
+    end
+
     local nah       = math.max(NachbarFelderManager.NF_GRAPH_VERBINDUNG, schritt * 0.6)
     local strecke   = NachbarFelderManager.NF_GRAPH_STRECKE
     local aufschlag = NachbarFelderManager.NF_GRAPH_WECHSEL
@@ -6206,19 +6212,30 @@ function NachbarFelderManager:buildRoadGraph()
                     for _, j in ipairs(liste) do
                         if j ~= i and splineId[j] ~= splineId[i] then
                             local b = nodes[j]
+                            -- Fall 1: der Knoten selbst liegt nah genug.
+                            -- Faengt die Enden der Splines ab, die keine
+                            -- ausgehende Strecke mehr haben. Der Abstand darf
+                            -- dabei null sein: wo zwei Splines sich an genau
+                            -- einem Punkt beruehren, ist der Uebergang so
+                            -- eindeutig wie nur moeglich. Dass ein Knoten sich
+                            -- selbst findet, schliesst j ~= i oben aus.
+                            local d = MathUtil.vector2Length(b[1] - a[1], b[2] - a[2])
                             -- Gegenlaeufiges bleibt getrennt: KI-Strassen sind
-                            -- Einbahnen, die Gegenspur ist ein eigener Spline.
-                            if a[3] * b[3] + a[4] * b[4] > NachbarFelderManager.NF_GRAPH_GEGEN then
-                                -- Fall 1: der Knoten selbst liegt nah genug.
-                                -- Faengt die Enden der Splines ab, die keine
-                                -- ausgehende Strecke mehr haben.
-                                -- Der Abstand darf null sein. Wo zwei Splines
-                                -- sich an genau einem Punkt beruehren, ist der
-                                -- Uebergang so eindeutig wie nur moeglich - und
-                                -- genau der fiel bisher durch, weil ein Mindest-
-                                -- abstand verlangt wurde. Dass ein Knoten sich
-                                -- selbst findet, schliesst j ~= i oben aus.
-                                local d = MathUtil.vector2Length(b[1] - a[1], b[2] - a[2])
+                            -- Einbahnen, die Gegenspur ist ein eigener Spline,
+                            -- und wer quer darauf wechselt, faehrt ueber den
+                            -- Mittelstreifen.
+                            local richtungOk = a[3] * b[3] + a[4] * b[4]
+                                > NachbarFelderManager.NF_GRAPH_GEGEN
+                            -- Eine Ausnahme gibt es: wo das Ende der einen
+                            -- Spline auf dem Anfang der naechsten liegt, ist
+                            -- gegenlaeufig kein Nebeneinander, sondern ein
+                            -- Wendepunkt. So baut man eine Stichstrasse - rein
+                            -- bis zum Hof, auf dem Rueckweg wieder raus. Ohne
+                            -- diese Kante kommt dort nie jemand wieder weg.
+                            local wende = not richtungOk
+                                and splineNach[i] == nil and splineVor[j] == nil
+                                and d <= nah
+                            if richtungOk or wende then
                                 if d <= nah then
                                     kanteEinmal(i, j, d + aufschlag)
                                 end
@@ -6226,7 +6243,7 @@ function NachbarFelderManager:buildRoadGraph()
                                 -- weggeht, fuehrt nah an uns vorbei. Dann geht
                                 -- es auf ihren vorausliegenden Knoten weiter.
                                 local n = splineNach[j]
-                                if n ~= nil and n ~= i then
+                                if richtungOk and n ~= nil and n ~= i then
                                     local c = nodes[n]
                                     local qd, t = self:getAbstandZurStrecke(a[1], a[2],
                                         b[1], b[2], c[1], c[2])
@@ -6245,7 +6262,7 @@ function NachbarFelderManager:buildRoadGraph()
     end
 
     self.roadGraph = { nodes = nodes, adj = adj, raster = raster, zelle = zelle,
-        schritt = schritt }
+        schritt = schritt, splineNach = splineNach, splineVor = splineVor }
     print(string.format("LivingRoads: Strassennetz fuer die Wegsuche aufgebaut" ..
         " (%d Knoten, %.0f m Abstand, %.1f km Strasse)", #nodes, schritt, gesamt / 1000))
     return true
@@ -6489,7 +6506,7 @@ function NachbarFelderManager:vermisseStrassenNetz()
         for _, b in ipairs(groesse[1][5] or {}) do imHaupt[b] = true end
         local weite = math.max(2, math.ceil(100 / g.zelle))
         for i = 2, math.min(#groesse, NachbarFelderManager.NF_MESS_FRAGMENTE + 1) do
-            local nah, nx, nz, richt = nil, nil, nil, nil
+            local nah, nx, nz, richt, lage = nil, nil, nil, nil, ""
             for _, a in ipairs(groesse[i][5] or {}) do
                 local pa = nodes[a]
                 local cx = math.floor(pa[1] / g.zelle)
@@ -6514,6 +6531,21 @@ function NachbarFelderManager:vermisseStrassenNetz()
                                         -- Abstand nichts verbinden - sie haelt
                                         -- Gegenspuren bewusst getrennt.
                                         richt = pa[3] * pb[3] + pa[4] * pb[4]
+                                        -- Liegt dort ein Spline-Ende auf einem
+                                        -- Spline-Anfang? Dann waere es ein
+                                        -- Wendepunkt und keine Gegenspur.
+                                        lage = ""
+                                        if g.splineNach ~= nil then
+                                            local ea = g.splineNach[a] == nil
+                                            local eb = g.splineNach[b] == nil
+                                            local aa = g.splineVor[a] == nil
+                                            local ab = g.splineVor[b] == nil
+                                            if (ea and ab) or (eb and aa) then
+                                                lage = ", Ende auf Anfang"
+                                            elseif ea or eb then
+                                                lage = ", ein Spline-Ende"
+                                            end
+                                        end
                                     end
                                 end
                             end
@@ -6524,8 +6556,8 @@ function NachbarFelderManager:vermisseStrassenNetz()
             if nah ~= nil then
                 print(string.format("LivingRoads: [NETZ]   Stueck %d: %d Knoten" ..
                     " ab x=%.0f z=%.0f - dem Netz am naechsten bei" ..
-                    " x=%.0f z=%.0f (%.1f m, Richtung %.2f)", i - 1, groesse[i][1],
-                    groesse[i][2], groesse[i][3], nx, nz, nah, richt or 0))
+                    " x=%.0f z=%.0f (%.1f m, Richtung %.2f%s)", i - 1, groesse[i][1],
+                    groesse[i][2], groesse[i][3], nx, nz, nah, richt or 0, lage))
             else
                 print(string.format("LivingRoads: [NETZ]   Stueck %d: %d Knoten" ..
                     " ab x=%.0f z=%.0f", i - 1, groesse[i][1],
