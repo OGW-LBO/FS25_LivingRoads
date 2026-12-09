@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 200
+NachbarFelderManager.BUILD = 201
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -270,7 +270,13 @@ function NachbarFelderManager:applySettingsState(state)
         self.engeMap = neu
     end
     if state.debugLog ~= nil then
-        self:setDebugLog(state.debugLog == true)
+        -- logLevel=2 in der Server-Konfig ist die Ansage des Betreibers. Sie wird
+        -- vor dem Savegame gelesen, und ein dort gespeichertes "aus" hat sie
+        -- bisher gleich wieder einkassiert. Einschalten geht weiterhin jederzeit,
+        -- auch im Menue; nur das stille Abschalten beim Laden entfaellt.
+        if state.debugLog == true or (self.logLevelKonfig or 1) < 2 then
+            self:setDebugLog(state.debugLog == true)
+        end
     end
     if state.missions ~= nil then
         for name, act in pairs(state.missions) do
@@ -755,6 +761,8 @@ function NachbarFelderManager:loadServerConfig()
         self.patrolHopsMax         = readInt("patrolHopsMax",      20, 1, 99)
         -- 1 = normal, 2 = Debug-Log (die Einstellung im Spiel hat Vorrang)
         self.logLevel              = readInt("logLevel",           1, 1, 2)
+        -- Getrennt merken: applySettingsState darf diesen Wunsch nicht ueberschreiben
+        self.logLevelKonfig        = self.logLevel
         self:setDebugLog(self.logLevel >= 2)
         -- 0 = automatisch, siehe getEffectiveFarmId
         self.cfgFarmId             = readInt("farmId",             0, 0, 16)

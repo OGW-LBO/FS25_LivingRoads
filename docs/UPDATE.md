@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 200
+## Update von Build 182 auf Build 201
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -72,6 +72,13 @@ Menü ändert, bekommt die neue Auswahl beim nächsten Fahrzeug, das losfährt.
 **Die Tasten sind unverändert** — Strg+Alt+L, +O, +U, +C wie bisher.
 
 ### Für Serverbetreiber
+
+`logLevel = 2` in der Server-Konfig hielt bisher nicht. Die Konfig wird vor dem
+Spielstand gelesen, und die dort gespeicherte Menü-Einstellung „Debug-Log aus"
+hat sie gleich wieder zurückgesetzt — im Log sah man das an einem „Debug-Log
+an" und zwei Zeilen später „Debug-Log aus". Jetzt behält die Konfig recht.
+Einschalten lässt sich das ausführliche Log weiterhin jederzeit im Menü.
+
 
 `fahrerfigurenAufServer` in der Server-Konfig kennt jetzt einen dritten Wert:
 `auto`. Damit entscheidet die Mod selbst, ob Fahrerfiguren geladen werden —
