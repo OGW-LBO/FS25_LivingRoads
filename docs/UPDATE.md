@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 210
+## Update von Build 182 auf Build 211
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -132,6 +132,16 @@ Fahrbahn und bewegt sich nicht? Nach 45 Sekunden wird es zur Seite gesetzt und
 seine Fahrt neu gestartet, nach 90 Sekunden entfernt. Schlafende Fahrzeuge haben
 gar keine Frist, die fahren von selbst nie wieder los. Damit bleibt auch ein
 Fehler, den noch niemand gemeldet hat, höchstens anderthalb Minuten sichtbar.
+
+**Die Mod merkt sich jetzt die guten Ladeplätze.** Bisher kannte sie nur die
+schlechten: Wo eine Fahrt sofort abgewiesen wurde, kam der Platz auf eine Sperrliste
+- die aber nur zwölf Einträge fasst und die ältesten wieder vergisst. Danach wurden
+dieselben Stellen erneut probiert, und irgendwann lud die Mod mitten auf der Fahrbahn,
+wo die Fahrt meist sofort scheiterte. Jetzt wird umgekehrt gezählt: Kommt ein Fahrzeug
+von einem Platz wirklich los und fährt seine erste Etappe zu Ende, wird der Platz
+dauerhaft gemerkt, bis zu zwanzig Stück je Karte. Beim nächsten Mal wird zuerst dort
+geladen. Die Mod lernt die brauchbaren Stellen einer Karte also selbst, ohne dass
+jemand Spawnpunkte setzen muss - wer welche setzt, behält weiterhin Vorrang.
 
 **Die Tasten sind unverändert** — Strg+Alt+L, +O, +U, +C wie bisher.
 

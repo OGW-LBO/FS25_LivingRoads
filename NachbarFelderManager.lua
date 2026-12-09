@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 210
+NachbarFelderManager.BUILD = 211
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -61,6 +61,9 @@ local lpXmlKey    = "NachbarFelderLadeplaetze"
 lpXmlSchema:register(XMLValueType.FLOAT,  lpXmlKey .. ".platz(?)#x",     "LadeplatzX")
 lpXmlSchema:register(XMLValueType.FLOAT,  lpXmlKey .. ".platz(?)#z",     "LadeplatzZ")
 lpXmlSchema:register(XMLValueType.STRING, lpXmlKey .. ".platz(?)#grund", "Grund der Sperre")
+lpXmlSchema:register(XMLValueType.FLOAT,  lpXmlKey .. ".bewaehrt(?)#x",  "Bewaehrter Ladeplatz X")
+lpXmlSchema:register(XMLValueType.FLOAT,  lpXmlKey .. ".bewaehrt(?)#z",  "Bewaehrter Ladeplatz Z")
+lpXmlSchema:register(XMLValueType.FLOAT,  lpXmlKey .. ".bewaehrt(?)#ry", "Bewaehrter Ladeplatz Richtung")
 
 -- Text aus l10n (ModHub verlangt Deutsch und Englisch für alles Sichtbare).
 -- Fehlt der Eintrag, wird der Schlüssel selbst zurückgegeben.
@@ -3478,6 +3481,7 @@ end
 function NachbarFelderManager:ladeLadeplatzSperre()
     if self.spawnPlatzSperre ~= nil then return end
     self.spawnPlatzSperre = {}
+    self.ladeplatzGut     = {}
     if g_currentMission == nil or not g_currentMission:getIsServer() then return end
     local pfad = self:getLadeplatzDatei()
     if pfad == nil then return end
@@ -3494,6 +3498,14 @@ function NachbarFelderManager:ladeLadeplatzSperre()
                 verworfen = verworfen + 1
             elseif x ~= nil and z ~= nil then
                 table.insert(self.spawnPlatzSperre, { x, z, grund })
+            end
+        end)
+        xmlFile:iterate(lpXmlKey .. ".bewaehrt", function(_, key)
+            local x  = xmlFile:getValue(key .. "#x")
+            local z  = xmlFile:getValue(key .. "#z")
+            local ry = xmlFile:getValue(key .. "#ry") or 0
+            if x ~= nil and z ~= nil then
+                table.insert(self.ladeplatzGut, { x, z, ry })
             end
         end)
         xmlFile:delete()
@@ -3525,10 +3537,71 @@ function NachbarFelderManager:speichereLadeplatzSperre()
             xmlFile:setFloat(key .. "#z", p[2])
             xmlFile:setString(key .. "#grund", p[3] or "?")
         end
+        for i, p in ipairs(self.ladeplatzGut or {}) do
+            local key = ("%s.bewaehrt(%d)"):format(lpXmlKey, i - 1)
+            xmlFile:setFloat(key .. "#x",  p[1])
+            xmlFile:setFloat(key .. "#z",  p[2])
+            xmlFile:setFloat(key .. "#ry", p[3] or 0)
+        end
         xmlFile:save(false, false)
         xmlFile:delete()
     end
     schritt()
+end
+
+--- Ein Ladeplatz, von dem aus eine Fahrt wirklich zustande kam. Die Sperrliste
+--- merkt sich nur die schlechten Plaetze und vergisst sie nach zwoelf Eintraegen
+--- wieder - die Suche faengt dann von vorne an und faellt irgendwann auf "direkt
+--- an der KI-Strasse" zurueck, wo die Fahrt oft sofort abgewiesen wird. Mit der
+--- Gegenliste lernt die Mod die brauchbaren Stellen einer Karte und braucht die
+--- Suche nach kurzer Zeit kaum noch.
+function NachbarFelderManager:merkeLadeplatzGut(x, z, ry)
+    if x == nil or z == nil then return end
+    if g_currentMission == nil or not g_currentMission:getIsServer() then return end
+    self:ladeLadeplatzSperre()
+    self.ladeplatzGut = self.ladeplatzGut or {}
+    for _, p in ipairs(self.ladeplatzGut) do
+        if MathUtil.vector2Length(x - p[1], z - p[2]) < NachbarFelderManager.LADEPLATZ_SPERR_RADIUS then
+            return
+        end
+    end
+    table.insert(self.ladeplatzGut, { x, z, ry or 0 })
+    while #self.ladeplatzGut > NachbarFelderManager.LADEPLATZ_GUT_MAX do
+        table.remove(self.ladeplatzGut, 1)
+    end
+    print(string.format("LivingRoads: Ladeplatz x=%d z=%d hat sich bewaehrt - gemerkt" ..
+        " (%d von %d)", math.floor(x), math.floor(z),
+        #self.ladeplatzGut, NachbarFelderManager.LADEPLATZ_GUT_MAX))
+    self:speichereLadeplatzSperre()
+end
+
+--- Freier bewaehrter Ladeplatz, in zufaelliger Reihenfolge gesucht, damit nicht
+--- jedes Fahrzeug an derselben Stelle auftaucht. nil heisst: keiner frei.
+function NachbarFelderManager:waehleBewaehrtenLadeplatz()
+    self:ladeLadeplatzSperre()
+    local liste = self.ladeplatzGut or {}
+    if #liste == 0 then return nil end
+    local jetzt = g_time
+    self.ladeplatzGutReserviert = self.ladeplatzGutReserviert or {}
+    local reihe = {}
+    for i = 1, #liste do reihe[i] = i end
+    for i = #reihe, 2, -1 do
+        local j = math.random(i)
+        reihe[i], reihe[j] = reihe[j], reihe[i]
+    end
+    for _, i in ipairs(reihe) do
+        local p   = liste[i]
+        local res = self.ladeplatzGutReserviert[i]
+        if (res == nil or jetzt > res) and not self:getIstSpawnPlatzGesperrt(p[1], p[2]) then
+            local h = self:getFahrbahnHoehe(p[1], p[2], nil)
+            if self:getIstSpawnFlaecheFrei(p[1], h, p[2], p[3] or 0, 17, 4.0) then
+                self.ladeplatzGutReserviert[i] = jetzt + 45000
+                return { x = p[1], z = p[2], ry = p[3] or 0, h = h,
+                         dist = 0, geprueft = 0, stufe = "bewaehrt" }
+            end
+        end
+    end
+    return nil
 end
 
 function NachbarFelderManager:getIstSpawnPlatzGesperrt(x, z)
@@ -3733,6 +3806,14 @@ function NachbarFelderManager:setzeLadepositionStrasse(data, entry)
             if self:getHatSpawnpunkte() then
                 print("LivingRoads: Alle Spawnpunkte belegt - Ausweich auf die Platzsuche am Shop")
             end
+            -- Vor der Suche: eine Stelle, von der aus schon einmal jemand wirklich
+            -- losgefahren ist. Spart die Pruefkaskade und vermeidet das Laden auf
+            -- der Fahrbahn, bei dem die Fahrt oft sofort abgewiesen wird.
+            local gut = self:waehleBewaehrtenLadeplatz()
+            if gut ~= nil then
+                w.spawnStrasse = gut
+                return
+            end
             local sx, sz = self:getShopPosition()
             if sx == nil then return end
             local zielX, zielZ = w.patrolTargetX, w.patrolTargetZ
@@ -3776,6 +3857,13 @@ function NachbarFelderManager:setzeLadepositionStrasse(data, entry)
                 " Zuverlaessiger: Spawnpunkt setzen (ESC > Einstellungen > Wegpunkte)")
         end
         schritt()
+        -- Automatisch gefundene Plaetze kommen auf den Pruefstand: bewaehrt sich der
+        -- Platz bei der ersten Fahrt, wird er gemerkt. Admin-Spawnpunkte brauchen das
+        -- nicht (haben Vorrang), bereits bewaehrte stehen schon in der Liste.
+        local sps = w.spawnStrasse
+        if type(sps) == "table" and sps.spawnpunktIdx == nil and sps.stufe ~= "bewaehrt" then
+            w.startPlatz = { sps.x, sps.z, sps.ry or 0 }
+        end
     end
     local sp = w.spawnStrasse
     if sp == false or sp == nil then return false end
@@ -3863,6 +3951,8 @@ NachbarFelderManager.LADEPLATZ_SPERR_RADIUS   = 40
 -- Suche nichts mehr findet und jedes Gespann auf dem Shop-Platz landet. Neue Sperren
 -- verdraengen deshalb die aeltesten.
 NachbarFelderManager.LADEPLATZ_SPERR_MAX      = 12
+-- So viele bewaehrte Ladeplaetze merkt sich die Mod je Karte
+NachbarFelderManager.LADEPLATZ_GUT_MAX        = 20
 -- So viele Fahrzeuge muessen an derselben Stelle nach dem Start stehen bleiben,
 -- bevor der Ladeplatz gesperrt wird. Eins sagt nichts: das Gespann kann selbst schuld
 -- sein (Build 188 hat deshalb gar nicht mehr gesperrt - mit der Folge, dass alle
@@ -4470,6 +4560,16 @@ function NachbarFelderManager:driveToField(vehicle, fieldId, x, y, z, angleSD)
         job.stop = function(jSelf, aiMessage)
             local grund = nfAIMessageName(aiMessage)
             nfW.lastStopMsg = grund
+            -- Erste Etappe geschafft: der Ladeplatz taugt. Nur die erste zaehlt,
+            -- spaeter steht das Fahrzeug langst woanders. Die Mindestdauer trennt
+            -- die echte Fahrt von der sofort abgewiesenen.
+            if nfW.startPlatz ~= nil then
+                if grund == "AIMessageSuccessFinishedJob"
+                   and (g_time - startZeit) > 10000 then
+                    self:merkeLadeplatzGut(nfW.startPlatz[1], nfW.startPlatz[2], nfW.startPlatz[3])
+                end
+                nfW.startPlatz = nil
+            end
             -- Der Grund wurde bisher nur gemerkt, nie geschrieben: im Log stand
             -- deshalb kein Wort darueber, warum ein Auftrag endet. Die Laufzeit
             -- trennt die Sofort-Abweisung (wenige ms, an der Fahrzeugposition
