@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 225
+NachbarFelderManager.BUILD = 226
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -7694,6 +7694,23 @@ function NachbarFelderManager:addConsoleCommands()
     addConsoleCommand("nachbarFelderTrafficStart",
         "LivingRoads: Traffic-Fahrzeuge wieder erlauben",
         "consoleCommandNachbarFelderTrafficStart", self)
+    addConsoleCommand("nachbarFelderNetzMessen",
+        "LivingRoads: Strassennetz vermessen und die Zahlen ausgeben",
+        "consoleCommandNachbarFelderNetzMessen", self)
+end
+
+--- Die Vermessung laeuft von allein nur im Leerlauf, weil die Stichproben je
+--- einen Suchlauf kosten. Im Einzelspieler ist aber ab dem Laden ein Spieler
+--- da, dort kaeme sie also nie - deshalb dieser Befehl. Er misst auf Zuruf,
+--- unabhaengig vom Logpegel, und laesst sich wiederholen.
+function NachbarFelderManager:consoleCommandNachbarFelderNetzMessen()
+    if g_currentMission == nil or not g_currentMission:getIsServer() then
+        return "LivingRoads: geht nur dort, wo auch gerechnet wird (Server" ..
+            " oder Einzelspieler)"
+    end
+    self.netzVermessen = nil
+    self:vermisseStrassenNetz()
+    return "LivingRoads: Netzmessung ausgegeben (siehe log.txt, Zeilen mit [NETZ])"
 end
 
 function NachbarFelderManager:consoleCommandNachbarFelderTimer()
