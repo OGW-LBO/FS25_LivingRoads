@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 209
+## Update von Build 182 auf Build 210
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -123,6 +123,15 @@ Spawnpunkte funktionieren weiter. Auf dem Server lässt sich derselbe Wert als
 Wegpunkt losfährt, prüft die Mod, ob es dort überhaupt ganz von der Fahrbahn
 herunterkommt. Wenn nicht, nimmt es gleich ein anderes Ziel, statt eine halbe
 Minute mit dem Heck auf der Straße zu stehen.
+
+**Ein Wächter über alle Fahrzeuge.** Bisher hatte jede Ursache ihre eigene
+Notbremse — abgewiesene Fahrten, Begegnungen, zu knappe Parkplätze, schlafende
+Fahrzeuge. Wer eine Ursache übersah, bekam einen Dauerstau. Jetzt prüft die Mod
+alle zwei Sekunden einfach den Zustand: Steht eines ihrer Fahrzeuge auf der
+Fahrbahn und bewegt sich nicht? Nach 45 Sekunden wird es zur Seite gesetzt und
+seine Fahrt neu gestartet, nach 90 Sekunden entfernt. Schlafende Fahrzeuge haben
+gar keine Frist, die fahren von selbst nie wieder los. Damit bleibt auch ein
+Fehler, den noch niemand gemeldet hat, höchstens anderthalb Minuten sichtbar.
 
 **Die Tasten sind unverändert** — Strg+Alt+L, +O, +U, +C wie bisher.
 

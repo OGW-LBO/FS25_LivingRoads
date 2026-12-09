@@ -5,12 +5,16 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 209
+NachbarFelderManager.BUILD = 210
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
 -- ganz vom Weg kommt; daraus wird nichts, wenn der Platz dafuer zu klein ist.
 NachbarFelderManager.NF_PARK_MAX_VERSATZ = 16
+-- Fahrbahn-Waechter: Taktung, Zeit bis zum Zur-Seite-Setzen und bis zum Entfernen
+NachbarFelderManager.NF_WAECHTER_TAKT_MS   = 2000
+NachbarFelderManager.NF_WAECHTER_RETTEN_MS = 45000
+NachbarFelderManager.NF_WAECHTER_WEG_MS    = 90000
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -2142,6 +2146,7 @@ function NachbarFelderManager:update(dt)
     -- Fahrerfiguren der Nachbar-Fahrzeuge bleiben sitzen (Server und Client)
     self:pruefeFahrerfiguren()
     self:entferneAltlasten()
+    self:pruefeFahrbahnWaechter()
     -- Strassen-Stuetzpunkte vorberechnen, solange niemand online ist, damit die
     -- einmalige Rechenzeit keinen Spieler trifft. Ohne Splines nur ein Tabellen-Check.
     if self.roadSamples == nil and g_currentMission:getIsServer()
@@ -3918,6 +3923,104 @@ function NachbarFelderManager:getAnhaengerLaenge(vehicle)
         end
     end
     return math.min(summe, 14)
+end
+
+--- Letzte Instanz gegen Dauerstau. Alle Sonderfaelle davor (abgewiesene Fahrten,
+--- Begegnungen, zu knappe Parkplaetze, Pool) fangen je eine Ursache ab; dieser
+--- Waechter fragt nicht nach der Ursache, sondern nur nach dem Zustand: steht ein
+--- Fahrzeug der Mod auf der Fahrbahn und bewegt sich nicht, wird es zur Seite
+--- gesetzt und spaeter entfernt. Damit bleibt auch ein Fehler, den wir noch nicht
+--- kennen, hoechstens anderthalb Minuten sichtbar.
+function NachbarFelderManager:pruefeFahrbahnWaechter()
+    if self.isShuttingDown then return end
+    if g_currentMission == nil or not g_currentMission:getIsServer() then return end
+    -- Ohne Strassendaten gibt es keine Fahrbahn, gegen die geprueft werden koennte
+    if self.roadSamples == nil then return end
+
+    local jetzt = g_time
+    if self.waechterNaechste ~= nil and jetzt < self.waechterNaechste then return end
+    self.waechterNaechste = jetzt + NachbarFelderManager.NF_WAECHTER_TAKT_MS
+
+    -- 1. Schlaefer im Pool. Die haben keinen Auftrag mehr und fahren von selbst nie
+    -- wieder los: hier zaehlt keine Wartezeit, auf der Fahrbahn muessen sie sofort weg.
+    for i = #(self.trafficPool or {}), 1, -1 do
+        local p   = self.trafficPool[i]
+        local veh = (p.vehicles or {})[1]
+        if veh ~= nil and self:getIsVehicleAlive(veh) and veh.rootNode ~= nil then
+            local vx, _, vz = getWorldTranslation(veh.rootNode)
+            if self:getIstAufFahrbahn(vx, vz) then
+                local frei, ziel = self:sucheSchlafplatz(veh)
+                if frei and ziel ~= nil then
+                    g_currentMission:teleportVehicle(veh, ziel[1], ziel[2], ziel[3] or 0)
+                    p.restX, p.restZ = ziel[1], ziel[2]
+                    print("LivingRoads: [WAECHTER] schlafendes Fahrzeug stand auf der Fahrbahn" ..
+                        " - zur Seite gesetzt")
+                else
+                    for _, v in ipairs(p.vehicles or {}) do
+                        if self:getIsVehicleAlive(v) then v:delete() end
+                    end
+                    table.remove(self.trafficPool, i)
+                    print("LivingRoads: [WAECHTER] schlafendes Fahrzeug stand auf der Fahrbahn," ..
+                        " daneben kein Platz - entfernt")
+                end
+            end
+        end
+    end
+
+    -- 2. Fahrzeuge mit Auftrag. Die duerfen stehen (Ampel gibt es nicht, aber
+    -- Begegnungen, Pausen, Rangieren), nur eben nicht beliebig lange.
+    self.waechterStand = self.waechterStand or {}
+    local gesehen = {}
+    for _, k in pairs(self.vehicleType or {}) do
+        local w   = k ~= nil and k.NachbarFelderWorker or nil
+        local veh = (w ~= nil and k.vehicleType ~= nil) and k.vehicleType[1] or nil
+        if w ~= nil and w.isPatrol and w.fieldId ~= nil
+           and veh ~= nil and self:getIsVehicleAlive(veh) and veh.rootNode ~= nil then
+            local id = w.fieldId
+            gesehen[id] = true
+            local vx, _, vz = getWorldTranslation(veh.rootNode)
+            local st = self.waechterStand[id]
+            if st == nil or MathUtil.vector2Length(vx - st.x, vz - st.z) > 2 then
+                -- bewegt sich: Uhr zurueckstellen
+                self.waechterStand[id] = { x = vx, z = vz, seit = jetzt, gerettet = false }
+            elseif self:getIstAufFahrbahn(vx, vz) then
+                local steht = jetzt - st.seit
+                if steht >= NachbarFelderManager.NF_WAECHTER_WEG_MS then
+                    self.waechterStand[id] = nil
+                    w.noPool   = true
+                    w.status   = 100
+                    w.needTimer = true
+                    print(string.format("LivingRoads: [WAECHTER] %s stand %.0f s auf der Fahrbahn" ..
+                        " - wird entfernt", self:getWorkerName(w), steht / 1000))
+                elseif not st.gerettet
+                       and steht >= NachbarFelderManager.NF_WAECHTER_RETTEN_MS then
+                    st.gerettet = true
+                    local rx, rz, rry = self:sucheRettungsplatz(vx, vz, 10, 120, veh)
+                    if rx ~= nil and not self:getIstAufFahrbahn(rx, rz) then
+                        self:stopAIJobSafely(veh)
+                        g_currentMission:teleportVehicle(veh, rx, rz, rry or 0)
+                        st.x, st.z, st.seit = rx, rz, jetzt
+                        w.fieldGotoStartedAt = nil
+                        w.patrolWdLastX      = nil
+                        w.patrolWdStage      = nil
+                        w.status             = 1
+                        w.needTimer          = true
+                        print(string.format("LivingRoads: [WAECHTER] %s stand %.0f s auf der" ..
+                            " Fahrbahn - zur Seite gesetzt, Fahrt neu gestartet",
+                            self:getWorkerName(w), steht / 1000))
+                    else
+                        self:log(2, string.format("LivingRoads: [WAECHTER] %s steht auf der" ..
+                            " Fahrbahn, kein Platz daneben - wird in %.0f s entfernt",
+                            self:getWorkerName(w),
+                            (NachbarFelderManager.NF_WAECHTER_WEG_MS - steht) / 1000))
+                    end
+                end
+            end
+        end
+    end
+    for id in pairs(self.waechterStand) do
+        if not gesehen[id] then self.waechterStand[id] = nil end
+    end
 end
 
 --- Zielpunkt fuer ein parkendes Gespann. Vom Wegpunkt aus wird in Blickrichtung
