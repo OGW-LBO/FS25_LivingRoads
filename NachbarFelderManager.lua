@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 219
+NachbarFelderManager.BUILD = 220
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -2150,11 +2150,17 @@ function NachbarFelderManager:update(dt)
     self:pruefeFahrerfiguren()
     self:entferneAltlasten()
     self:pruefeFahrbahnWaechter()
+    self:pruefeFahrtFortsetzung()
     -- Strassen-Stuetzpunkte vorberechnen, solange niemand online ist, damit die
     -- einmalige Rechenzeit keinen Spieler trifft. Ohne Splines nur ein Tabellen-Check.
     if self.roadSamples == nil and g_currentMission:getIsServer()
        and (self.playersOnline or 0) == 0 then
         self:buildRoadSamples()
+    -- Das Knotennetz der Wegsuche genauso: der Aufbau laeuft sonst beim ersten
+    -- Spawn und damit mitten im Spiel.
+    elseif self.roadGraph == nil and g_currentMission:getIsServer()
+       and (self.playersOnline or 0) == 0 then
+        self:buildRoadGraph()
     end
     -- Fahrzeug- und Geraetelisten ebenfalls ohne Spieler bauen: sie lesen pro
     -- Kandidat eine XML-Datei (nfLoadSpecs).
@@ -2443,6 +2449,15 @@ function NachbarFelderManager:update(dt)
                 else
                     local stuckMs = g_time - (w.patrolWdSince or g_time)
                     local stage   = w.patrolWdStage or 0
+                    -- Die KI fuehrt eine eigene Uhr und zaehlt nur, wenn sie fahren
+                    -- will und nicht vorankommt (AIDrivable: lastMaxSpeed > 0 und
+                    -- Tempo < 1). Das ist echter Stau - darauf kann frueher reagiert
+                    -- werden als auf die eigene Positionsmessung ueber 30 s.
+                    local kiFest = 0
+                    local aiSpec = veh ~= nil and veh.spec_aiDrivable or nil
+                    if aiSpec ~= nil and aiSpec.stuckTime ~= nil then
+                        kiFest = aiSpec.stuckTime
+                    end
 
                     local zielDist = math.huge
                     if w.patrolTargetX ~= nil and w.patrolTargetZ ~= nil then
@@ -2531,7 +2546,8 @@ function NachbarFelderManager:update(dt)
                             NachbarFelderManager.STUFE1_SCHLEIFE_MS / 60000, tostring(w.fieldId)))
                         stufe3()
 
-                    elseif stuckMs > 30000 and stage == 0 then
+                    elseif (stuckMs > 30000
+                            or kiFest > NachbarFelderManager.NF_KI_FEST_MS) and stage == 0 then
                         -- Stufe 1: neues zufaelliges Ziel (dasselbe fuehrt in dieselbe Engstelle).
                         -- Laufenden Job sauber stoppen, sonst kollidiert der neue GOTO mit ihm.
                         -- Kein Teleport: den Weg aus der Engstelle plant die KI selbst.
@@ -4057,6 +4073,18 @@ NachbarFelderManager.NF_HALT_STREUUNG         = 0.6
 -- Ab dieser Abweichung zwischen Anfahrt und Routenrichtung gilt am Haltepunkt
 -- die Anfahrtsrichtung (sonst dreht das Gespann dort Runden, siehe Build 203)
 NachbarFelderManager.NF_HALT_WINKEL_COS       = 0.85
+-- Takt, in dem laufende Fahrten begleitet werden
+NachbarFelderManager.NF_FORTSETZEN_TAKT_MS    = 500
+-- Ab dieser Restentfernung zum Haltepunkt wird das naechste Teilstueck angehaengt.
+-- Grosszuegig: bei 40 km/h sind 40 m gut drei Sekunden, der Takt braucht Vorlauf.
+NachbarFelderManager.NF_FORTSETZEN_ABSTAND    = 40
+-- Tempolimit der Verkehrsfahrzeuge in km/h
+NachbarFelderManager.NF_TEMPO_SOLO            = 38
+NachbarFelderManager.NF_TEMPO_GESPANN         = 26
+-- Ab dieser Zeit gilt ein Fahrzeug als fest, wenn die KI es selbst meldet.
+-- AIDrivable zaehlt nur, wenn sie fahren will und nicht vorankommt - das ist
+-- echter Stau, keine gewollte Pause, und braucht keine 30 s Beobachtung.
+NachbarFelderManager.NF_KI_FEST_MS            = 15000
 -- So viele Fahrzeuge muessen an derselben Stelle nach dem Start stehen bleiben,
 -- bevor der Ladeplatz gesperrt wird. Eins sagt nichts: das Gespann kann selbst schuld
 -- sein (Build 188 hat deshalb gar nicht mehr gesperrt - mit der Folge, dass alle
@@ -4125,6 +4153,113 @@ end
 --- Fahrzeug der Mod auf der Fahrbahn und bewegt sich nicht, wird es zur Seite
 --- gesetzt und spaeter entfernt. Damit bleibt auch ein Fehler, den wir noch nicht
 --- kennen, hoechstens anderthalb Minuten sichtbar.
+--- Tempo der KI begrenzen. AIDrivable faehrt mit math.min(maxSpeed,
+--- cruiseControlLimit); createAgent setzt beides auf unbegrenzt, das Fahrzeug
+--- gibt also alles, was es hergibt. Ein Gespann, das mit 50 ueber einen
+--- Wirtschaftsweg pfluegt, sieht nicht nach Landverkehr aus - und bremst in
+--- Kurven spaeter, was Begegnungen enger macht.
+function NachbarFelderManager:setzeTempolimit(veh, w, spec)
+    if w.tempoLimit == nil then
+        w.tempoLimit = NachbarFelderManager.NF_TEMPO_SOLO
+        if self:getAnhaengerLaenge(veh) > 0 then
+            w.tempoLimit = NachbarFelderManager.NF_TEMPO_GESPANN
+        end
+    end
+    if spec.cruiseControlLimit == nil or spec.cruiseControlLimit > w.tempoLimit then
+        spec.cruiseControlLimit = w.tempoLimit
+    end
+end
+
+--- Das Fahrziel im laufenden Auftrag umsetzen, kurz bevor es erreicht ist.
+--- Bisher war jeder Haltepunkt ein eigener Auftrag: ankommen, anhalten, neuer
+--- GOTO - rund zwei Sekunden Stillstand je Teilstrecke, auf der freien Strecke.
+--- AITaskDriveTo setzt sein Ziel nur einmal beim Start und fasst es danach nicht
+--- mehr an, ein Umsetzen bleibt also bestehen. Dann meldet der Task nie
+--- "angekommen" und das Fahrzeug faehrt durch. Die Felder des Tasks werden
+--- mitgefuehrt, sonst zielt sein eigener Abschlussschritt auf den alten Punkt.
+function NachbarFelderManager:setzeNaechstesFahrziel(veh, w, spec)
+    local task = spec.task
+    if task == nil or task.isFinished then return false end
+    if veh.setAITarget == nil or veh.rootNode == nil then return false end
+
+    local zx, zz, zry = self:getStrassenZwischenziel(veh, w)
+    local weiter = zx ~= nil
+    -- Ein Haltepunkt naeher als die Umsetz-Schwelle wuerde im naechsten Takt
+    -- sofort wieder ersetzt: die Kette liefe die Route durch, ohne dass das
+    -- Fahrzeug fuehre. Heute kann das nicht vorkommen (NF_HALT_MIN liegt
+    -- darueber), aber die Werte sind Konstanten und jemand dreht daran.
+    if weiter and veh.rootNode ~= nil then
+        local px, _, pz = getWorldTranslation(veh.rootNode)
+        if MathUtil.vector2Length(zx - px, zz - pz)
+           <= NachbarFelderManager.NF_FORTSETZEN_ABSTAND then
+            weiter = false
+        end
+    end
+    if not weiter then
+        -- Kein Haltepunkt mehr: das Etappenziel selbst anfahren, dort endet der
+        -- Auftrag reguler und die Parkzeit laeuft wie bisher.
+        zx, zz = w.patrolTargetX, w.patrolTargetZ
+        if zx == nil or zz == nil then return false end
+    end
+
+    local dirX, dirZ = nil, nil
+    if zry ~= nil then
+        dirX, dirZ = math.sin(zry), math.cos(zry)
+    else
+        local vx, _, vz = getWorldTranslation(veh.rootNode)
+        local dx, dz = zx - vx, zz - vz
+        local l = math.sqrt(dx * dx + dz * dz)
+        if l > 0.01 then dirX, dirZ = dx / l, dz / l else dirX, dirZ = 0, 1 end
+    end
+
+    local y = getTerrainHeightAtWorldPos(g_terrainNode, zx, 0, zz)
+    task.x, task.z       = zx, zz
+    task.dirX, task.dirZ = dirX, dirZ
+    veh:setAITarget(task, zx, y, zz, dirX, 0, dirZ, w.tempoLimit)
+
+    if weiter then
+        w.zwischenZiel   = true
+        w.zwischenAnzahl = (w.zwischenAnzahl or 0) + 1
+        self:log(2, string.format("LivingRoads: [TRAFFIC] Haltepunkt %d ohne Halt" ..
+            " uebernommen (Ziel WP%s noch %.0f m, patrolId=%s)", w.zwischenAnzahl,
+            tostring(w.patrolDestIdx),
+            MathUtil.vector2Length(w.patrolTargetX - zx, w.patrolTargetZ - zz),
+            tostring(w.fieldId)))
+    else
+        w.zwischenZiel = nil
+        self:log(2, string.format("LivingRoads: [TRAFFIC] letzte Teilstrecke zu WP%s" ..
+            " (patrolId=%s)", tostring(w.patrolDestIdx), tostring(w.fieldId)))
+    end
+    return true
+end
+
+--- Laufende Fahrten begleiten: Tempo begrenzen und das naechste Teilstueck
+--- anhaengen, bevor das Fahrzeug am Haltepunkt zum Stehen kommt.
+function NachbarFelderManager:pruefeFahrtFortsetzung()
+    if self.isShuttingDown then return end
+    if g_currentMission == nil or not g_currentMission:getIsServer() then return end
+    local jetzt = g_time
+    if self.fortsetzenNaechste ~= nil and jetzt < self.fortsetzenNaechste then return end
+    self.fortsetzenNaechste = jetzt + NachbarFelderManager.NF_FORTSETZEN_TAKT_MS
+
+    for _, k in pairs(self.vehicleType or {}) do
+        local w   = k ~= nil and k.NachbarFelderWorker or nil
+        local veh = (w ~= nil and k.vehicleType ~= nil) and k.vehicleType[1] or nil
+        if w ~= nil and w.isPatrol and veh ~= nil and self:getIsVehicleAlive(veh) then
+            local spec = veh.spec_aiDrivable
+            if spec ~= nil and spec.isRunning and spec.task ~= nil then
+                self:setzeTempolimit(veh, w, spec)
+                -- Nur waehrend einer Teilstrecke umsetzen. Am Etappenziel selbst
+                -- soll der Auftrag enden, sonst entfiele die Pause am Ziel.
+                if w.zwischenZiel and spec.distanceToTarget ~= nil
+                   and spec.distanceToTarget < NachbarFelderManager.NF_FORTSETZEN_ABSTAND then
+                    self:setzeNaechstesFahrziel(veh, w, spec)
+                end
+            end
+        end
+    end
+end
+
 function NachbarFelderManager:pruefeFahrbahnWaechter()
     if self.isShuttingDown then return end
     if g_currentMission == nil or not g_currentMission:getIsServer() then return end

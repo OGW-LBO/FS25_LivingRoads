@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 219
+## Update von Build 182 auf Build 220
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -150,6 +150,21 @@ gesperrt, während dieselben zwei untauglichen Ziele munter weiter vergeben wurd
 Jetzt wird beides beobachtet: Ein Ladeplatz wird erst gesperrt, wenn von dort
 mindestens zwei verschiedene Ziele gescheitert sind, und ein Ziel, wenn es auch von
 einer weit entfernten Stelle abgewiesen wurde.
+
+**Unterwegs wird nicht mehr angehalten.** Bisher war jeder Haltepunkt ein
+eigener Fahrauftrag: ankommen, stehen bleiben, neuer Auftrag — rund zwei Sekunden
+Stillstand je Teilstrecke, mitten auf der Strecke. Jetzt wird das Ziel kurz vorher
+im laufenden Auftrag umgesetzt, das Fahrzeug fährt einfach durch. Angehalten wird
+nur noch am Etappenziel selbst.
+
+**Der Verkehr fährt langsamer als bisher.** Vorher gab jedes Fahrzeug, was es
+hergab; ein Traktor mit Anhänger raste mit Höchstgeschwindigkeit über den
+Wirtschaftsweg. Jetzt gilt ein Tempolimit, für Gespanne niedriger als für
+Einzelfahrzeuge.
+
+**Staus werden früher erkannt.** Das Spiel führt selbst mit, ob ein KI-Fahrzeug
+fahren will und nicht vorankommt. Diese Meldung wertet die Mod jetzt aus und
+reagiert nach fünfzehn statt nach dreißig Sekunden.
 
 **Die Fahrzeuge halten nicht mehr alle an derselben Stelle.** Weil die Route für
 alle gleich berechnet wird, lagen auch die Haltepunkte übereinander — zwei Fahrzeuge
