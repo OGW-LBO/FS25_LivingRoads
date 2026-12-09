@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 218
+NachbarFelderManager.BUILD = 219
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -5305,7 +5305,17 @@ function NachbarFelderManager:getVehicleAiDiag(veh)
         add("Motor " .. (veh:getIsMotorStarted() and "an" or "AUS"))
     end
     if veh.getIsAIReadyToDrive ~= nil then
-        add("fahrbereit " .. tostring(veh:getIsAIReadyToDrive()))
+        -- Zweiter Rueckgabewert nennt das Teil, das die Fahrbereitschaft verhindert
+        -- (AIDrivable geht die angehaengten Geraete durch). Bisher ging er verloren,
+        -- und im Log stand nur "fahrbereit false" ohne Hinweis worauf.
+        local bereit, hindernd = veh:getIsAIReadyToDrive()
+        local text = "fahrbereit " .. tostring(bereit)
+        if not bereit and hindernd ~= nil then
+            local name = hindernd.configFileName ~= nil
+                and string.gsub(tostring(hindernd.configFileName), ".*/", "") or "?"
+            text = text .. " (wartet auf " .. name .. ")"
+        end
+        add(text)
     end
     if veh.getIsAIPreparingToDrive ~= nil then
         add("bereitet vor " .. tostring(veh:getIsAIPreparingToDrive()))
