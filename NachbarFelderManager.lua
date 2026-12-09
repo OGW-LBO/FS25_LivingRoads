@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 230
+NachbarFelderManager.BUILD = 231
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -6440,7 +6440,20 @@ function NachbarFelderManager:vermisseStrassenNetz()
                     end
                 end
             end
-            groesse[#groesse + 1] = { n, sx / n, sz / n, start, mitglieder }
+            -- Als Lage des Stuecks nicht den Schwerpunkt nehmen, sondern den
+            -- Knoten, der ihm am naechsten liegt. Bei einem langen Stueck mit
+            -- einem Bogen darin liegt der Schwerpunkt sonst neben der Strasse,
+            -- und wer hinfaehrt steht mitten im Acker statt auf dem Weg.
+            local mx, mz = sx / n, sz / n
+            local besteD = nil
+            for _, k in ipairs(mitglieder) do
+                local p = nodes[k]
+                local d = MathUtil.vector2Length(p[1] - mx, p[2] - mz)
+                if besteD == nil or d < besteD then
+                    besteD, mx, mz = d, p[1], p[2]
+                end
+            end
+            groesse[#groesse + 1] = { n, mx, mz, start, mitglieder }
         end
     end
     table.sort(groesse, function(a, b) return a[1] > b[1] end)
@@ -6496,13 +6509,13 @@ function NachbarFelderManager:vermisseStrassenNetz()
                 end
             end
             if nah ~= nil then
-                print(string.format("LivingRoads: [NETZ]   Stueck %d: %d Knoten," ..
-                    " Mitte bei x=%.0f z=%.0f - dem Netz am naechsten bei" ..
+                print(string.format("LivingRoads: [NETZ]   Stueck %d: %d Knoten" ..
+                    " ab x=%.0f z=%.0f - dem Netz am naechsten bei" ..
                     " x=%.0f z=%.0f (%.1f m)", i - 1, groesse[i][1],
                     groesse[i][2], groesse[i][3], nx, nz, nah))
             else
-                print(string.format("LivingRoads: [NETZ]   Stueck %d: %d Knoten," ..
-                    " Mitte bei x=%.0f z=%.0f", i - 1, groesse[i][1],
+                print(string.format("LivingRoads: [NETZ]   Stueck %d: %d Knoten" ..
+                    " ab x=%.0f z=%.0f", i - 1, groesse[i][1],
                     groesse[i][2], groesse[i][3]))
             end
         end
@@ -7845,14 +7858,14 @@ function NachbarFelderManager:consoleCommandNachbarFelderZumStueck(nummer)
         vehicle = player:getCurrentVehicle()
     end
     if vehicle == nil or vehicle.rootNode == nil then
-        return string.format("LivingRoads: Stueck %d liegt bei x=%.0f z=%.0f -" ..
+        return string.format("LivingRoads: Stueck %d liegt ab x=%.0f z=%.0f -" ..
             " zum Hinfahren in ein Fahrzeug setzen", n, s[2], s[3])
     end
     if g_currentMission == nil or g_currentMission.teleportVehicle == nil then
         return "LivingRoads: Teleport steht hier nicht zur Verfuegung"
     end
     g_currentMission:teleportVehicle(vehicle, s[2], s[3], 0)
-    return string.format("LivingRoads: Stueck %d - %d Knoten, Mitte x=%.0f z=%.0f",
+    return string.format("LivingRoads: Stueck %d - %d Knoten, Anfang x=%.0f z=%.0f",
         n, s[1], s[2], s[3])
 end
 
