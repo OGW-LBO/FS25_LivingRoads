@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 203
+## Update von Build 182 auf Build 204
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -84,6 +84,12 @@ den Shop-Daten, sondern als Liste der Füllstand-Konfigurationen — gelesen wur
 daraus nichts, und damit galt jeder Anhänger als volumenlos. Im Log stand „0 l"
 an einem 14.000-Liter-Streuer. Jetzt wird der Wert richtig geholt, und „klein"
 heißt auch klein.
+
+**Die Einstellung sagt jetzt, was sie meint.** „Geräte & Anhänger" war ein
+Zahlenregler, der 1 bis 4 anzeigte, während intern 0 bis 3 gemeint waren — man
+musste raten, wo man steht. Stattdessen steht dort jetzt *aus*, *klein*,
+*mittel* oder *alles*. Die gespeicherten Werte ändern sich nicht, eingestellte
+Stufen bleiben erhalten.
 
 **Die Tasten sind unverändert** — Strg+Alt+L, +O, +U, +C wie bisher.
 

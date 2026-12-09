@@ -44,7 +44,11 @@ function NachbarFelderSettingsPage:init()
 	local controlProperties = {
 		{ name = "active", autoBind = true, nillable = false },
 		{ name = "trafficLimit", autoBind = true, min = 1, max = 8, step = 1, nillable = false, value = self.settings["trafficLimit"]},
-		{ name = "trafficTrailerSize", autoBind = true, min = 0, max = 3, step = 1, nillable = false, value = self.settings["trafficTrailerSize"]},
+		-- Klartext statt Zahlen: der Regler zeigte 1 bis 4 fuer die Werte 0 bis 3
+		{ name = "trafficTrailerSize", autoBind = true, nillable = false,
+		  values = { "NF_trailerSize_aus", "NF_trailerSize_klein",
+		             "NF_trailerSize_mittel", "NF_trailerSize_alles" },
+		  valueOffset = 1, value = self.settings["trafficTrailerSize"]},
 		{ name = "engeMap", autoBind = true, nillable = false },
 		{ name = "debugLog", autoBind = true, nillable = false },
     }

@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="113">
     <author>OGW</author>
-    <version>1.0.2.3</version>
+    <version>1.0.2.4</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -140,6 +140,26 @@ Dernière version et signalement de bugs : github.com/OGW-LBO/FS25_LivingRoads
             <en>How many AI traffic vehicles drive simultaneously on the map? (1-8). Waypoints and spawn points are set in the 'Waypoints' tab.</en>
             <de>Wie viele KI-Verkehrsfahrzeuge fahren gleichzeitig auf der Karte? (1-8). Wegpunkte und Spawnpunkte setzt du im Reiter 'Wegpunkte'.</de>
             <fr>Combien de véhicules IA circulent en même temps sur la carte ? (1-8). Les points de passage et d'apparition se règlent dans l'onglet « Points de passage ».</fr>
+        </text>
+        <text name="NF_trailerSize_aus">
+            <en>off</en>
+            <de>aus</de>
+            <fr>aucun</fr>
+        </text>
+        <text name="NF_trailerSize_klein">
+            <en>small</en>
+            <de>klein</de>
+            <fr>petit</fr>
+        </text>
+        <text name="NF_trailerSize_mittel">
+            <en>medium</en>
+            <de>mittel</de>
+            <fr>moyen</fr>
+        </text>
+        <text name="NF_trailerSize_alles">
+            <en>all</en>
+            <de>alles</de>
+            <fr>tout</fr>
         </text>
         <text name="NF_trafficTrailerSize_short">
             <en>Implements &amp; trailers</en>

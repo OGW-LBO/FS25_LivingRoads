@@ -101,7 +101,7 @@ function NachbarFelderUIHelper.createChoiceElement(generalSettingsPage, id, i18n
 	if nillable then
 		table.insert(texts, "-")
 	end
-	for _, valueEntry in pairs(i18nValueMap) do
+	for _, valueEntry in ipairs(i18nValueMap) do
 		local value
 		if type(valueEntry) == "number" then
 			value = tostring(valueEntry)
@@ -197,6 +197,7 @@ function NachbarFelderUIHelper.createControlsDynamically(settingsPage, sectionTi
 			uiControl = NachbarFelderUIHelper.createChoiceElement(settingsPage, id, id, controlProps.values, owningTable, callback, controlProps.nillable)
 			uiControl.values = controlProps.values -- for mapping values later on, if necessary
 			uiControl.nillable = controlProps.nillable
+			uiControl.valueOffset = controlProps.valueOffset
 		else
 			-- bool switch
 			uiControl = NachbarFelderUIHelper.createBoolElement(settingsPage, id, id, owningTable, callback)
@@ -333,7 +334,7 @@ function NachbarFelderUIHelper.setChoiceValue(control, value)
 		control.elements[1]:setState(value)
 	else
 		-- Find the index of the value which is being used
-		for index, val in control.values do
+		for index, val in ipairs(control.values) do
 			if val == value then
 				control.elements[1]:setState(index)
 			end
@@ -374,7 +375,8 @@ function NachbarFelderUIHelper.setControlValue(control, value)
 	if control.min ~= nil then
 		NachbarFelderUIHelper.setRangeValue(control, value)
 	elseif control.values ~= nil then
-		NachbarFelderUIHelper.setChoiceValue(control, value)
+		-- Auswahlplaetze zaehlen ab 1, der gespeicherte Wert kann ab 0 zaehlen
+		NachbarFelderUIHelper.setChoiceValue(control, (value or 0) + (control.valueOffset or 0))
 	else
 		NachbarFelderUIHelper.setBoolValue(control, value)
 	end
@@ -388,7 +390,11 @@ function NachbarFelderUIHelper.getControlValue(control, controlState)
 	if control.min ~= nil then
 		return NachbarFelderUIHelper.getRangeValue(control, controlState)
 	elseif control.values ~= nil then
-		return NachbarFelderUIHelper.getChoiceValue(control, controlState)
+		local v = NachbarFelderUIHelper.getChoiceValue(control, controlState)
+		if control.valueOffset ~= nil and type(v) == "number" then
+			v = v - control.valueOffset
+		end
+		return v
 	else
 		return NachbarFelderUIHelper.getBoolValue(controlState)
 	end
