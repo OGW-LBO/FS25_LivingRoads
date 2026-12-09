@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 233
+NachbarFelderManager.BUILD = 234
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -4078,8 +4078,13 @@ NachbarFelderManager.NF_GRAPH_WECHSEL         = 5
 NachbarFelderManager.NF_GRAPH_GEGEN           = -0.3
 -- So weit darf der Anschluss an das Netz hoechstens entfernt liegen
 NachbarFelderManager.NF_GRAPH_ANSCHLUSS       = 60
--- Deckel fuer die Wegsuche
+-- Untergrenze fuer den Deckel der Wegsuche. Gezaehlt werden Entnahmen aus
+-- dem Haufen, und ein Knoten kommt ueber jede eingehende Kante erneut hinein -
+-- auf einem grossen Netz reicht eine feste Zahl deshalb nicht. Der Deckel
+-- waechst mit dem Netz, siehe getAstarDeckel().
 NachbarFelderManager.NF_ASTAR_MAX             = 6000
+-- Vielfaches der Knotenzahl, das die Suche hoechstens abarbeiten darf
+NachbarFelderManager.NF_ASTAR_PRO_KNOTEN      = 4
 -- Spanne fuer den naechsten Haltepunkt auf der Route
 NachbarFelderManager.NF_HALT_MIN              = 60
 NachbarFelderManager.NF_HALT_MAX              = 200
@@ -6312,6 +6317,7 @@ end
 --- Alle Schwellen haengen an der Kartengroesse oder sind Verhaeltniszahlen,
 --- damit die Messung auf jeder Karte dasselbe aussagt.
 function NachbarFelderManager:vermisseStrassenNetz()
+    self.astarDeckelTreffer = 0
     if self.netzVermessen then return end
     self.netzVermessen = true
     if not self:buildRoadGraph() then return end
@@ -6364,7 +6370,12 @@ function NachbarFelderManager:vermisseStrassenNetz()
         for _, v in ipairs(verhaeltnisse) do
             if v > 3 then schlimm = schlimm + 1 end
         end
-        print(string.format("LivingRoads: [NETZ] Umweg je Fahrt: Mittelwert %.1f-fache" ..
+        if (self.astarDeckelTreffer or 0) > 0 then
+        print(string.format("LivingRoads: [NETZ] %d Suchen liefen in den Deckel" ..
+            " - die zaehlen oben als ohne Ergebnis, sind aber keiner",
+            self.astarDeckelTreffer))
+    end
+    print(string.format("LivingRoads: [NETZ] Umweg je Fahrt: Mittelwert %.1f-fache" ..
             " Luftlinie, %d von %d ueber 3-fach, %d von %d Suchen ohne Ergebnis",
             mittel, schlimm, #verhaeltnisse, ohneRoute, versuche))
     else
@@ -6686,9 +6697,19 @@ function NachbarFelderManager:findeStrassenRoute(startX, startZ, zielX, zielZ)
     einfuegen(vonIdx, schaetzung(vonIdx))
     local schritte = 0
     local gefunden = false
+    -- Deckel nach Netzgroesse: auf einer kleinen Karte bleibt es bei der
+    -- Untergrenze, auf einer grossen waechst er mit. Eine feste Zahl wuerde
+    -- dort lange Fahrten abwuergen, obwohl es einen Weg gibt.
+    local deckel = math.max(NachbarFelderManager.NF_ASTAR_MAX,
+        #g.nodes * NachbarFelderManager.NF_ASTAR_PRO_KNOTEN)
     while hn > 0 do
         schritte = schritte + 1
-        if schritte > NachbarFelderManager.NF_ASTAR_MAX then break end
+        if schritte > deckel then
+            -- Fuer die Netzmessung: ein Abbruch hier sieht aus wie "kein Weg",
+            -- ist aber keiner. Nur so laesst sich das auseinanderhalten.
+            self.astarDeckelTreffer = (self.astarDeckelTreffer or 0) + 1
+            break
+        end
         local i = entnehmen()
         if i == zuIdx then
             gefunden = true
