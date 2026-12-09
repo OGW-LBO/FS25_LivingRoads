@@ -5,7 +5,9 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 206
+NachbarFelderManager.BUILD = 207
+-- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
+NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -5293,10 +5295,35 @@ function NachbarFelderManager:sucheSchlafplatz(tractor)
         return true, nil
     end
     local vx, _, vz = getWorldTranslation(tractor.rootNode)
-    if not self:isSpotBlockedByAnyVehicle(vx, vz, 25, tractor) then return true, nil end
+    -- Auf der Fahrbahn wird nicht geschlafen, auch wenn der Fleck frei ist. Ein
+    -- Schlaefer ist aus self.vehicleType raus, kein Waechter sieht ihn mehr, und
+    -- er bekommt von sich aus nie wieder einen Auftrag: er steht dort bis zum
+    -- Serverneustart und staut den gesamten Spielverkehr. 3,5 m sind der Abstand
+    -- zur Mitte der KI-Strasse - in einer Bucht oder Einfahrt daneben ist mehr
+    -- Platz, dort darf weiter geschlafen werden.
+    local aufFahrbahn = self:getIstAufFahrbahn(vx, vz)
+    if not aufFahrbahn and not self:isSpotBlockedByAnyVehicle(vx, vz, 25, tractor) then
+        return true, nil
+    end
     local rx, rz, rry = self:sucheRettungsplatz(vx, vz, 25, 150, tractor)
-    if rx == nil then return false, nil end
+    if rx == nil then
+        if aufFahrbahn then
+            print("LivingRoads: [TRAFFIC] Standort auf der Fahrbahn und kein Ausweichplatz" ..
+                " in 150 m - Fahrzeug wird entfernt statt dort einzuschlafen")
+        end
+        return false, nil
+    end
+    -- Der Ausweichplatz darf genauso wenig auf der Fahrbahn liegen
+    if self:getIstAufFahrbahn(rx, rz) then return false, nil end
     return true, { rx, rz, rry or 0 }
+end
+
+--- Steht dieser Punkt auf der Fahrbahn der KI-Strasse? Gemessen wird zur Mitte
+--- der Spline; alles bis NF_FAHRBAHN_ABSTAND zaehlt als Fahrbahn.
+function NachbarFelderManager:getIstAufFahrbahn(x, z)
+    if self.getNearestRoadPoint == nil then return false end
+    local _, _, _, dist = self:getNearestRoadPoint(x, z, 8)
+    return dist ~= nil and dist <= NachbarFelderManager.NF_FAHRBAHN_ABSTAND
 end
 
 -- Patrol-Eintrag schlafen legen: AI-Jobs stoppen, in den Pool aufnehmen,

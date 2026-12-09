@@ -1,4 +1,4 @@
-## Update von Build 182 auf Build 206
+## Update von Build 182 auf Build 207
 
 **Kein neuer Spielstand nötig.** Das Speicherformat der Mod ist unverändert.
 Wegpunkte, Spawnpunkte, Einstellungen und die Server-Konfig bleiben, wie sie
@@ -100,13 +100,15 @@ das Zugfahrzeug fährt um die Länge seines Anhängers weiter hinein, damit auch
 noch auf den Platz passt. Reicht der Platz dafür nicht — geprüft wird am KI-Wegenetz
 —, bleibt es beim Punkt selbst.
 
-**Kein stehengelassenes Fahrzeug mehr auf der Fahrbahn.** Wird ein Fahrzeug
-dreimal hintereinander von der Spiel-KI abgewiesen, taugt sein Standort nicht —
-bisher legte die Mod es dann an Ort und Stelle schlafen, statt es zu löschen, weil
-jedes neu geladene Modell den Server mehrere hundert Millisekunden kostet. Stand es
-dabei auf der Straße, blieb es dort für immer stehen und staute den kompletten
-Verkehr. Jetzt wird geprüft, wie weit das Fahrzeug von der KI-Straße entfernt steht:
-bis fünf Meter wird es entfernt, erst weiter draußen geparkt.
+**Kein stehengelassenes Fahrzeug mehr auf der Fahrbahn.** Fahrzeuge, die nicht
+mehr gebraucht werden, legt die Mod schlafen und nimmt sie in einen Pool, statt sie
+zu löschen — jedes neu geladene Modell kostet den Server mehrere hundert
+Millisekunden. Ein Schläfer bekommt aber von sich aus nie wieder einen Auftrag: Stand
+er auf der Straße, blieb er dort bis zum Serverneustart stehen und staute den
+gesamten Verkehr. Geschlafen wird jetzt nur noch abseits der Fahrbahn. Ist dort kein
+Platz, wird das Fahrzeug entfernt. Und ein Fahrzeug, dessen Fahrten zweimal in Folge
+abgewiesen wurden, bekommt auf der Fahrbahn keinen dritten Versuch mehr — der hätte
+nur weitere sechs Sekunden Stau gekostet.
 
 **Die Tasten sind unverändert** — Strg+Alt+L, +O, +U, +C wie bisher.
 

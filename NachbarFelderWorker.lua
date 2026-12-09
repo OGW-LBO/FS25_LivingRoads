@@ -297,7 +297,20 @@ function NachbarFelderWorker:onAIJobFinished(...)
                             nfRoadSnap(tt, mgr, veh0)
                         end
 
-                        if tt.gotoRejects < 3 and tt.waypoints ~= nil and #tt.waypoints >= 2 then
+                        -- Ab dem zweiten Fehlversuch zaehlt der Standort: steht das
+                        -- Fahrzeug auf der Fahrbahn, kostet jeder weitere Anlauf sechs
+                        -- Sekunden, in denen der Verkehr dahinter steht. Der erste
+                        -- Versuch bleibt, weil nfRoadSnap das Fahrzeug eben erst auf
+                        -- die Strasse gesetzt hat, damit es von dort starten kann.
+                        local aufFahrbahn = false
+                        if tt.gotoRejects >= 2 and veh0 ~= nil and veh0.rootNode ~= nil
+                           and mgr.getIstAufFahrbahn ~= nil then
+                            local fx2, _, fz2 = getWorldTranslation(veh0.rootNode)
+                            aufFahrbahn = mgr:getIstAufFahrbahn(fx2, fz2)
+                        end
+
+                        if not aufFahrbahn and tt.gotoRejects < 3
+                           and tt.waypoints ~= nil and #tt.waypoints >= 2 then
                             local oldDest = tt.patrolDestIdx or 1
                             local newDest = oldDest
                             if mgr.pickPatrolWaypoint ~= nil then
@@ -323,18 +336,10 @@ function NachbarFelderWorker:onAIJobFinished(...)
                         -- Drei Ziele in Folge abgewiesen: der Standort taugt nicht.
                         local veh = tt.vehiclesToLoad and tt.vehiclesToLoad[1]
                         nfMarkStartPlaceBad(tt, mgr, veh)
-                        -- Auf der Fahrbahn wird nicht geparkt. Der Pool spart Ladezeit,
-                        -- aber ein schlafendes Gespann quer auf der Strasse haelt den
-                        -- gesamten Spielverkehr auf und loest sich von selbst nie wieder.
-                        if veh ~= nil and veh.rootNode ~= nil and mgr.getNearestRoadPoint ~= nil then
-                            local vx, _, vz = getWorldTranslation(veh.rootNode)
-                            local _, _, _, distStrasse = mgr:getNearestRoadPoint(vx, vz, 8)
-                            if distStrasse ~= nil and distStrasse <= 5 then
-                                tt.noPool = true
-                                print(("LivingRoads: [TRAFFIC] %s steht %.1f m von der" ..
-                                    " KI-Strasse - wird entfernt statt geparkt"):format(
-                                    mgr:getWorkerName(tt), distStrasse))
-                            end
+                        if aufFahrbahn then
+                            tt.noPool = true
+                            print("LivingRoads: [TRAFFIC] " .. mgr:getWorkerName(tt) ..
+                                " steht auf der Fahrbahn - wird entfernt statt geparkt")
                         end
                         if veh ~= nil then
                             local fname = veh.configFileName or ""
