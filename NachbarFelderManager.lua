@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 234
+NachbarFelderManager.BUILD = 235
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -4124,6 +4124,9 @@ NachbarFelderManager.NF_AUSWEICH_VORAUS   = 12     -- m, so weit voraus liegt de
 -- zu viel oder auf breiten Strassen zu wenig.
 NachbarFelderManager.NF_AUSWEICH_SEITEN   = { 4.5, 3.0, 1.8 }
 NachbarFelderManager.NF_AUSWEICH_PAUSE_MS = 20000  -- Abklingzeit je Fahrzeug
+-- So selten darf gemeldet werden, dass kein Platz zum Ausweichen da war.
+-- Ohne Drossel kaeme die Zeile im Stau alle 500 ms.
+NachbarFelderManager.NF_AUSWEICH_KLAGE_MS = 15000
 
 -- Takt, in dem laufende Fahrten begleitet werden
 NachbarFelderManager.NF_FORTSETZEN_TAKT_MS    = 500
@@ -4354,7 +4357,19 @@ function NachbarFelderManager:pruefeAusweichen(veh, w, spec)
             break
         end
     end
-    if px == nil then return false end
+    if px == nil then
+        -- Erkannt, aber nirgends Platz. Ohne diese Meldung sieht ein stilles
+        -- Log genauso aus wie eines, in dem sich nie zwei begegnet sind.
+        if w.ausweichKlageBis == nil or g_time >= w.ausweichKlageBis then
+            w.ausweichKlageBis = g_time
+                + NachbarFelderManager.NF_AUSWEICH_KLAGE_MS
+            local name = string.match(gegner.configFileName or "", "[^/\\]+$") or "?"
+            self:log(2, string.format("LivingRoads: [TRAFFIC] Gegenverkehr %s -" ..
+                " kein Platz zum Ausweichen (patrolId=%s)", name,
+                tostring(w.fieldId)))
+        end
+        return false
+    end
 
     local y = getTerrainHeightAtWorldPos(g_terrainNode, px, 0, pz)
     task.x, task.z       = px, pz
