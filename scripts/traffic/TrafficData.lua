@@ -72,6 +72,7 @@ function TrafficData:delete()
         self.mapRigs = nil
     end
     self.characters = nil
+    TrafficWaypointPage.instance = nil
     if self.settingsPage ~= nil then
         self.settingsPage:delete()
         self.settingsPage = nil
@@ -101,6 +102,7 @@ function TrafficData:onOwnPlayerEntered()
         self.settingsPage = settingsPage
         TrafficSettingsPage.instance = settingsPage
     end
+    TrafficWaypointPage.install()
 end
 
 
@@ -195,6 +197,7 @@ function TrafficData:applyWaypointEdit(operation, a, b, c)
     if self.mapIcons ~= nil then
         self.mapIcons:update(waypoints)
     end
+    TrafficWaypointPage.onDataChanged()
 
     return result
 end
@@ -206,6 +209,7 @@ function TrafficData:onWaypointsSynced(waypoints)
     if self.mapIcons ~= nil then
         self.mapIcons:update(self.waypoints)
     end
+    TrafficWaypointPage.onDataChanged()
 end
 
 

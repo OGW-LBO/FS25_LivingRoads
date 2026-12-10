@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="113">
     <author>OGW</author>
-    <version>2.0.0.19</version>
+    <version>2.0.0.20</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -75,9 +75,9 @@ github.com/OGW-LBO/FS25_LivingRoads
             <fr>Routes Vivantes : Retirer le dernier point</fr>
         </text>
         <text name="input_NF_MANAGE_WAYPOINTS">
-            <en>Living Roads: Show waypoints one by one</en>
-            <de>Lebendige Straßen: Wegpunkte nacheinander anzeigen</de>
-            <fr>Routes Vivantes : Afficher les points un par un</fr>
+            <en>Living Roads: Open the waypoint page</en>
+            <de>Lebendige Straßen: Wegpunkt-Seite öffnen</de>
+            <fr>Routes Vivantes : Ouvrir la page des points</fr>
         </text>
         <text name="NF_richtung_fahrzeug">
             <en>vehicle</en>
@@ -243,6 +243,146 @@ github.com/OGW-LBO/FS25_LivingRoads
             <en>Detailed log for troubleshooting: trips and encounters are written to log.txt, the server also shows the paths and the neighbour combinations on the map. Admins only.</en>
             <de>Ausführliches Log für die Fehlersuche: Fahrten und Begegnungen landen in der log.txt, der Server zeigt dazu die Fahrwege und die Nachbar-Gespanne auf der Karte. Nur für Admins.</de>
             <fr>Journal détaillé pour le dépannage : trajets et croisements sont écrits dans log.txt, le serveur affiche aussi les itinéraires et les attelages voisins sur la carte. Réservé aux admins.</fr>
+        </text>
+        <text name="NF_wpSection_points">
+            <en>Waypoints</en>
+            <de>Wegpunkte</de>
+            <fr>Points de passage</fr>
+        </text>
+        <text name="NF_wpSection_map">
+            <en>Map</en>
+            <de>Karte</de>
+            <fr>Carte</fr>
+        </text>
+        <text name="NF_wpSection_vehicles">
+            <en>Vehicle classes</en>
+            <de>Fahrzeugklassen</de>
+            <fr>Classes de véhicules</fr>
+        </text>
+        <text name="NF_wpSelect_short">
+            <en>Waypoint</en>
+            <de>Wegpunkt</de>
+            <fr>Point de passage</fr>
+        </text>
+        <text name="NF_wpSelect_long">
+            <en>The points the neighbour combinations drive to, with their distance from you. The bar below teleports you there, deletes the point or sets a new waypoint or spawn point where you stand (at least 10 m from the others). Only admins can change them.</en>
+            <de>Die Punkte, die die Nachbar-Gespanne anfahren, mit ihrer Entfernung zu dir. Über die Leiste unten teleportierst du dich hin, löschst den Punkt oder setzt dort, wo du stehst, einen neuen Wegpunkt oder Spawnpunkt (mind. 10 m zu den anderen). Ändern dürfen nur Admins.</de>
+            <fr>Les points où se rendent les attelages voisins, avec leur distance par rapport à toi. La barre du bas te téléporte au point, le supprime ou place un nouveau point de passage ou d'apparition là où tu te trouves (au moins 10 m des autres). Seuls les admins peuvent les modifier.</fr>
+        </text>
+        <text name="NF_wpCategory_short">
+            <en>Kind</en>
+            <de>Art</de>
+            <fr>Type</fr>
+        </text>
+        <text name="NF_wpCategory_long">
+            <en>How long a combination parks at the point: short 2-5, normal 5-15, long 20-60 game minutes. At a spawn point new combinations start, facing the direction that was set with it.</en>
+            <de>Wie lange ein Gespann am Punkt parkt: kurz 2–5, normal 5–15, lang 20–60 Spielminuten. Am Spawnpunkt starten neue Gespanne in der Richtung, die beim Setzen galt.</de>
+            <fr>Durée de stationnement d'un attelage au point : court 2-5, normal 5-15, long 20-60 minutes de jeu. Au point d'apparition, les nouveaux attelages partent dans la direction enregistrée avec le point.</fr>
+        </text>
+        <text name="NF_wpMap_short">
+            <en>Waypoints on the map</en>
+            <de>Wegpunkte auf der Karte</de>
+            <fr>Points sur la carte</fr>
+        </text>
+        <text name="NF_wpMap_long">
+            <en>Shows the waypoints as markers on the ingame map. Applies to you only.</en>
+            <de>Zeigt die Wegpunkte als Markierungen auf der Ingame-Karte. Gilt nur für dich.</de>
+            <fr>Affiche les points de passage comme marqueurs sur la carte. Ne concerne que toi.</fr>
+        </text>
+        <text name="NF_wpCatTractorS_short">
+            <en>Small tractors</en>
+            <de>Kleine Traktoren</de>
+            <fr>Petits tracteurs</fr>
+        </text>
+        <text name="NF_wpCatTractorS_long">
+            <en>The neighbours also drive tractors from the shop category of small tractors.</en>
+            <de>Die Nachbarn fahren auch Traktoren aus der Shop-Kategorie der kleinen Traktoren.</de>
+            <fr>Les voisins conduisent aussi des tracteurs de la catégorie petits tracteurs du magasin.</fr>
+        </text>
+        <text name="NF_wpCatTractorM_short">
+            <en>Medium tractors</en>
+            <de>Mittlere Traktoren</de>
+            <fr>Tracteurs moyens</fr>
+        </text>
+        <text name="NF_wpCatTractorM_long">
+            <en>The neighbours also drive tractors from the shop category of medium tractors.</en>
+            <de>Die Nachbarn fahren auch Traktoren aus der Shop-Kategorie der mittleren Traktoren.</de>
+            <fr>Les voisins conduisent aussi des tracteurs de la catégorie tracteurs moyens du magasin.</fr>
+        </text>
+        <text name="NF_wpCatTractorL_short">
+            <en>Large tractors</en>
+            <de>Große Traktoren</de>
+            <fr>Gros tracteurs</fr>
+        </text>
+        <text name="NF_wpCatTractorL_long">
+            <en>The neighbours also drive tractors from the shop category of large tractors. They need wide roads.</en>
+            <de>Die Nachbarn fahren auch Traktoren aus der Shop-Kategorie der großen Traktoren. Die brauchen breite Straßen.</de>
+            <fr>Les voisins conduisent aussi des tracteurs de la catégorie gros tracteurs du magasin. Il leur faut des routes larges.</fr>
+        </text>
+        <text name="NF_wpCatLoader_short">
+            <en>Wheel loaders</en>
+            <de>Radlader</de>
+            <fr>Chargeuses sur pneus</fr>
+        </text>
+        <text name="NF_wpCatLoader_long">
+            <en>The neighbours also drive wheel loaders from the shop.</en>
+            <de>Die Nachbarn fahren auch Radlader aus dem Shop.</de>
+            <fr>Les voisins conduisent aussi des chargeuses sur pneus du magasin.</fr>
+        </text>
+        <text name="NF_wpCatTeleLoader_short">
+            <en>Telescopic handlers</en>
+            <de>Teleskoplader</de>
+            <fr>Télescopiques</fr>
+        </text>
+        <text name="NF_wpCatTeleLoader_long">
+            <en>The neighbours also drive telescopic handlers from the shop.</en>
+            <de>Die Nachbarn fahren auch Teleskoplader aus dem Shop.</de>
+            <fr>Les voisins conduisent aussi des télescopiques du magasin.</fr>
+        </text>
+        <text name="NF_wpEntry">
+            <en>%d – %s – %.0f m</en>
+            <de>%d – %s – %.0f m</de>
+            <fr>%d – %s – %.0f m</fr>
+        </text>
+        <text name="NF_wpEntryNoDistance">
+            <en>%d – %s</en>
+            <de>%d – %s</de>
+            <fr>%d – %s</fr>
+        </text>
+        <text name="NF_wpNone">
+            <en>No waypoints yet</en>
+            <de>Noch keine Wegpunkte</de>
+            <fr>Pas encore de points de passage</fr>
+        </text>
+        <text name="NF_wpBtn_teleport">
+            <en>Teleport there</en>
+            <de>Hinteleportieren</de>
+            <fr>Se téléporter</fr>
+        </text>
+        <text name="NF_wpBtn_delete">
+            <en>Delete</en>
+            <de>Löschen</de>
+            <fr>Supprimer</fr>
+        </text>
+        <text name="NF_wpBtn_add">
+            <en>Set waypoint here</en>
+            <de>Wegpunkt hier setzen</de>
+            <fr>Placer un point ici</fr>
+        </text>
+        <text name="NF_wpBtn_addSpawn">
+            <en>Set spawn point here</en>
+            <de>Spawnpunkt hier setzen</de>
+            <fr>Placer un point d'apparition ici</fr>
+        </text>
+        <text name="NF_wpDelete_question">
+            <en>Delete waypoint %d?</en>
+            <de>Wegpunkt %d löschen?</de>
+            <fr>Supprimer le point de passage %d ?</fr>
+        </text>
+        <text name="NF_msg_wpTeleportVehicle">
+            <en>Leave the vehicle first to teleport</en>
+            <de>Zum Teleportieren erst aussteigen</de>
+            <fr>Descends d'abord du véhicule pour te téléporter</fr>
         </text>
     </l10n>
 </modDesc>

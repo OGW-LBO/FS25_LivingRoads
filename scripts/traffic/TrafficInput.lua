@@ -5,7 +5,7 @@ TrafficInput = {}
 TrafficInput.ACTIONS = {
     {name = "NF_ADD_WAYPOINT", callback = "onAddWaypoint"},
     {name = "NF_REMOVE_WAYPOINT", callback = "onRemoveWaypoint"},
-    {name = "NF_MANAGE_WAYPOINTS", callback = "onShowNextWaypoint"},
+    {name = "NF_MANAGE_WAYPOINTS", callback = "onManageWaypoints"},
     {name = "NF_DELETE_HELPER", callback = "onStopAll"},
 }
 
@@ -63,8 +63,11 @@ function TrafficInput:onRemoveWaypoint()
 end
 
 
-function TrafficInput:onShowNextWaypoint()
-    if TrafficData.instance ~= nil then
+-- opens the waypoint page; without it the points are shown one after the other as before
+function TrafficInput:onManageWaypoints()
+    if TrafficWaypointPage.instance ~= nil then
+        TrafficWaypointPage.open()
+    elseif TrafficData.instance ~= nil then
         TrafficInput.showNextWaypoint(TrafficData.instance)
     end
 end
