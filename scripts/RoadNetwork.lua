@@ -12,6 +12,7 @@ RoadNetwork.JOIN_SEGMENT_DISTANCE = 10
 RoadNetwork.GAP_DISTANCE = 30
 RoadNetwork.GAP_DOT = 0.95
 RoadNetwork.JOIN_COST = 5
+RoadNetwork.JOIN_MIN_REST = 5
 RoadNetwork.UTURN_COST = 500
 RoadNetwork.TURN_COST = 20
 RoadNetwork.TURN_SEARCH_DISTANCE = 40
@@ -81,6 +82,19 @@ local function getTurnCost(dirX, dirZ, fromX, fromZ, toX, toZ, otherX, otherZ)
     local angleOut = math.acos(math.clamp(dx * otherX + dz * otherZ, -1, 1))
 
     return RoadNetwork.TURN_COST * (angleIn + angleOut)
+end
+
+
+-- the connecting line of a join must not point back against either lane
+local function getIsJoinForward(dirX, dirZ, fromX, fromZ, toX, toZ, otherX, otherZ)
+    local dx, dz = toX - fromX, toZ - fromZ
+    local length = MathUtil.vector2Length(dx, dz)
+    if length < 1 then
+        return true
+    end
+
+    dx, dz = dx / length, dz / length
+    return dirX * dx + dirZ * dz > RoadNetwork.OPPOSITE_DOT and dx * otherX + dz * otherZ > RoadNetwork.OPPOSITE_DOT
 end
 
 
@@ -339,7 +353,10 @@ function RoadNetwork:connectSplines(joinDistance)
                     isGap = a.dirX * dx + a.dirZ * dz > RoadNetwork.GAP_DOT and dx * b.dirX + dz * b.dirZ > RoadNetwork.GAP_DOT
                 end
 
-                if distance <= joinDistance or isGap then
+                -- joining a lane at its very end leaves nothing to drive on it, chained with
+                -- the next join that is a hairpin on the spot instead of a turn
+                if (distance <= joinDistance or isGap) and b.nextNode ~= nil
+                    and getIsJoinForward(a.dirX, a.dirZ, a.x, a.z, b.x, b.z, b.dirX, b.dirZ) then
                     local cost = distance + RoadNetwork.JOIN_COST + getTurnCost(a.dirX, a.dirZ, a.x, a.z, b.x, b.z, b.dirX, b.dirZ)
                     self:addEdge(i, j, cost, RoadNetwork.EDGE_JOIN)
                 end
@@ -348,14 +365,14 @@ function RoadNetwork:connectSplines(joinDistance)
                 if n ~= nil and n ~= i then
                     local c = nodes[n]
                     local segmentDistance, f = distanceToSegment(a.x, a.z, b.x, b.z, c.x, c.z)
-                    if segmentDistance <= RoadNetwork.JOIN_SEGMENT_DISTANCE then
-                        local footX, footZ = b.x + (c.x - b.x) * f, b.z + (c.z - b.z) * f
-                        local segmentLength = MathUtil.vector2Length(c.x - b.x, c.z - b.z)
-                        local rest = (1 - f) * segmentLength
+                    local segmentLength = MathUtil.vector2Length(c.x - b.x, c.z - b.z)
+                    local rest = (1 - f) * segmentLength
+                    local footX, footZ = b.x + (c.x - b.x) * f, b.z + (c.z - b.z) * f
+                    if segmentDistance <= RoadNetwork.JOIN_SEGMENT_DISTANCE and (c.nextNode ~= nil or rest >= RoadNetwork.JOIN_MIN_REST)
+                        and segmentLength > 0.01
+                        and getIsJoinForward(a.dirX, a.dirZ, a.x, a.z, footX, footZ, (c.x - b.x) / segmentLength, (c.z - b.z) / segmentLength) then
                         local cost = segmentDistance + rest + RoadNetwork.JOIN_COST
-                        if segmentLength > 0.01 then
-                            cost = cost + getTurnCost(a.dirX, a.dirZ, a.x, a.z, footX, footZ, (c.x - b.x) / segmentLength, (c.z - b.z) / segmentLength)
-                        end
+                            + getTurnCost(a.dirX, a.dirZ, a.x, a.z, footX, footZ, (c.x - b.x) / segmentLength, (c.z - b.z) / segmentLength)
                         self:addEdge(i, n, cost, RoadNetwork.EDGE_SEGMENT, footX, footZ, b.t + (c.t - b.t) * f)
                     end
                 end
