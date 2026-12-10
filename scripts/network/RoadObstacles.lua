@@ -5,6 +5,9 @@
 RoadNetwork.LANE_PROBE_HEIGHTS = {0.7, 1.8}
 RoadNetwork.CELL_PROBE_BOTTOM = 0.5
 RoadNetwork.CELL_PROBE_TOP = 2.5
+-- cells are probed in blocks first, only a block with something in it is looked at cell by cell
+RoadNetwork.PROBE_BLOCK = 4
+RoadNetwork.PROBE_BLOCK_SLACK = 0.3
 
 
 function RoadNetwork.getObstacleMask()
@@ -76,8 +79,43 @@ function RoadNetwork:getLaneObstacle(x0, y0, z0, x1, y1, z1)
 end
 
 
+function RoadNetwork:getIsBlockClear(x, z)
+    local size = RoadNetwork.PROBE_BLOCK
+    local blockX, blockZ = math.floor(x / size), math.floor(z / size)
+    local key = "block" .. blockX .. ":" .. blockZ
+    local isClear = self.groundCache[key]
+    if isClear == nil then
+        local x0, z0 = blockX * size, blockZ * size
+        local minY, maxY = math.huge, -math.huge
+        for k = 0, 4 do
+            local px, pz = x0 + (k % 2) * size, z0 + math.floor(k / 2) % 2 * size
+            if k == 4 then
+                px, pz = x0 + size * 0.5, z0 + size * 0.5
+            end
+            local y = getTerrainHeightAtWorldPos(g_terrainNode, px, 0, pz)
+            minY, maxY = math.min(minY, y), math.max(maxY, y)
+        end
+
+        local bottom = minY + RoadNetwork.CELL_PROBE_BOTTOM - RoadNetwork.PROBE_BLOCK_SLACK
+        local top = maxY + RoadNetwork.CELL_PROBE_TOP + RoadNetwork.PROBE_BLOCK_SLACK
+        self.obstacleHit = nil
+        self.stats.blockProbes = (self.stats.blockProbes or 0) + 1
+        overlapBox(x0 + size * 0.5, (bottom + top) * 0.5, z0 + size * 0.5, 0, 0, 0, size * 0.5, (top - bottom) * 0.5, size * 0.5,
+            "onObstacleHit", self, self.obstacleMask, true, true, true, true)
+        isClear = self.obstacleHit == nil
+        self.groundCache[key] = isClear
+    end
+
+    return isClear
+end
+
+
 -- a cell the navigation map leaves free may still hold a post, measured from the terrain
 function RoadNetwork:getIsCellObstructed(x, y, z)
+    if self:getIsBlockClear(x, z) then
+        return false
+    end
+
     local bottom, top = RoadNetwork.CELL_PROBE_BOTTOM, RoadNetwork.CELL_PROBE_TOP
     local halfHeight = (top - bottom) * 0.5
     self.obstacleHit = nil

@@ -13,15 +13,14 @@ function RoadNetwork:getBuildStages()
     end
 
     return {
-        {count = function() return #self.splines end, unit = function(i) self:sampleSplineAt(i) end},
-        {finish = function() return self:fillGrid() end},
-        {start = function() joinDistance = math.max(RoadNetwork.JOIN_DISTANCE, self.spacing * 0.6) end,
+        {name = "splines", count = function() return #self.splines end, unit = function(i) self:sampleSplineAt(i) end},
+        {name = "grid", finish = function() return self:fillGrid() end},
+        {name = "joins", start = function() joinDistance = math.max(RoadNetwork.JOIN_DISTANCE, self.spacing * 0.6) end,
             count = getNodeCount, unit = function(i) self:joinSplineNode(i, joinDistance) end},
-        {start = function() work = self:startJunctions() end, count = getNodeCount, unit = function(i) work.addNode(i) end},
-        {count = function() return #work.groups end, unit = function(k) work.fitGroup(k) end,
-            finish = function() work.finish() self.groundCache = nil end},
-        {start = function() self.stats.turns = 0 end, count = getNodeCount, unit = function(i) self:connectTurnNode(i) end},
-        {finish = function() self:detectLanes() self:findMainNetwork() self:printBuildStats() end}
+        {name = "junction search", start = function() work = self:startJunctions() end, count = getNodeCount, unit = function(i) work.addNode(i) end},
+        {name = "junction fitting", step = function() return work.fitNext() end, finish = function() work.finish() self.groundCache = nil end},
+        {name = "turning places", start = function() self.stats.turns = 0 end, count = getNodeCount, unit = function(i) self:connectTurnNode(i) end},
+        {name = "lanes", finish = function() self:detectLanes() self:findMainNetwork() self:printBuildStats() end}
     }
 end
 
@@ -43,6 +42,14 @@ function RoadNetwork:continueBuild(deadline)
             state.index = 1
         end
 
+        self.sliceStage = stage.name
+        if stage.step ~= nil then
+            while not stage.step() do
+                if getTimeSec() >= deadline then
+                    return
+                end
+            end
+        end
         while state.index <= state.count do
             stage.unit(state.index)
             state.index = state.index + 1
@@ -72,10 +79,18 @@ function RoadNetwork:endBuild(isComplete)
     end
 
     local stats = self.stats
-    self.longestSlice = math.max(self.longestSlice, getTimeSec() - self.sliceStart)
-    print(string.format("[LivingRoads] Built in %.0f ms over %d frames, longest frame %.1f ms: %d lane probes, %d lanes cut, %d of %d ground cells with posts or walls",
-        (getTimeSec() - self.buildStart) * 1000, self.buildFrames, self.longestSlice * 1000, stats.laneProbes or 0, stats.blockedLanes or 0,
-        stats.obstructedCells or 0, stats.cellProbes or 0))
+    self:noteSlice()
+    print(string.format("[LivingRoads] Built in %.0f ms over %d frames, longest frame %.1f ms (%s): %d lane probes, %d lanes cut, %d of %d ground cells with posts or walls, %d block probes",
+        (getTimeSec() - self.buildStart) * 1000, self.buildFrames, self.longestSlice * 1000, self.longestStage or "-", stats.laneProbes or 0,
+        stats.blockedLanes or 0, stats.obstructedCells or 0, stats.cellProbes or 0, stats.blockProbes or 0))
+end
+
+
+function RoadNetwork:noteSlice()
+    local slice = getTimeSec() - self.sliceStart
+    if slice > self.longestSlice then
+        self.longestSlice, self.longestStage = slice, self.sliceStage
+    end
 end
 
 
@@ -93,7 +108,7 @@ function RoadNetwork:updateBuild()
     self.buildFrames = self.buildFrames + 1
     self:continueBuild(self.sliceStart + RoadNetwork.BUILD_SLICE)
     if self.buildState ~= nil then
-        self.longestSlice = math.max(self.longestSlice, getTimeSec() - self.sliceStart)
+        self:noteSlice()
     end
 end
 

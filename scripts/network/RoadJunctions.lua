@@ -100,8 +100,7 @@ function RoadNetwork:connectJunctions()
     for i = 1, #self.nodes do
         work.addNode(i)
     end
-    for k = 1, #work.groups do
-        work.fitGroup(k)
+    while not work.fitNext() do
     end
     work.finish()
 end
@@ -319,16 +318,27 @@ function RoadNetwork:startJunctions()
 
     -- added afterwards, a bridged lane end must not count as connected for the next one
     local narrowest, narrowestX, narrowestZ, numOffRoad, numLines = math.huge, 0, 0, 0, 0
-    function work.fitGroup(k)
-        local group = groups[k]
-        local entries = group.candidates
-        group.candidates = {}
-        for _, entry in ipairs(entries) do
+    -- one line per call, then the group as a whole; true once all groups are done
+    local groupIndex, entryIndex, entries = 1, 1, nil
+    function work.fitNext()
+        local group = groups[groupIndex]
+        if group == nil then
+            return true
+        end
+        if entries == nil then
+            entries = group.candidates
+            group.candidates = {}
+        end
+        local entry = entries[entryIndex]
+        if entry ~= nil then
             entry.junction.group = group
             entry.junction.entry = entry
             self:prepareJunction(entry.junction, entry.startX, entry.startZ)
             table.insert(group.candidates, entry.junction)
+            entryIndex = entryIndex + 1
+            return false
         end
+        groupIndex, entryIndex, entries = groupIndex + 1, 1, nil
         RoadNetwork.rankJunctions(group)
 
         local turnCost = RoadNetwork.TURN_COST * math.acos(math.clamp(group.dirX * group.otherX + group.dirZ * group.otherZ, -1, 1))
@@ -353,6 +363,8 @@ function RoadNetwork:startJunctions()
         if best.numOffRoad > 0 then
             numOffRoad = numOffRoad + 1
         end
+
+        return false
     end
 
     function work.finish()
