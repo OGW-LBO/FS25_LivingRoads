@@ -1,6 +1,6 @@
--- What the rows and the buttons of the waypoint page do. Waypoints and vehicle classes take the
--- same way as the keys and lrSettings: the server applies a change and syncs everybody, a client
--- sends it as event. The page shows the new state once the sync is there.
+-- What the rows and the buttons of the sub tab do. Every change takes the same way as the keys
+-- and lrSettings: the server applies it and syncs everybody, a client sends it as event. The page
+-- shows the new state once the sync is there.
 
 -- returns what the server returned, nil on a client
 local function sendEdit(traffic, operation, a, b, c)
@@ -26,15 +26,40 @@ local function getAdminTraffic()
 end
 
 
-function TrafficWaypointPage:onWaypointChanged(state)
+function TrafficSettingsPage:onSettingChanged(entry)
+    local traffic = getAdminTraffic()
+    if traffic == nil then
+        self:refresh()
+        return
+    end
+
+    local value = nil
+    if entry.isSwitch then
+        value = entry.option:getIsChecked()
+    else
+        value = entry.definition.min + entry.option:getState() - 1
+    end
+    if traffic.settings:get(entry.name) == value then
+        return
+    end
+
+    if traffic.isServer then
+        traffic:applySettingEdit(entry.name, value)
+    else
+        g_client:getServerConnection():sendEvent(LivingRoadsSettingsEvent.new(entry.name, value))
+    end
+end
+
+
+function TrafficSettingsPage:onWaypointChanged(state)
     self.selectedIndex = state
     self:refresh()
 end
 
 
-function TrafficWaypointPage:onCategoryChanged(state)
+function TrafficSettingsPage:onCategoryChanged(state)
     local traffic = getAdminTraffic()
-    local category = TrafficWaypointPage.CATEGORIES[state]
+    local category = TrafficSettingsPage.CATEGORIES[state]
     if traffic == nil or category == nil or traffic.waypoints.waypoints[self.selectedIndex] == nil then
         self:refresh()
         return
@@ -45,25 +70,19 @@ end
 
 
 -- a choice of each player on their own machine, nothing goes to the server
-function TrafficWaypointPage:onMapChanged()
+function TrafficSettingsPage:onMapChanged()
     local traffic = TrafficData.instance
     if traffic == nil or traffic.mapIcons == nil then
         return
     end
 
-    traffic.mapIcons:setVisible(self.mapOption:getIsChecked(), traffic.waypoints)
+    traffic.mapIcons:setVisible(self.lrMap:getIsChecked(), traffic.waypoints)
 end
 
 
-function TrafficWaypointPage:onVehicleClassChanged(_, option)
-    local index = nil
-    for i = 1, #TrafficWaypoints.VEHICLE_CATEGORIES do
-        if self["vehicleOption" .. i] == option then
-            index = i
-        end
-    end
+function TrafficSettingsPage:onVehicleClassChanged(index, option)
     local traffic = getAdminTraffic()
-    if traffic == nil or index == nil then
+    if traffic == nil then
         self:refresh()
         return
     end
@@ -73,7 +92,7 @@ end
 
 
 -- on foot only, the vehicle of the player stays where it is
-function TrafficWaypointPage:onClickTeleport()
+function TrafficSettingsPage:onClickTeleport()
     local traffic = getAdminTraffic()
     local waypoint = traffic ~= nil and traffic.waypoints.waypoints[self.selectedIndex] or nil
     if waypoint == nil or g_localPlayer == nil then
@@ -90,7 +109,7 @@ function TrafficWaypointPage:onClickTeleport()
 end
 
 
-function TrafficWaypointPage:onClickDelete()
+function TrafficSettingsPage:onClickDelete()
     local traffic = getAdminTraffic()
     if traffic == nil or traffic.waypoints.waypoints[self.selectedIndex] == nil then
         return
@@ -101,7 +120,7 @@ function TrafficWaypointPage:onClickDelete()
 end
 
 
-function TrafficWaypointPage:onDeleteAnswered(isYes)
+function TrafficSettingsPage:onDeleteAnswered(isYes)
     local traffic = getAdminTraffic()
     local index = self.deleteIndex
     self.deleteIndex = nil
@@ -117,7 +136,7 @@ end
 
 
 -- a new point lands where the player stands; on the server it is selected right away
-function TrafficWaypointPage:onClickAdd(category)
+function TrafficSettingsPage:onClickAdd(category)
     local traffic = TrafficData.instance
     if traffic == nil then
         return

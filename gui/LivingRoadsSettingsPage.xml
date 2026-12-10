@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8" standalone="no" ?>
+<!-- Sub tab "Living Roads" of ESC > Settings. Tab and page are moved into the settings page of
+     the game after loading, the rows are built like its own rows. All texts and callbacks are set
+     from TrafficSettingsRows.lua, the l10n of a mod is not known to the parser of this file. -->
+<GUI name="LivingRoadsSettingsPage">
+    <GuiElement profile="fs25_menuContainer">
+        <BoxLayout profile="fs25_subCategorySelectorTabbedBox">
+            <Button profile="fs25_subCategorySelectorTabbedTab" id="lrTab">
+                <ThreePartBitmap profile="fs25_subCategorySelectorTabbedTabBg" name="background" />
+            </Button>
+        </BoxLayout>
+        <GuiElement profile="fs25_subCategorySelectorTabbedContainer" id="lrPage">
+            <ScrollingLayout profile="fs25_settingsLayout" id="lrLayout">
+                <Text profile="fs25_settingsSectionHeader" name="sectionHeader" id="lrHeader1" />
+                <Bitmap profile="fs25_multiTextOptionContainer">
+                    <BinaryOption profile="fs25_settingsBinaryOption" id="lr_active">
+                        <Text profile="fs25_multiTextOptionTooltip" name="ignore" />
+                    </BinaryOption>
+                    <Text profile="fs25_settingsMultiTextOptionTitle" />
+                </Bitmap>
+                <Bitmap profile="fs25_multiTextOptionContainer">
+                    <MultiTextOption profile="fs25_settingsMultiTextOption" id="lr_trafficLimit">
+                        <Text profile="fs25_multiTextOptionTooltip" name="ignore" />
+                    </MultiTextOption>
+                    <Text profile="fs25_settingsMultiTextOptionTitle" />
+                </Bitmap>
+                <Bitmap profile="fs25_multiTextOptionContainer">
+                    <MultiTextOption profile="fs25_settingsMultiTextOption" id="lr_trafficTrailerSize">
+                        <Text profile="fs25_multiTextOptionTooltip" name="ignore" />
+                    </MultiTextOption>
+                    <Text profile="fs25_settingsMultiTextOptionTitle" />
+                </Bitmap>
+                <Bitmap profile="fs25_multiTextOptionContainer">
+                    <BinaryOption profile="fs25_settingsBinaryOption" id="lr_engeMap">
+                        <Text profile="fs25_multiTextOptionTooltip" name="ignore" />
+                    </BinaryOption>
+                    <Text profile="fs25_settingsMultiTextOptionTitle" />
+                </Bitmap>
+                <Bitmap profile="fs25_multiTextOptionContainer">
+                    <BinaryOption profile="fs25_settingsBinaryOption" id="lr_parkenAktiv">
+                        <Text profile="fs25_multiTextOptionTooltip" name="ignore" />
+                    </BinaryOption>
+                    <Text profile="fs25_settingsMultiTextOptionTitle" />
+                </Bitmap>
+                <Bitmap profile="fs25_multiTextOptionContainer">
+                    <BinaryOption profile="fs25_settingsBinaryOption" id="lr_debugLog">
+                        <Text profile="fs25_multiTextOptionTooltip" name="ignore" />
+                    </BinaryOption>
+                    <Text profile="fs25_settingsMultiTextOptionTitle" />
+                </Bitmap>
+                <Text profile="fs25_settingsSectionHeader" name="sectionHeader" id="lrHeader2" />
+                <Bitmap profile="fs25_multiTextOptionContainer">
+                    <MultiTextOption profile="fs25_settingsMultiTextOption" id="lrWaypoint">
+                        <Text profile="fs25_multiTextOptionTooltip" name="ignore" />
+                    </MultiTextOption>
+                    <Text profile="fs25_settingsMultiTextOptionTitle" />
+                </Bitmap>
+                <Bitmap profile="fs25_multiTextOptionContainer">
+                    <MultiTextOption profile="fs25_settingsMultiTextOption" id="lrCategory">
+                        <Text profile="fs25_multiTextOptionTooltip" name="ignore" />
+                    </MultiTextOption>
+                    <Text profile="fs25_settingsMultiTextOptionTitle" />
+                </Bitmap>
+                <Text profile="fs25_settingsSectionHeader" name="sectionHeader" id="lrHeader3" />
+                <Bitmap profile="fs25_multiTextOptionContainer">
+                    <BinaryOption profile="fs25_settingsBinaryOption" id="lrMap">
+                        <Text profile="fs25_multiTextOptionTooltip" name="ignore" />
+                    </BinaryOption>
+                    <Text profile="fs25_settingsMultiTextOptionTitle" />
+                </Bitmap>
+                <Text profile="fs25_settingsSectionHeader" name="sectionHeader" id="lrHeader4" />
+                <Bitmap profile="fs25_multiTextOptionContainer">
+                    <BinaryOption profile="fs25_settingsBinaryOption" id="lrVehicle1">
+                        <Text profile="fs25_multiTextOptionTooltip" name="ignore" />
+                    </BinaryOption>
+                    <Text profile="fs25_settingsMultiTextOptionTitle" />
+                </Bitmap>
+                <Bitmap profile="fs25_multiTextOptionContainer">
+                    <BinaryOption profile="fs25_settingsBinaryOption" id="lrVehicle2">
+                        <Text profile="fs25_multiTextOptionTooltip" name="ignore" />
+                    </BinaryOption>
+                    <Text profile="fs25_settingsMultiTextOptionTitle" />
+                </Bitmap>
+                <Bitmap profile="fs25_multiTextOptionContainer">
+                    <BinaryOption profile="fs25_settingsBinaryOption" id="lrVehicle3">
+                        <Text profile="fs25_multiTextOptionTooltip" name="ignore" />
+                    </BinaryOption>
+                    <Text profile="fs25_settingsMultiTextOptionTitle" />
+                </Bitmap>
+                <Bitmap profile="fs25_multiTextOptionContainer">
+                    <BinaryOption profile="fs25_settingsBinaryOption" id="lrVehicle4">
+                        <Text profile="fs25_multiTextOptionTooltip" name="ignore" />
+                    </BinaryOption>
+                    <Text profile="fs25_settingsMultiTextOptionTitle" />
+                </Bitmap>
+                <Bitmap profile="fs25_multiTextOptionContainer">
+                    <BinaryOption profile="fs25_settingsBinaryOption" id="lrVehicle5">
+                        <Text profile="fs25_multiTextOptionTooltip" name="ignore" />
+                    </BinaryOption>
+                    <Text profile="fs25_settingsMultiTextOptionTitle" />
+                </Bitmap>
+            </ScrollingLayout>
+            <Bitmap profile="fs25_settingsTooltipSeparator" />
+        </GuiElement>
+    </GuiElement>
+</GUI>

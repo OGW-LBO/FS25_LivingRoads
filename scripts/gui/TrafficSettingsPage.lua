@@ -1,38 +1,44 @@
--- Section "Living Roads" in ESC > Settings > General. The rows are clones of rows the game
--- already has there, so they look and behave like the base settings. Not built on a dedicated
--- server. Changes go the same way as lrSettings: the server applies them and syncs everybody.
+-- Sub tab "Living Roads" in ESC > Settings, next to General, Display, Controls. The tab and its
+-- page come from gui/LivingRoadsSettingsPage.xml and are moved into the settings page of the
+-- game; the rows are filled in TrafficSettingsRows.lua, what they do is in
+-- TrafficWaypointActions.lua. Not built on a dedicated server.
 TrafficSettingsPage = {}
-local TrafficSettingsPage_mt = Class(TrafficSettingsPage)
 
-TrafficSettingsPage.TITLE = "NF_setting_title"
--- bool settings get an on/off switch, ints with texts a choice, other ints a number range
-TrafficSettingsPage.ROWS = {
-    {name = "active"},
-    {name = "trafficLimit"},
-    {name = "trafficTrailerSize", texts = {"NF_trailerSize_aus", "NF_trailerSize_klein", "NF_trailerSize_mittel", "NF_trailerSize_alles"}},
-    {name = "engeMap"},
-    {name = "parkenAktiv"},
-    {name = "debugLog"},
-}
+TrafficSettingsPage.NAME = "LivingRoadsSettingsPage"
+TrafficSettingsPage.XML_FILENAME = "gui/LivingRoadsSettingsPage.xml"
+-- the icon in the header line while the tab is open, a slice of the game
+TrafficSettingsPage.HEADER_SLICE = "gui.icon_position"
 
 TrafficSettingsPage.instance = nil
 
+local modDirectory = g_currentModDirectory
+local TrafficSettingsPage_mt = nil
 
-function TrafficSettingsPage.new(traffic)
-    local self = setmetatable({}, TrafficSettingsPage_mt)
 
-    self.traffic = traffic
-    self.rows = {}
-    self.elements = {}
+local function getClass()
+    if TrafficSettingsPage_mt == nil and FrameElement ~= nil then
+        TrafficSettingsPage_mt = Class(TrafficSettingsPage, FrameElement)
+    end
+
+    return TrafficSettingsPage_mt
+end
+
+
+function TrafficSettingsPage.new()
+    local self = FrameElement.new(nil, getClass())
+
+    self.selectedIndex = 1
 
     return self
 end
 
 
 local function getSettingsFrame()
-    local menu = g_gui ~= nil and g_gui.screenControllers[InGameMenu] or nil
-    local frame = menu ~= nil and menu.pageSettings or nil
-    if frame == nil or frame.generalSettingsLayout == nil then
+    local frame = g_inGameMenu ~= nil and g_inGameMenu.pageSettings or nil
+    if frame == nil or frame.subCategoryPages == nil or frame.subCategoryPages[1] == nil or frame.subCategoryBox == nil
+        or frame.subCategoryTabs == nil or frame.subCategoryPaging == nil or InGameMenuSettingsFrame == nil
+        or InGameMenuSettingsFrame.SUB_CATEGORY == nil or InGameMenuSettingsFrame.HEADER_SLICES == nil
+        or InGameMenuSettingsFrame.HEADER_TITLES == nil then
         return nil
     end
 
@@ -40,10 +46,109 @@ local function getSettingsFrame()
 end
 
 
-local function getSectionHeader(layout)
-    for _, element in ipairs(layout.elements) do
-        if element.name == "sectionHeader" then
-            return element
+-- The menu can outlive a savegame, a page added before is still in it.
+-- Returns the page, nil if the settings page of the game is not there.
+function TrafficSettingsPage.install()
+    local frame = getSettingsFrame()
+    if frame == nil or getClass() == nil then
+        print("[LivingRoads] Settings page of the game not found, the settings stay in lrSettings")
+        return nil
+    end
+    if frame.livingRoadsPage ~= nil then
+        TrafficSettingsPage.instance = frame.livingRoadsPage
+        frame.livingRoadsPage:refresh()
+        return frame.livingRoadsPage
+    end
+
+    local page = TrafficSettingsPage.new()
+    local previousGui = FocusManager.currentGui
+    g_gui:loadGui(modDirectory .. TrafficSettingsPage.XML_FILENAME, TrafficSettingsPage.NAME, page)
+    if previousGui ~= nil then
+        FocusManager:setGui(previousGui)
+    end
+    if page.lrPage == nil or page.lrTab == nil or page.lrLayout == nil then
+        print("[LivingRoads] " .. TrafficSettingsPage.XML_FILENAME .. " could not be loaded, the settings stay in lrSettings")
+        return nil
+    end
+
+    page.frame = frame
+    page:addToFrame(frame)
+    page:setupRows()
+    page:installHooks(frame)
+    frame.livingRoadsPage = page
+    TrafficSettingsPage.instance = page
+    page:refresh()
+    print("[LivingRoads] Sub tab added to the settings")
+
+    return page
+end
+
+
+local function moveInto(element, parent, position)
+    if element.parent ~= nil then
+        element.parent:removeElement(element)
+    end
+    table.insert(parent.elements, position, element)
+    element.parent = parent
+end
+
+
+-- appended behind the sub tabs there are, so their numbers stay as they are
+function TrafficSettingsPage:addToFrame(frame)
+    local position = #frame.subCategoryPages + 1
+    local tab = self.lrTab
+
+    moveInto(self.lrPage, frame.subCategoryPages[1].parent, position)
+    moveInto(tab, frame.subCategoryBox, position)
+    table.insert(frame.subCategoryPages, position, self.lrPage)
+    table.insert(frame.subCategoryTabs, position, tab)
+    self.subCategory = position
+    InGameMenuSettingsFrame.SUB_CATEGORY.LIVING_ROADS = position
+
+    -- the button is empty after loading, it takes the width of its text only after a new layout
+    tab:setText(TrafficData.getText("NF_modTitle"))
+    tab:updateSize()
+    for _, child in ipairs(tab.elements) do
+        if child.name == "background" then
+            child:setSize(tab.size[1], tab.size[2])
+        end
+    end
+    frame.subCategoryBox:invalidateLayout()
+    tab.onClickCallback = function()
+        self:selectTab()
+    end
+
+    -- The frame reads its header title with the l10n of the game, which knows no text of a mod.
+    -- A title of the game stands in, the update hook writes ours while the tab is open.
+    table.insert(InGameMenuSettingsFrame.HEADER_SLICES, position, TrafficSettingsPage.HEADER_SLICE)
+    table.insert(InGameMenuSettingsFrame.HEADER_TITLES, position, InGameMenuSettingsFrame.HEADER_TITLES[1])
+    frame:updateAbsolutePosition()
+
+    -- the controls of the page become controls of the frame for keyboard and gamepad
+    local currentGui = FocusManager.currentGui
+    local getDescendants = frame.getDescendants
+    frame.getDescendants = function()
+        return self.lrPage:getDescendants()
+    end
+    frame:exposeControlsAsFields(frame.name)
+    frame.getDescendants = getDescendants
+    self.lrPage:setTarget(frame, self.lrPage.target)
+    tab:setTarget(frame, tab.target)
+
+    FocusManager:setGui(frame.name)
+    FocusManager:removeElement(self.lrPage)
+    FocusManager:removeElement(tab)
+    FocusManager:loadElementFromCustomValues(self.lrPage)
+    FocusManager:loadElementFromCustomValues(tab)
+    FocusManager:setGui(currentGui)
+end
+
+
+-- the paging counts the visible sub tabs only, its state is not the number of the sub tab
+function TrafficSettingsPage:getPagingState(frame)
+    for state, text in ipairs(frame.subCategoryPaging.texts) do
+        if tonumber(text) == self.subCategory then
+            return state
         end
     end
 
@@ -51,208 +156,140 @@ local function getSectionHeader(layout)
 end
 
 
--- a clone carries the focus ids of its template, they have to be unique
-local function renewFocusIds(element)
-    element.focusId = FocusManager.serveAutoFocusId()
-    for _, child in ipairs(element.elements) do
-        renewFocusIds(child)
+function TrafficSettingsPage:getIsTabOpen(frame)
+    local paging = frame.subCategoryPaging
+    local text = paging.texts ~= nil and paging.texts[paging:getState()] or nil
+
+    return text ~= nil and tonumber(text) == self.subCategory
+end
+
+
+function TrafficSettingsPage:selectTab()
+    local frame = self.frame
+    local state = self:getPagingState(frame)
+    if state ~= nil then
+        frame.subCategoryPaging:setState(state, true)
     end
 end
 
 
-local function getRangeTexts(definition)
-    local texts = {}
-    for value = definition.min, definition.max do
-        table.insert(texts, tostring(value))
-    end
-
-    return texts
-end
-
-
-function TrafficSettingsPage:build()
-    local frame = getSettingsFrame()
-    local header = frame ~= nil and getSectionHeader(frame.generalSettingsLayout) or nil
-    if header == nil or frame.checkWoodHarvesterAutoCutBox == nil or frame.multiVolumeVoiceBox == nil then
-        print("[LivingRoads] Settings page of the game not found, the settings stay in lrSettings")
-        return false
-    end
-
-    self.frame = frame
-    local layout = frame.generalSettingsLayout
-
-    local title = header:clone(layout)
-    title.focusId = FocusManager.serveAutoFocusId()
-    title:setText(g_i18n:getText(TrafficSettingsPage.TITLE))
-    self:addElement(title)
-
-    for _, row in ipairs(TrafficSettingsPage.ROWS) do
-        local definition = self.traffic.settings.definitions[row.name]
-        local isSwitch = definition.kind == "bool"
-        local box = (isSwitch and frame.checkWoodHarvesterAutoCutBox or frame.multiVolumeVoiceBox):clone(layout)
-        renewFocusIds(box)
-        box.id = "livingRoads_" .. row.name .. "Box"
-
-        local option = box.elements[1]
-        option.id = "livingRoads_" .. row.name
-        option:setDisabled(false)
-        option.elements[1]:setText(g_i18n:getText("NF_" .. row.name .. "_long"))
-        box.elements[2]:setText(g_i18n:getText("NF_" .. row.name .. "_short"))
-
-        local entry = {name = row.name, definition = definition, option = option, isSwitch = isSwitch, page = self}
-        if not isSwitch then
-            local texts = {}
-            if row.texts ~= nil then
-                for _, key in ipairs(row.texts) do
-                    table.insert(texts, g_i18n:getText(key))
-                end
-            else
-                texts = getRangeTexts(definition)
-            end
-            option:setTexts(texts)
-        end
-
-        -- the focus manager skips elements whose target has another name than the open page
-        entry.target = {name = frame.name, entry = entry}
-        option.target = entry.target
-        option.onClickCallback = TrafficSettingsPage.onOptionClicked
-
-        table.insert(self.rows, entry)
-        self:addElement(box)
-    end
-
-    TrafficSettingsPage.installHooks()
-    self:refresh()
-
-    return true
-end
-
-
-function TrafficSettingsPage:addElement(element)
-    table.insert(self.elements, element)
-    if self.frame.controlsList ~= nil then
-        table.insert(self.frame.controlsList, element)
-    end
-end
-
-
-function TrafficSettingsPage:delete()
-    for _, element in ipairs(self.elements) do
-        if self.frame.controlsList ~= nil then
-            table.removeElement(self.frame.controlsList, element)
-        end
-        element:delete()
-    end
-    self.elements = {}
-    self.rows = {}
-
-    if self.frame ~= nil then
-        self.frame.generalSettingsLayout:invalidateLayout()
-    end
-end
-
-
--- the option index of a value, 1 based
-local function getState(entry, value)
-    local definition = entry.definition
-    return math.max(1, math.min(definition.max - definition.min + 1, value - definition.min + 1))
-end
-
-
--- shows the current values; setting a state here raises no callback, so nothing is sent back
-function TrafficSettingsPage:refresh()
-    if self.frame == nil then
-        return
-    end
-
-    local settings = self.traffic.settings
-    local isAdmin = self.traffic.isServer or g_currentMission.isMasterUser
-    for _, entry in ipairs(self.rows) do
-        local value = settings:get(entry.name)
-        if entry.isSwitch then
-            -- without the animation the slider of a fresh clone starts at the right end
-            entry.option:setIsChecked(value == true, true)
-        else
-            entry.option:setState(getState(entry, value))
-        end
-    end
-    for _, element in ipairs(self.elements) do
-        element:setDisabled(not isAdmin)
-    end
-
-    self.frame.generalSettingsLayout:invalidateLayout()
-end
-
-
-function TrafficSettingsPage:getOptionValue(entry)
-    if entry.isSwitch then
-        return entry.option:getIsChecked()
-    end
-
-    return entry.definition.min + entry.option:getState() - 1
-end
-
-
--- called with the target of the option, which knows its row
-function TrafficSettingsPage.onOptionClicked(target)
-    local entry = target.entry
-    entry.page:onOptionChanged(entry)
-end
-
-
-function TrafficSettingsPage:onOptionChanged(entry)
-    local traffic = self.traffic
-    if not traffic:getIsLocalAdmin() then
-        self:refresh()
-        return
-    end
-
-    local value = self:getOptionValue(entry)
-    if traffic.settings:get(entry.name) == value then
-        return
-    end
-
-    if traffic.isServer then
-        traffic:applySettingEdit(entry.name, value)
-    else
-        g_client:getServerConnection():sendEvent(LivingRoadsSettingsEvent.new(entry.name, value))
-    end
-end
-
-
-local function onFrameOpen()
-    if TrafficSettingsPage.instance ~= nil then
-        TrafficSettingsPage.instance:refresh()
-    end
-end
-
-
--- the cloned rows are not in the focus data the game loaded for the page, without them
--- keyboard and controller skip the section
-local function onSetGui()
+-- STRG+ALT+C: ESC > Settings > Living Roads
+function TrafficSettingsPage.open()
     local page = TrafficSettingsPage.instance
-    if page == nil or page.frame == nil then
+    if page == nil or g_gui == nil then
         return
     end
 
-    local mapping = FocusManager.currentFocusData.idToElementMapping
-    for _, element in ipairs(page.elements) do
-        if element.focusId == nil or mapping[element.focusId] == nil then
-            FocusManager:loadElementFromCustomValues(element, nil, nil, false, false)
-        end
-    end
-    page.frame.generalSettingsLayout:invalidateLayout()
+    g_gui:showGui("InGameMenu")
+    g_inGameMenu:goToPage(page.frame)
+    page:selectTab()
 end
 
 
-function TrafficSettingsPage.installHooks()
-    if TrafficSettingsPage.isHooked then
+function TrafficSettingsPage:onTabOpen(frame)
+    frame:updateAbsolutePosition()
+    frame.categoryHeaderText:setText(TrafficData.getText("NF_modTitle"))
+    self:refresh()
+    if frame.settingsSlider ~= nil then
+        frame.settingsSlider:setDataElement(self.lrLayout)
+    end
+
+    -- from the tab row down to the first row that takes focus, up from it to the last one
+    local first = self:getFirstFocusable()
+    if first ~= nil then
+        FocusManager:linkElements(frame.subCategoryPaging, FocusManager.BOTTOM, first)
+        FocusManager:linkElements(frame.subCategoryPaging, FocusManager.TOP, self.lrVehicle5)
+    end
+end
+
+
+-- after a sync or an edit, the page shows the new state the next time it is drawn
+function TrafficSettingsPage.onDataChanged()
+    local page = TrafficSettingsPage.instance
+    if page ~= nil then
+        page:refresh()
+    end
+end
+
+
+-- The button bar of the frame for our tab: its own back button, so leaving the menu stays as
+-- the game has it, and the actions of the waypoints behind it.
+local function getButtonInfo(frame, superFunc)
+    local page = frame.livingRoadsPage
+    local info = superFunc(frame)
+    if page == nil or not page:getIsTabOpen(frame) then
+        return info
+    end
+
+    local back = {inputAction = InputAction.MENU_BACK}
+    for _, button in ipairs(info or {}) do
+        if button.inputAction == InputAction.MENU_BACK then
+            back = button
+        end
+    end
+
+    return page:getButtons(back)
+end
+
+
+local function getHasCustomButtons(frame, superFunc)
+    local page = frame.livingRoadsPage
+    if page ~= nil and page:getIsTabOpen(frame) then
+        return true
+    end
+
+    return superFunc(frame)
+end
+
+
+-- BetterContracts takes the last sub tab as its own when the settings open, with ours behind it
+-- that would be ours. Its state is set back to the tab it has.
+local function keepBetterContractsTab(frame)
+    local subCategory = InGameMenuSettingsFrame.SUB_CATEGORY.BCONTRACTS
+    local modEnvironment = _G["FS25_BetterContracts"]
+    local betterContracts = modEnvironment ~= nil and modEnvironment.BetterContracts or nil
+    if subCategory == nil or betterContracts == nil or betterContracts.settingsMgr == nil then
         return
     end
 
-    if InGameMenuSettingsFrame ~= nil and InGameMenuSettingsFrame.onFrameOpen ~= nil then
-        InGameMenuSettingsFrame.onFrameOpen = Utils.appendedFunction(InGameMenuSettingsFrame.onFrameOpen, onFrameOpen)
+    for state, text in ipairs(frame.subCategoryPaging.texts or {}) do
+        if tonumber(text) == subCategory then
+            betterContracts.settingsMgr.modState = state
+        end
     end
-    FocusManager.setGui = Utils.appendedFunction(FocusManager.setGui, onSetGui)
-    TrafficSettingsPage.isHooked = true
+end
+
+
+-- instance hooks, the frame of a new menu gets them anew
+function TrafficSettingsPage:installHooks(frame)
+    frame.getMenuButtonInfo = Utils.overwrittenFunction(frame.getMenuButtonInfo, getButtonInfo)
+    frame.getHasCustomMenuButtons = Utils.overwrittenFunction(frame.getHasCustomMenuButtons, getHasCustomButtons)
+
+    frame.onFrameOpen = Utils.appendedFunction(frame.onFrameOpen, function(openedFrame)
+        local page = openedFrame.livingRoadsPage
+        keepBetterContractsTab(openedFrame)
+        page:refresh()
+        if page:getIsTabOpen(openedFrame) then
+            page:onTabOpen(openedFrame)
+        end
+    end)
+
+    -- the frame writes the header title from HEADER_TITLES in every frame
+    frame.update = Utils.appendedFunction(frame.update, function(updatedFrame)
+        if updatedFrame.livingRoadsPage:getIsTabOpen(updatedFrame) then
+            updatedFrame.categoryHeaderText:setText(TrafficData.getText("NF_modTitle"))
+        end
+    end)
+
+    local paging = frame.subCategoryPaging
+    paging.onClickCallback = Utils.overwrittenFunction(paging.onClickCallback, function(target, superFunc, ...)
+        local result = superFunc(target, ...)
+        local page = frame.livingRoadsPage
+        if page:getIsTabOpen(frame) then
+            page:onTabOpen(frame)
+        end
+        frame:setMenuButtonInfoDirty()
+
+        return result
+    end)
 end

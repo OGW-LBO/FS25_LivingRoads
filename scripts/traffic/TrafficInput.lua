@@ -63,10 +63,10 @@ function TrafficInput:onRemoveWaypoint()
 end
 
 
--- opens the waypoint page; without it the points are shown one after the other as before
+-- opens ESC > Settings > Living Roads; without it the points are shown one after the other
 function TrafficInput:onManageWaypoints()
-    if TrafficWaypointPage.instance ~= nil then
-        TrafficWaypointPage.open()
+    if TrafficSettingsPage.instance ~= nil then
+        TrafficSettingsPage.open()
     elseif TrafficData.instance ~= nil then
         TrafficInput.showNextWaypoint(TrafficData.instance)
     end

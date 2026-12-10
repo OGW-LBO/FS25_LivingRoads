@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="113">
     <author>OGW</author>
-    <version>2.0.0.20</version>
+    <version>2.0.0.21</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -75,9 +75,9 @@ github.com/OGW-LBO/FS25_LivingRoads
             <fr>Routes Vivantes : Retirer le dernier point</fr>
         </text>
         <text name="input_NF_MANAGE_WAYPOINTS">
-            <en>Living Roads: Open the waypoint page</en>
-            <de>Lebendige Straßen: Wegpunkt-Seite öffnen</de>
-            <fr>Routes Vivantes : Ouvrir la page des points</fr>
+            <en>Living Roads: Open its settings tab</en>
+            <de>Lebendige Straßen: Einstellungen öffnen</de>
+            <fr>Routes Vivantes : Ouvrir ses réglages</fr>
         </text>
         <text name="NF_richtung_fahrzeug">
             <en>vehicle</en>
@@ -158,11 +158,6 @@ github.com/OGW-LBO/FS25_LivingRoads
             <en>Spawn point</en>
             <de>Spawnpunkt</de>
             <fr>Point d'apparition</fr>
-        </text>
-        <text name="NF_setting_title">
-            <en>Living Roads</en>
-            <de>Lebendige Straßen</de>
-            <fr>Routes Vivantes</fr>
         </text>
         <text name="NF_active_short">
             <en>Traffic active</en>
@@ -383,6 +378,11 @@ github.com/OGW-LBO/FS25_LivingRoads
             <en>Leave the vehicle first to teleport</en>
             <de>Zum Teleportieren erst aussteigen</de>
             <fr>Descends d'abord du véhicule pour te téléporter</fr>
+        </text>
+        <text name="NF_section_traffic">
+            <en>Traffic</en>
+            <de>Verkehr</de>
+            <fr>Circulation</fr>
         </text>
     </l10n>
 </modDesc>

@@ -72,12 +72,8 @@ function TrafficData:delete()
         self.mapRigs = nil
     end
     self.characters = nil
-    TrafficWaypointPage.instance = nil
-    if self.settingsPage ~= nil then
-        self.settingsPage:delete()
-        self.settingsPage = nil
-        TrafficSettingsPage.instance = nil
-    end
+    -- the sub tab stays in the menu for the next savegame
+    TrafficSettingsPage.instance = nil
     -- the input contexts are gone with the mission
     TrafficInput.eventIds = {}
 end
@@ -97,19 +93,7 @@ function TrafficData:onOwnPlayerEntered()
     TrafficFarm.installMapHook()
     self.mapIcons:update(self.waypoints)
 
-    local settingsPage = TrafficSettingsPage.new(self)
-    if settingsPage:build() then
-        self.settingsPage = settingsPage
-        TrafficSettingsPage.instance = settingsPage
-    end
-    TrafficWaypointPage.install()
-end
-
-
-function TrafficData:refreshSettingsPage()
-    if self.settingsPage ~= nil then
-        self.settingsPage:refresh()
-    end
+    TrafficSettingsPage.install()
 end
 
 
@@ -197,7 +181,7 @@ function TrafficData:applyWaypointEdit(operation, a, b, c)
     if self.mapIcons ~= nil then
         self.mapIcons:update(waypoints)
     end
-    TrafficWaypointPage.onDataChanged()
+    TrafficSettingsPage.onDataChanged()
 
     return result
 end
@@ -209,7 +193,7 @@ function TrafficData:onWaypointsSynced(waypoints)
     if self.mapIcons ~= nil then
         self.mapIcons:update(self.waypoints)
     end
-    TrafficWaypointPage.onDataChanged()
+    TrafficSettingsPage.onDataChanged()
 end
 
 
@@ -234,7 +218,7 @@ function TrafficData:applySettingEdit(name, value)
         self.settings:saveFallbackFile(self.directory)
     end
     g_server:broadcastEvent(LivingRoadsSettingsEvent.newSync(self.settings, self.farmId))
-    self:refreshSettingsPage()
+    TrafficSettingsPage.onDataChanged()
     print(string.format("[LivingRoads] Setting %s = %s", name, tostring(value)))
 
     return value
@@ -248,7 +232,7 @@ function TrafficData:onSettingsSynced(settings, farmId)
             self.settings.values[definition.name] = settings.values[definition.name]
         end
     end
-    self:refreshSettingsPage()
+    TrafficSettingsPage.onDataChanged()
 end
 
 
