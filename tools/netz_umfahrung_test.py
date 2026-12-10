@@ -86,3 +86,18 @@ if len(sys.argv) > 1:
         if any(x0 < p[0] < x1 and z0 < p[1] < z1 for p in pts):
             d.line([px(*p) for p in pts], fill=(220, 0, 0), width=3)
     img.save(sys.argv[1])
+
+# smallest distance of each bridged junction near the island to a blocked cell
+import math as _m
+for line in lines.split('|'):
+    pts = [tuple(float(v) for v in q.split(',')) for q in line.split(';')]
+    if any(-265 < p[0] < -185 and -370 < p[1] < -290 for p in pts):
+        best = 99
+        for (ax_, az_), (bx_, bz_) in zip(pts, pts[1:]):
+            for k in range(11):
+                x = ax_ + (bx_ - ax_) * k / 10
+                z = az_ + (bz_ - az_) * k / 10
+                for (cx, cz) in blocked:
+                    if abs(cx + 0.5 - x) < 8 and abs(cz + 0.5 - z) < 8:
+                        best = min(best, _m.hypot(cx + 0.5 - x, cz + 0.5 - z))
+        print('Insel-Verbindung, kleinster Abstand zu Gesperrtem %.1f m' % best)
