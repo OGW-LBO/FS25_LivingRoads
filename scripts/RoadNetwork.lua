@@ -31,7 +31,8 @@ RoadNetwork.JUNCTION_MIN_TANGENT = 4
 RoadNetwork.CLEAR_SIDE = 2.0
 RoadNetwork.CLEAR_STEP = 1
 RoadNetwork.DETOUR_LANE_DISTANCE = 15
-RoadNetwork.DETOUR_ENTRY_DISTANCES = {20, 30, 40}
+RoadNetwork.DETOUR_ENTRY_DISTANCES = {10, 15, 20, 30, 40}
+RoadNetwork.DETOUR_GOOD_RADIUS = 10
 RoadNetwork.DETOUR_LEAD = 6
 RoadNetwork.DETOUR_MARGIN = 12
 RoadNetwork.DETOUR_CLEARANCE = 2
@@ -42,6 +43,8 @@ RoadNetwork.DETOUR_MIN_RADIUS = 6
 RoadNetwork.DETOUR_CENTER_RANGE = 6
 RoadNetwork.DETOUR_CENTER_COST = 0.15
 RoadNetwork.DETOUR_ROUGH_COST = 1.5
+RoadNetwork.DETOUR_OFF_ROAD_COST = 1.5
+RoadNetwork.ROAD_DEPTH = 0.1
 RoadNetwork.JUNCTION_STEP = 2
 RoadNetwork.OPPOSITE_DOT = -0.3
 RoadNetwork.TWIN_DOT = -0.7
@@ -254,6 +257,7 @@ function RoadNetwork:build()
     self.navigationMap = g_currentMission.aiSystem:getNavigationMap()
     self:connectSplines(math.max(RoadNetwork.JOIN_DISTANCE, spacing * 0.6))
     self:connectJunctions()
+    self.groundCache = nil
     self:connectTurns()
     self:detectLanes()
     self:findMainNetwork()
@@ -525,6 +529,13 @@ function RoadNetwork:getIsLineClear(x0, z0, x1, z1)
 end
 
 
+-- tarmac is hard ground the way tyres see it, roads built as objects are not found this way
+function RoadNetwork.getIsRoadSurface(x, y, z)
+    local _, _, _, depth = getTerrainAttributesAtWorldPos(g_terrainNode, x, y, z, true, true, true, true, false)
+    return depth ~= nil and depth < RoadNetwork.ROAD_DEPTH
+end
+
+
 -- where the simple bends hit an island or a fence, a way is searched cell by cell over the
 -- navigation map, kept clear of anything blocking and bent as evenly as a flexible slat
 function RoadNetwork:findDetour(startX, startZ, startDirX, startDirZ, endX, endZ, endDirX, endDirZ)
@@ -545,29 +556,46 @@ function RoadNetwork:findDetour(startX, startZ, startDirX, startDirZ, endX, endZ
     end
 
     -- a cell covers one square metre from its corner on
-    -- roadside strips cost more than the road itself, the way keeps to the cheapest ground
-    local blocked, costs, baseCost = {}, {}, math.huge
+    -- roadside strips and anything but tarmac cost more, the way keeps to the road itself
+    local blocked, costs, offRoad, baseCost, hasRoad = {}, {}, {}, math.huge, false
+    local cache = self.groundCache
     for gx = 0, width - 1 do
         for gz = 0, height - 1 do
-            local x, z = minX + gx + 0.5, minZ + gz + 0.5
-            local y = getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z)
-            local cost, isBlocking = getVehicleNavigationMapCostAtWorldPos(map, x, y, z)
-            if isBlocking then
-                blocked[gx * height + gz] = true
+            local cellKey = (minX + gx) * 100000 + minZ + gz
+            local ground = cache[cellKey]
+            if ground == nil then
+                local x, z = minX + gx + 0.5, minZ + gz + 0.5
+                local y = getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z)
+                local cost, isBlocking = getVehicleNavigationMapCostAtWorldPos(map, x, y, z)
+                ground = {cost = cost, isBlocking = isBlocking, isRoad = not isBlocking and RoadNetwork.getIsRoadSurface(x, y, z)}
+                cache[cellKey] = ground
+            end
+            local key = gx * height + gz
+            if ground.isBlocking then
+                blocked[key] = true
             else
-                costs[gx * height + gz] = cost
-                if cost ~= nil and cost > 0 then
-                    baseCost = math.min(baseCost, cost)
+                costs[key] = ground.cost
+                if ground.cost ~= nil and ground.cost > 0 then
+                    baseCost = math.min(baseCost, ground.cost)
+                end
+                if ground.isRoad then
+                    hasRoad = true
+                else
+                    offRoad[key] = true
                 end
             end
         end
     end
     local function getRoughness(key)
+        local roughness = 1
         local cost = costs[key]
-        if cost == nil or baseCost == math.huge or cost <= baseCost then
-            return 1
+        if cost ~= nil and baseCost ~= math.huge and cost > baseCost then
+            roughness = roughness + RoadNetwork.DETOUR_ROUGH_COST
         end
-        return 1 + RoadNetwork.DETOUR_ROUGH_COST
+        if hasRoad and offRoad[key] then
+            roughness = roughness + RoadNetwork.DETOUR_OFF_ROAD_COST
+        end
+        return roughness
     end
 
     local reach = math.ceil(RoadNetwork.DETOUR_CLEARANCE)
@@ -809,6 +837,7 @@ end
 -- navigation map allows
 function RoadNetwork:connectJunctions()
     local nodes = self.nodes
+    self.groundCache = {}
     self.stats.junctions = 0
     self.stats.blockedJunctions = 0
     self.blockedJunctionPositions = {}
@@ -949,13 +978,19 @@ function RoadNetwork:connectJunctions()
         return result
     end
 
-    -- the main lane is joined a little further on or earlier where that gives the wider bend
+    -- the main lane is joined as close to the junction as a comfortable bend allows, further
+    -- off only where it gets too tight
     local function findDetour(isOut, i, a, crossing)
         local best
         for _, entryDistance in ipairs(RoadNetwork.DETOUR_ENTRY_DISTANCES) do
             local result = findDetourWith(isOut, i, a, crossing, entryDistance)
-            if result ~= nil and (best == nil or result.minRadius > best.minRadius) then
-                best = result
+            if result ~= nil then
+                if result.minRadius >= RoadNetwork.DETOUR_GOOD_RADIUS then
+                    return result
+                end
+                if best == nil or result.minRadius > best.minRadius then
+                    best = result
+                end
             end
         end
         return best
@@ -1356,7 +1391,8 @@ function RoadNetwork:writeToFile(filename, areaX, areaZ)
                         done[key] = true
                         local y = getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z)
                         local cost, isBlocking = getVehicleNavigationMapCostAtWorldPos(map, x, y, z)
-                        file:write(string.format("B %d %d %d %d\n", x, z, isBlocking and 1 or 0, math.floor((cost or 0) + 0.5)))
+                        local isRoad = RoadNetwork.getIsRoadSurface(x + 0.5, y, z + 0.5)
+                        file:write(string.format("B %d %d %d %d %d\n", x, z, isBlocking and 1 or 0, math.floor((cost or 0) + 0.5), isRoad and 1 or 0))
                     end
                 end
             end

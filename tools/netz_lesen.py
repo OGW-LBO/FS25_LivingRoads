@@ -10,8 +10,8 @@ KIND = {1: 'spline', 2: 'join', 3: 'segment', 4: 'turn', 5: 'junction'}
 
 def load(path=DEFAULT):
     splines, points, nodes, edges = {}, {}, {}, {}
-    global BLOCKED, COST
-    BLOCKED, COST = set(), {}
+    global BLOCKED, COST, ROAD
+    BLOCKED, COST, ROAD = set(), {}, {}
     for line in io.open(path, encoding='utf-8'):
         p = line.split()
         if not p:
@@ -28,6 +28,8 @@ def load(path=DEFAULT):
         elif p[0] == 'B':
             key = (int(p[1]), int(p[2]))
             COST[key] = int(p[4])
+            if len(p) > 5:
+                ROAD[key] = p[5] == '1'
             if p[3] == '1':
                 BLOCKED.add(key)
         elif p[0] == 'E':

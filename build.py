@@ -8,6 +8,9 @@ Die ZIP wird NUR hier im Codex-Ordner erzeugt und nicht in den Mods-Ordner
 kopiert - das macht der Nutzer bzw. der Server-Upload selbst.
 """
 import os
+import subprocess
+import sys
+import xml.dom.minidom
 import zipfile
 
 NAME = "FS25_LivingRoads.zip"
@@ -28,6 +31,21 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 fehlend = [f for f in DATEIEN if not os.path.exists(f)]
 if fehlend:
     raise SystemExit("FEHLEND: " + ", ".join(fehlend))
+
+# Pflicht-Check vor dem Packen: jede Lua-Datei durch den echten Lua-Compiler (lupa, load()),
+# jede XML-Datei durch den XML-Parser. Bei einem Fehler wird nichts gepackt.
+lua = [f for f in DATEIEN if f.endswith(".lua")]
+pruefer = os.path.join("..", "_lua_compile.py")
+ergebnis = subprocess.run([sys.executable, "-I", pruefer] + lua)
+if ergebnis.returncode != 0:
+    raise SystemExit("ABBRUCH: Lua-Compiler meldet Fehler, ZIP nicht gebaut")
+for f in DATEIEN:
+    if f.endswith(".xml"):
+        try:
+            xml.dom.minidom.parse(f)
+        except Exception as fehler:
+            raise SystemExit(f"ABBRUCH: XML-Fehler in {f}: {fehler}")
+        print(f"XML ok {f}")
 
 if os.path.exists(NAME):
     os.remove(NAME)

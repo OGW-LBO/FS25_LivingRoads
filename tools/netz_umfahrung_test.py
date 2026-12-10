@@ -21,6 +21,9 @@ blocked = n.BLOCKED
 lua.globals().isBlockedPy = lambda x, z: (math.floor(x), math.floor(z)) in blocked
 lua.globals().costPy = lambda x, z: n.COST.get((math.floor(x), math.floor(z)), 4)
 lua.execute("getVehicleNavigationMapCostAtWorldPos = function(m, x, y, z) return costPy(x, z), isBlockedPy(x, z) end")
+# dumps without the surface count as tarmac everywhere
+lua.globals().depthPy = lambda x, z: 0 if n.ROAD.get((math.floor(x), math.floor(z)), True) else 1
+lua.execute("getTerrainAttributesAtWorldPos = function(t, x, y, z) return 0, 0, 0, depthPy(x, z), 0 end")
 lua.execute(io.open('scripts/RoadNetwork.lua', encoding='utf-8-sig').read())
 
 net = lua.eval('setmetatable({}, {__index = RoadNetwork})')
