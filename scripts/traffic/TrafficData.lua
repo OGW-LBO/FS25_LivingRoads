@@ -1,0 +1,228 @@
+-- Settings and waypoints of the traffic. The server owns both: it loads and saves them,
+-- clients send their changes as events and get the state back as sync.
+TrafficData = {}
+local TrafficData_mt = Class(TrafficData)
+
+TrafficData.instance = nil
+
+
+function TrafficData.new(directory, isServer)
+    local self = setmetatable({}, TrafficData_mt)
+
+    self.directory = directory
+    self.isServer = isServer
+    self.isDedicated = g_dedicatedServer ~= nil or g_dedicatedServerInfo ~= nil
+    self.settings = TrafficSettings.new()
+    self.waypoints = TrafficWaypoints.new()
+    self.viewIndex = 0
+
+    return self
+end
+
+
+function TrafficData:load()
+    createFolder(self.directory)
+
+    if self.isServer then
+        self.waypoints:load(self.directory, true)
+
+        local missionInfo = g_currentMission.missionInfo
+        local saved = TrafficSettings.readSavegame(missionInfo ~= nil and missionInfo.savegameDirectory or nil)
+        if saved == nil and not self.isDedicated then
+            self.settings:loadFallbackFile(self.directory)
+        end
+        self.settings:loadServerConfig(self.directory, self.waypoints)
+        if saved ~= nil then
+            self.settings:applySaved(saved)
+        end
+
+        if self.settings:get("debugLog") then
+            LivingRoads.debug = true
+        end
+    end
+
+    if not self.isDedicated then
+        g_messageCenter:subscribe(MessageType.OWN_PLAYER_ENTERED, self.onOwnPlayerEntered, self)
+    end
+end
+
+
+function TrafficData:delete()
+    g_messageCenter:unsubscribe(MessageType.OWN_PLAYER_ENTERED, self)
+    if self.mapIcons ~= nil then
+        self.mapIcons:delete()
+        self.mapIcons = nil
+    end
+    -- the input contexts are gone with the mission
+    TrafficInput.eventIds = {}
+end
+
+
+function TrafficData:onOwnPlayerEntered()
+    g_messageCenter:unsubscribe(MessageType.OWN_PLAYER_ENTERED, self)
+
+    if not self.isServer then
+        g_client:getServerConnection():sendEvent(LivingRoadsWaypointEvent.new(LivingRoadsWaypointEvent.OP_REQUEST))
+    end
+
+    self.mapIcons = TrafficMapIcons.new(self.directory)
+    TrafficMapIcons.installDrawHook()
+    self.mapIcons:update(self.waypoints)
+end
+
+
+function TrafficData:saveToSavegame(savegameDirectory)
+    self.settings:saveToSavegame(savegameDirectory)
+    if not self.isDedicated then
+        self.settings:saveFallbackFile(self.directory)
+    end
+end
+
+
+function TrafficData.getText(key, ...)
+    local text = key
+    if g_i18n:hasText(key) then
+        text = g_i18n:getText(key)
+    end
+    if select("#", ...) > 0 then
+        text = string.format(text, ...)
+    end
+
+    return text
+end
+
+
+function TrafficData.notify(key, ...)
+    local text = TrafficData.getText("NF_modTitle") .. ": " .. TrafficData.getText(key, ...)
+    g_currentMission:addIngameNotification(FSBaseMission.INGAME_NOTIFICATION_OK, text)
+end
+
+
+function TrafficData:getIsLocalAdmin()
+    if self.isServer or g_currentMission.isMasterUser then
+        return true
+    end
+
+    TrafficData.notify("NF_msg_nurAdmin")
+
+    return false
+end
+
+
+-- server only. Returns the new index for an added point, the number of points left
+-- after a deletion, true for other changes and nil if nothing changed.
+function TrafficData:applyWaypointEdit(operation, a, b, c)
+    local waypoints = self.waypoints
+    local result = true
+
+    if operation == LivingRoadsWaypointEvent.OP_ADD or operation == LivingRoadsWaypointEvent.OP_ADD_SPAWN then
+        local category = TrafficWaypoints.CATEGORY_NORMAL
+        if operation == LivingRoadsWaypointEvent.OP_ADD_SPAWN then
+            category = TrafficWaypoints.CATEGORY_SPAWN
+        end
+        local nearestIndex, nearestDistance
+        result, nearestIndex, nearestDistance = waypoints:add(a, b, c, category)
+        if result == nil then
+            print(string.format("[LivingRoads] Waypoint not placed, %d is only %.0f m away", nearestIndex, nearestDistance))
+            return nil
+        end
+    elseif operation == LivingRoadsWaypointEvent.OP_REMOVE_LAST then
+        if not waypoints:delete(#waypoints.waypoints) then
+            return nil
+        end
+        result = #waypoints.waypoints
+    elseif operation == LivingRoadsWaypointEvent.OP_DELETE then
+        if not waypoints:delete(math.floor(a + 0.5)) then
+            return nil
+        end
+        result = #waypoints.waypoints
+    elseif operation == LivingRoadsWaypointEvent.OP_SET_CATEGORY then
+        if not waypoints:setCategory(math.floor(a + 0.5), math.floor(b + 0.5)) then
+            return nil
+        end
+    elseif operation == LivingRoadsWaypointEvent.OP_VEHICLE_CATEGORY then
+        if not waypoints:setVehicleCategory(math.floor(a + 0.5), b >= 0.5) then
+            return nil
+        end
+    else
+        return nil
+    end
+
+    waypoints:save(self.directory)
+    g_server:broadcastEvent(LivingRoadsWaypointEvent.newSync(waypoints))
+    if self.mapIcons ~= nil then
+        self.mapIcons:update(waypoints)
+    end
+
+    return result
+end
+
+
+function TrafficData:onWaypointsSynced(waypoints)
+    self.waypoints.waypoints = waypoints.waypoints
+    self.waypoints.vehicleCategories = waypoints.vehicleCategories
+    if self.mapIcons ~= nil then
+        self.mapIcons:update(self.waypoints)
+    end
+end
+
+
+-- server only, returns the stored value or nil
+function TrafficData:applySettingEdit(name, value)
+    local definition = self.settings.definitions[name]
+    if definition == nil or not definition.isSynced then
+        return nil
+    end
+
+    value = self.settings:set(name, value)
+    if value == nil then
+        return nil
+    end
+
+    if name == "debugLog" then
+        LivingRoads.debug = value
+    end
+    if not self.isDedicated then
+        self.settings:saveFallbackFile(self.directory)
+    end
+    g_server:broadcastEvent(LivingRoadsSettingsEvent.newSync(self.settings))
+    print(string.format("[LivingRoads] Setting %s = %s", name, tostring(value)))
+
+    return value
+end
+
+
+function TrafficData:onSettingsSynced(settings)
+    for _, definition in ipairs(TrafficSettings.DEFINITIONS) do
+        if definition.isSynced then
+            self.settings.values[definition.name] = settings.values[definition.name]
+        end
+    end
+end
+
+
+function TrafficData:sendStateTo(connection)
+    connection:sendEvent(LivingRoadsWaypointEvent.newSync(self.waypoints))
+    connection:sendEvent(LivingRoadsSettingsEvent.newSync(self.settings))
+end
+
+
+local function saveItems(itemSystem, ...)
+    local traffic = TrafficData.instance
+    local missionInfo = g_currentMission.missionInfo
+    if traffic ~= nil and traffic.isServer and missionInfo ~= nil and missionInfo.savegameDirectory ~= nil then
+        traffic:saveToSavegame(missionInfo.savegameDirectory)
+    end
+end
+
+
+-- the settings are written together with the items of the savegame
+function TrafficData.installHooks()
+    if TrafficData.isHooked then
+        return
+    end
+
+    ItemSystem.save = Utils.prependedFunction(ItemSystem.save, saveItems)
+    TrafficInput.installHook()
+    TrafficData.isHooked = true
+end

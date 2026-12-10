@@ -22,6 +22,16 @@ source(modDirectory .. "scripts/ai/RoadEncounter.lua")
 source(modDirectory .. "scripts/ai/RoadDriver.lua")
 source(modDirectory .. "scripts/ai/RoadDriverDebug.lua")
 source(modDirectory .. "scripts/events/LivingRoadsDriveEvent.lua")
+source(modDirectory .. "scripts/traffic/TrafficFiles.lua")
+source(modDirectory .. "scripts/traffic/TrafficSettings.lua")
+source(modDirectory .. "scripts/traffic/TrafficSettingsFiles.lua")
+source(modDirectory .. "scripts/traffic/TrafficWaypoints.lua")
+source(modDirectory .. "scripts/traffic/TrafficMapIcons.lua")
+source(modDirectory .. "scripts/traffic/TrafficInput.lua")
+source(modDirectory .. "scripts/traffic/TrafficData.lua")
+source(modDirectory .. "scripts/traffic/TrafficConsole.lua")
+source(modDirectory .. "scripts/events/LivingRoadsWaypointEvent.lua")
+source(modDirectory .. "scripts/events/LivingRoadsSettingsEvent.lua")
 
 LivingRoads = {}
 LivingRoads.MOD_NAME = modName
@@ -43,6 +53,11 @@ function LivingRoads:loadMap(filename)
     addConsoleCommand("lrSetTarget", "Marks the current position as target for lrDriveTo", "consoleCommandSetTarget", self)
     addConsoleCommand("lrStop", "Stops the Living Roads drive of the current vehicle, outside a vehicle all drives", "consoleCommandStop", self)
     addConsoleCommand("lrMeet", "Sends two vehicles towards each other, enter it in the first and then in the second vehicle [any]", "consoleCommandMeet", self)
+    addConsoleCommand("lrSettings", "Shows the traffic settings or sets one [name value]", "consoleCommandSettings", TrafficConsole)
+
+    TrafficData.installHooks()
+    TrafficData.instance = TrafficData.new(modSettingsDirectory, self.isServer)
+    TrafficData.instance:load()
 end
 
 
@@ -51,6 +66,11 @@ function LivingRoads:deleteMap()
     removeConsoleCommand("lrSetTarget")
     removeConsoleCommand("lrStop")
     removeConsoleCommand("lrMeet")
+    removeConsoleCommand("lrSettings")
+    if TrafficData.instance ~= nil then
+        TrafficData.instance:delete()
+        TrafficData.instance = nil
+    end
     if self.isServer then
         removeConsoleCommand("lrNetworkInfo")
         removeConsoleCommand("lrDebug")

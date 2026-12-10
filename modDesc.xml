@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="113">
     <author>OGW</author>
-    <version>2.0.0.1</version>
+    <version>2.0.0.2</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -13,12 +13,16 @@ Testfassung des neuen Fahrkerns. Noch kein Verkehr, nur eine Testfahrt mit dem e
 
 Ins Fahrzeug setzen und in der Konsole lrDriveTo <x> <z> eingeben: Das Fahrzeug fährt über das KI-Straßennetz der Karte dorthin. lrStop bricht ab, lrNetworkInfo zeigt das Straßennetz.
 
+Wegpunkte wie bisher: Strg+Alt+O setzt einen, Strg+Alt+U entfernt den letzten, Strg+Alt+C zeigt sie nacheinander. Auf der großen Karte sind sie orange markiert. lrSettings zeigt die Einstellungen oder ändert eine.
+
 github.com/OGW-LBO/FS25_LivingRoads
 ]]></de>
         <en><![CDATA[
 Test build of the new driving core. No traffic yet, only a test drive with your own vehicle.
 
 Get into a vehicle and type lrDriveTo <x> <z> in the console: it drives there over the map's AI road network. lrStop cancels, lrNetworkInfo shows the road network.
+
+Waypoints as before: Ctrl+Alt+O places one, Ctrl+Alt+U removes the last, Ctrl+Alt+C shows them one by one. They are marked orange on the big map. lrSettings shows the settings or changes one.
 
 github.com/OGW-LBO/FS25_LivingRoads
 ]]></en>
@@ -29,4 +33,126 @@ github.com/OGW-LBO/FS25_LivingRoads
         <sourceFile filename="scripts/LivingRoads.lua" />
     </extraSourceFiles>
 
+    <actions>
+        <action name="NF_DELETE_HELPER" />
+        <action name="NF_ADD_WAYPOINT" />
+        <action name="NF_REMOVE_WAYPOINT" />
+        <action name="NF_MANAGE_WAYPOINTS" />
+    </actions>
+    <inputBinding>
+        <actionBinding action="NF_DELETE_HELPER">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_lalt KEY_l" />
+        </actionBinding>
+        <actionBinding action="NF_ADD_WAYPOINT">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_lalt KEY_o" />
+        </actionBinding>
+        <actionBinding action="NF_REMOVE_WAYPOINT">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_lalt KEY_u" />
+        </actionBinding>
+        <actionBinding action="NF_MANAGE_WAYPOINTS">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_lalt KEY_c" />
+        </actionBinding>
+    </inputBinding>
+    <l10n>
+        <text name="NF_modTitle">
+            <en>Living Roads</en>
+            <de>Lebendige Straßen</de>
+            <fr>Routes Vivantes</fr>
+        </text>
+        <text name="input_NF_DELETE_HELPER">
+            <en>Living Roads: Remove all neighbour vehicles</en>
+            <de>Lebendige Straßen: Alle Nachbar-Fahrzeuge entfernen</de>
+            <fr>Routes Vivantes : Retirer tous les véhicules voisins</fr>
+        </text>
+        <text name="input_NF_ADD_WAYPOINT">
+            <en>Living Roads: Set waypoint</en>
+            <de>Lebendige Straßen: Wegpunkt setzen</de>
+            <fr>Routes Vivantes : Placer un point de passage</fr>
+        </text>
+        <text name="input_NF_REMOVE_WAYPOINT">
+            <en>Living Roads: Remove last waypoint</en>
+            <de>Lebendige Straßen: Letzten Wegpunkt entfernen</de>
+            <fr>Routes Vivantes : Retirer le dernier point</fr>
+        </text>
+        <text name="input_NF_MANAGE_WAYPOINTS">
+            <en>Living Roads: Show waypoints one by one</en>
+            <de>Lebendige Straßen: Wegpunkte nacheinander anzeigen</de>
+            <fr>Routes Vivantes : Afficher les points un par un</fr>
+        </text>
+        <text name="NF_richtung_fahrzeug">
+            <en>vehicle</en>
+            <de>Fahrzeug</de>
+            <fr>le véhicule</fr>
+        </text>
+        <text name="NF_richtung_blick">
+            <en>view direction</en>
+            <de>Blickrichtung</de>
+            <fr>la direction du regard</fr>
+        </text>
+        <text name="NF_msg_nurAdmin">
+            <en>Admins only – please log in as admin in the menu first</en>
+            <de>Nur für Admins – bitte zuerst im Menü als Admin anmelden</de>
+            <fr>Administrateurs uniquement - connecte-toi d'abord comme administrateur dans le menu</fr>
+        </text>
+        <text name="NF_msg_nichtGesetzt">
+            <en>Not placed, no position found</en>
+            <de>Nicht gesetzt, keine Position gefunden</de>
+            <fr>Non placé, aucune position trouvée</fr>
+        </text>
+        <text name="NF_msg_zuNah">
+            <en>Not placed: waypoint %d is only %.0f m away (min. 10 m)</en>
+            <de>Nicht gesetzt: Wegpunkt %d ist nur %.0f m entfernt (mind. 10 m)</de>
+            <fr>Non placé : le point %d n'est qu'à %.0f m (10 m minimum)</fr>
+        </text>
+        <text name="NF_msg_anServer">
+            <en>Sent to the server</en>
+            <de>An den Server geschickt</de>
+            <fr>Envoyé au serveur</fr>
+        </text>
+        <text name="NF_msg_wpGesetzt">
+            <en>Waypoint %d placed at x %d, z %d, direction from %s</en>
+            <de>Wegpunkt %d gesetzt bei x %d, z %d, Richtung aus %s</de>
+            <fr>Point %d placé à x %d, z %d, orientation d'après %s</fr>
+        </text>
+        <text name="NF_msg_wpEntfernt">
+            <en>Waypoint %d removed, %d left</en>
+            <de>Wegpunkt %d entfernt, noch %d übrig</de>
+            <fr>Point %d retiré, il en reste %d</fr>
+        </text>
+        <text name="NF_msg_keineWegpunkte">
+            <en>No waypoints – place them with Ctrl+Alt+O</en>
+            <de>Keine Wegpunkte – mit Strg+Alt+O setzen</de>
+            <fr>Aucun point - à placer avec Ctrl+Alt+O</fr>
+        </text>
+        <text name="NF_msg_wpAnzeige">
+            <en>Waypoint %d/%d: x %d, z %d, %s</en>
+            <de>Wegpunkt %d/%d: x %d, z %d, %s</de>
+            <fr>Point %d/%d : x %d, z %d, %s</fr>
+        </text>
+        <text name="NF_msg_fahrtenBeendet">
+            <en>%d drives stopped</en>
+            <de>%d Fahrten beendet</de>
+            <fr>%d trajets arrêtés</fr>
+        </text>
+        <text name="NF_wpCat_normal">
+            <en>Normal</en>
+            <de>Normal</de>
+            <fr>Normal</fr>
+        </text>
+        <text name="NF_wpCat_kurz">
+            <en>Short</en>
+            <de>Kurz</de>
+            <fr>Court</fr>
+        </text>
+        <text name="NF_wpCat_lang">
+            <en>Long</en>
+            <de>Lang</de>
+            <fr>Long</fr>
+        </text>
+        <text name="NF_wpCat_spawn">
+            <en>Spawn point</en>
+            <de>Spawnpunkt</de>
+            <fr>Point d'apparition</fr>
+        </text>
+    </l10n>
 </modDesc>

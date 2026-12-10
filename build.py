@@ -39,6 +39,16 @@ DATEIEN = [
     "scripts/ai/RoadDriver.lua",
     "scripts/ai/RoadDriverDebug.lua",
     "scripts/events/LivingRoadsDriveEvent.lua",
+    "scripts/traffic/TrafficFiles.lua",
+    "scripts/traffic/TrafficSettings.lua",
+    "scripts/traffic/TrafficSettingsFiles.lua",
+    "scripts/traffic/TrafficWaypoints.lua",
+    "scripts/traffic/TrafficMapIcons.lua",
+    "scripts/traffic/TrafficInput.lua",
+    "scripts/traffic/TrafficData.lua",
+    "scripts/traffic/TrafficConsole.lua",
+    "scripts/events/LivingRoadsWaypointEvent.lua",
+    "scripts/events/LivingRoadsSettingsEvent.lua",
 ]
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
