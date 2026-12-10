@@ -66,7 +66,7 @@ end
 
 
 function RoadNetwork:getIsReady()
-    return self.isBuilt and #self.nodes > 1
+    return self.isBuilt and not self.isBuilding and #self.nodes > 1
 end
 
 
@@ -108,6 +108,7 @@ end
 
 function RoadNetwork:build()
     local startTime = getTimeSec()
+    self.buildFrames, self.longestSlice = 1, 0
     self.isBuilt = true
     self.obstacleMask = RoadNetwork.getObstacleMask()
     self.nodes = {}
@@ -170,8 +171,9 @@ function RoadNetwork:build()
         #splines, totalLength / 1000, #self.nodes, spacing, math.floor(stats.mainNodes * 100 / #self.nodes + 0.5), stats.turns, stats.junctions, stats.detours, stats.blockedJunctions))
     print(string.format("[LivingRoads] Lanes: %d two-lane, %d single-lane, %d one-way, %d with maxWidth, %d segments tighter than 8 m",
         stats.doubleLane, stats.singleLane, stats.unknownLane, stats.withMaxWidth, stats.tightSegments))
-    print(string.format("[LivingRoads] Built in %.0f ms: %d lane probes, %d lanes cut, %d of %d ground cells with posts or walls",
-        (getTimeSec() - startTime) * 1000, stats.laneProbes or 0, stats.blockedLanes or 0, stats.obstructedCells or 0, stats.cellProbes or 0))
+    print(string.format("[LivingRoads] Built in %.0f ms over %d frames, longest frame %.1f ms: %d lane probes, %d lanes cut, %d of %d ground cells with posts or walls",
+        (getTimeSec() - startTime) * 1000, self.buildFrames, self.longestSlice * 1000, stats.laneProbes or 0, stats.blockedLanes or 0,
+        stats.obstructedCells or 0, stats.cellProbes or 0))
 
     return true
 end

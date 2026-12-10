@@ -286,6 +286,7 @@ function RoadNetwork:connectJunctions()
     end
 
     for i, a in ipairs(nodes) do
+        self:pauseBuild()
         local hasOutgoing = a.nextNode ~= nil or #(self.edges[i] or {}) > 0
 
         if not hasOutgoing then
@@ -307,6 +308,7 @@ function RoadNetwork:connectJunctions()
         local entries = group.candidates
         group.candidates = {}
         for _, entry in ipairs(entries) do
+            self:pauseBuild()
             entry.junction.group = group
             entry.junction.entry = entry
             self:prepareJunction(entry.junction, entry.startX, entry.startZ)

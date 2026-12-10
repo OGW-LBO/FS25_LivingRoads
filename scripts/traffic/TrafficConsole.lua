@@ -105,9 +105,7 @@ function TrafficConsole:consoleCommandSpawn(countText)
     if traffic == nil or traffic.pool == nil then
         return "Server only"
     end
-    if not LivingRoads.roadNetwork.isBuilt then
-        LivingRoads.roadNetwork:build()
-    end
+    LivingRoads.roadNetwork:ensureBuilt()
 
     if countText == "wake" then
         local _, text = traffic.pool:wakeParked()

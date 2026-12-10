@@ -68,6 +68,7 @@ function RoadNetwork:sampleSpline(spline, splineIndex, spacing)
 
     while t < 1 and guard < 100000 do
         guard = guard + 1
+        self:pauseBuild()
 
         local nx, ny, nz, nt = getSplinePositionWithDistance(spline, t, RoadNetwork.CURVE_STEP, true, 0.01)
         if nt == nil or nt <= t then
@@ -135,6 +136,7 @@ function RoadNetwork:connectSplines(joinDistance)
     local nodes = self.nodes
 
     for i, a in ipairs(nodes) do
+        self:pauseBuild()
         self:forEachNodeNear(a.x, a.z, math.max(self.cellSize, RoadNetwork.GAP_DISTANCE), function(j, b)
             if j == i or b.splineIndex == a.splineIndex then
                 return

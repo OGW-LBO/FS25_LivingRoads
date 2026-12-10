@@ -98,9 +98,7 @@ function LivingRoads:update(dt)
         return
     end
 
-    if not self.roadNetwork.isBuilt then
-        self.roadNetwork:build()
-    end
+    self.roadNetwork:updateBuild()
 
     for vehicle, driver in pairs(self.drivers) do
         driver:update(dt)
@@ -134,9 +132,7 @@ function LivingRoads:startDrive(vehicle, x, z, ignoreProfile, connection)
         return "This vehicle is already on a drive"
     end
 
-    if not self.roadNetwork.isBuilt then
-        self.roadNetwork:build()
-    end
+    self.roadNetwork:ensureBuilt()
 
     local profile = RoadVehicleProfile.new(vehicle)
     self.lastDriveVehicle = vehicle
@@ -337,9 +333,7 @@ end
 
 
 function LivingRoads:consoleCommandDumpNetwork(x, z)
-    if not self.roadNetwork.isBuilt then
-        self.roadNetwork:build()
-    end
+    self.roadNetwork:ensureBuilt()
     if modSettingsDirectory == nil then
         return "No mod settings folder"
     end
@@ -370,9 +364,7 @@ end
 
 
 function LivingRoads:consoleCommandNetworkInfo()
-    if not self.roadNetwork.isBuilt then
-        self.roadNetwork:build()
-    end
+    self.roadNetwork:ensureBuilt()
 
     return self.roadNetwork:getInfoText()
 end

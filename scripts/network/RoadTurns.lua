@@ -20,6 +20,7 @@ function RoadNetwork:connectTurns()
     self.stats.turns = 0
 
     for i, s0 in ipairs(nodes) do
+        self:pauseBuild()
         local s1 = s0.nextNode ~= nil and nodes[s0.nextNode] or nil
         local lengthS = s1 ~= nil and MathUtil.vector2Length(s1.x - s0.x, s1.z - s0.z) or 0
 
