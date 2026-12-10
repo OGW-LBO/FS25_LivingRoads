@@ -52,6 +52,19 @@ function TrafficPool:delete()
 end
 
 
+-- on the road or about to be: loading, coupling and driving
+function TrafficPool:getNumActive()
+    local count = 0
+    for _, rig in ipairs(self.rigs) do
+        if rig.state ~= TrafficPool.STATE_PARKED then
+            count = count + 1
+        end
+    end
+
+    return count
+end
+
+
 function TrafficPool:getNumParked()
     local count = 0
     for _, rig in ipairs(self.rigs) do
@@ -73,7 +86,8 @@ function TrafficPool:getWantsImplement()
 end
 
 
-function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance, useSpawnPoints)
+-- isHidden: only where no player sees the place
+function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance, useSpawnPoints, isHidden)
     local traffic = self.traffic
     local farmId = traffic:getFarmId()
     if farmId == nil then
@@ -91,7 +105,9 @@ function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance, useSpawnP
         implementEntry = catalog:pickImplement(vehicleEntry)
     end
 
+    self.places.isHiddenOnly = isHidden == true
     local place = self.places:find(LivingRoads.roadNetwork, traffic.waypoints, centerX, centerZ, minDistance, maxDistance, useSpawnPoints)
+    self.places.isHiddenOnly = false
     if place == nil then
         return false, "no free place to load"
     end
@@ -102,7 +118,10 @@ function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance, useSpawnP
         self.numSolo = self.numSolo + 1
     end
 
-    local rig = {id = self.nextRigId, farmId = farmId, place = place, vehicleEntry = vehicleEntry, implementEntry = implementEntry}
+    local settings = traffic.settings
+    local hopsMin = settings:get("patrolHopsMin")
+    local rig = {id = self.nextRigId, farmId = farmId, place = place, vehicleEntry = vehicleEntry, implementEntry = implementEntry,
+        hopsLeft = math.random(hopsMin, math.max(hopsMin, settings:get("patrolHopsMax")))}
     self.nextRigId = self.nextRigId + 1
     table.insert(self.rigs, rig)
     traffic.spawner:start(rig)
@@ -216,14 +235,33 @@ function TrafficPool:onDriveFinished(rig)
         return
     end
 
-    local settings = self.traffic.settings
-    local maxParked = math.max(settings:get("poolSize"), settings:get("trafficLimit"))
-    local x, _, z = getWorldTranslation(rig.tractor.rootNode)
-    if result ~= "arrived" or settings:get("poolSize") <= 0 or self:getNumParked() >= maxParked or not self:getIsOffRoad(x, z) then
+    if result ~= "arrived" then
         self:removeRig(rig, tostring(result))
         return
     end
 
+    -- after its round the combination drives home, that is it goes where nobody sees it
+    rig.hopsLeft = (rig.hopsLeft or 1) - 1
+    local x, _, z = getWorldTranslation(rig.tractor.rootNode)
+    if rig.hopsLeft > 0 and self:getCanPark(x, z) then
+        self:park(rig, x, z)
+    elseif not TrafficScheduler.getIsSeen(x, z) then
+        self:removeRig(rig, rig.hopsLeft > 0 and "nowhere to park" or "round done")
+    else
+        self:sendOff(rig)
+    end
+end
+
+
+function TrafficPool:getCanPark(x, z)
+    local settings = self.traffic.settings
+    local maxParked = math.max(settings:get("poolSize"), settings:get("trafficLimit"))
+
+    return settings:get("parkenAktiv") and settings:get("poolSize") > 0 and self:getNumParked() < maxParked and self:getIsOffRoad(x, z)
+end
+
+
+function TrafficPool:park(rig, x, z)
     rig.state = TrafficPool.STATE_PARKED
     rig.parkedDay = g_currentMission.environment.currentMonotonicDay
     rig.tractor:stopMotor()

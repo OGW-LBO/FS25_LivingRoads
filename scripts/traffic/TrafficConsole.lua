@@ -138,7 +138,7 @@ function TrafficConsole:consoleCommandTraffic()
     end
 
     local catalog = traffic.catalog
-    local text = TrafficConsole.getPoolText(traffic.pool)
+    local text = TrafficConsole.getPoolText(traffic.pool) .. "\n" .. traffic.scheduler:getText()
     if catalog.isBuilt then
         text = text .. string.format("\nCatalog: %d vehicles, %d trailers, %d implements", #catalog.vehicles, #catalog.trailers, #catalog.implements)
     end

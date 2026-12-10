@@ -45,6 +45,7 @@ function TrafficData:load()
         self.catalog = TrafficCatalog.new()
         self.spawner = TrafficSpawner.new(self.catalog)
         self.pool = TrafficPool.new(self)
+        self.scheduler = TrafficScheduler.new(self)
         g_messageCenter:subscribe(MessageType.PERIOD_CHANGED, self.onPeriodChanged, self)
     end
 
@@ -247,6 +248,9 @@ end
 function TrafficData:update(dt)
     if self.pool ~= nil then
         self.pool:update(dt)
+    end
+    if self.scheduler ~= nil then
+        self.scheduler:update(dt)
     end
 end
 
