@@ -171,26 +171,6 @@ function TrafficSettingsPage:selectTab()
 end
 
 
--- STRG+ALT+C: ESC > Settings > Living Roads. The settings are opened the way a click on their
--- icon does it; goToPage counts the pages differently and can land on a page a mod put in.
-function TrafficSettingsPage.open()
-    local page = TrafficSettingsPage.instance
-    if page == nil or g_gui == nil then
-        return
-    end
-
-    g_gui:showGui("InGameMenu")
-    local menu = g_inGameMenu
-    local tab = menu.pageTabs ~= nil and menu.pageTabs[page.frame] or nil
-    if menu.currentPage ~= page.frame and tab ~= nil then
-        tab.onClickCallback()
-    end
-    if menu.currentPage == page.frame then
-        page:selectTab()
-    end
-end
-
-
 function TrafficSettingsPage:onTabOpen(frame)
     frame:updateAbsolutePosition()
     frame.categoryHeaderText:setText(TrafficData.getText("NF_modTitle"))
