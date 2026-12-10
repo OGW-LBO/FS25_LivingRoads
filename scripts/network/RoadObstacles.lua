@@ -43,6 +43,26 @@ function RoadNetwork:onObstacleHit(nodeId)
 end
 
 
+-- lanes leaving the terrain are cut a little inside its edge, not every map has a wall there
+RoadNetwork.MAP_EDGE_MARGIN = 10
+RoadNetwork.MAP_EDGE = "map edge"
+
+function RoadNetwork.getMapEdge()
+    local size = g_currentMission ~= nil and g_currentMission.terrainSize or nil
+    if size == nil or size <= 2 * RoadNetwork.MAP_EDGE_MARGIN then
+        return nil
+    end
+
+    return size * 0.5 - RoadNetwork.MAP_EDGE_MARGIN
+end
+
+
+function RoadNetwork:getIsOffMap(x, z)
+    local edge = self.mapEdge
+    return edge ~= nil and (math.abs(x) > edge or math.abs(z) > edge)
+end
+
+
 function RoadNetwork.getObstacleName(nodeId)
     local parent = getParent(nodeId)
     if parent ~= nil and parent ~= 0 then

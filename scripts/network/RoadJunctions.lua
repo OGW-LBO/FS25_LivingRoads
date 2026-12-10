@@ -460,10 +460,12 @@ function RoadNetwork:startJunctions()
 
     function work.finish()
         local numFitted, numKept = 0, 0
+        self.droppedCorners = {}
         for _, corner in ipairs(self.cornerJoins or {}) do
             local key = (corner.isIn and "in" or "out") .. corner.at .. ":" .. corner.spline
             if covered[key] then
                 numFitted = numFitted + 1
+                table.insert(self.droppedCorners, corner)
             else
                 numKept = numKept + 1
                 self:addEdge(corner.from, corner.to, corner.cost, corner.kind, corner.footX, corner.footZ, corner.footT)

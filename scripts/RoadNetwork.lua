@@ -122,6 +122,7 @@ function RoadNetwork:beginBuild()
     self.buildFrames, self.longestSlice = 1, 0
     self.isBuilt = true
     self.obstacleMask = RoadNetwork.getObstacleMask()
+    self.mapEdge = RoadNetwork.getMapEdge()
     self.nodes = {}
     self.edges = {}
     self.edgeKeys = {}
@@ -190,6 +191,9 @@ function RoadNetwork:printBuildStats()
         #self.splines, stats.totalLength / 1000, #self.nodes, self.spacing, math.floor(stats.mainNodes * 100 / #self.nodes + 0.5), stats.turns, stats.junctions, stats.detours, stats.blockedJunctions))
     print(string.format("[LivingRoads] Lanes: %d two-lane, %d single-lane, %d one-way, %d with maxWidth, %d segments tighter than 8 m",
         stats.doubleLane, stats.singleLane, stats.unknownLane, stats.withMaxWidth, stats.tightSegments))
+    if (stats.restoredCornerJoins or 0) > 0 then
+        print(string.format("[LivingRoads] %d sharp joins kept straight, the fitted lines alone would cut off a road", stats.restoredCornerJoins))
+    end
 end
 
 

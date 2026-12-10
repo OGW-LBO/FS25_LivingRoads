@@ -67,6 +67,7 @@ function RoadNetwork:sampleSpline(spline, splineIndex, spacing)
     local t, sinceNode, lastX, lastY, lastZ = 0, 0, x, y, z
     local guard = 0
     local obstacle, obstacleX, obstacleZ
+    local wasOffMap = self:getIsOffMap(x, z)
 
     while t < 1 and guard < 100000 do
         guard = guard + 1
@@ -102,6 +103,12 @@ function RoadNetwork:sampleSpline(spline, splineIndex, spacing)
             node.radius = math.min(node.radius, arc / angle)
         end
 
+        local isOffMap = self:getIsOffMap(nx, nz)
+        if obstacle == nil and isOffMap ~= wasOffMap then
+            obstacle = RoadNetwork.MAP_EDGE
+            obstacleX, obstacleZ = nx, nz
+        end
+        wasOffMap = isOffMap
         if obstacle == nil then
             obstacle = self:getLaneObstacle(lastX, lastY, lastZ, nx, ny, nz)
             obstacleX, obstacleZ = nx, nz
@@ -118,7 +125,11 @@ function RoadNetwork:sampleSpline(spline, splineIndex, spacing)
                 self:addEdge(current, index, sinceNode, RoadNetwork.EDGE_SPLINE)
             else
                 self.stats.blockedLanes = (self.stats.blockedLanes or 0) + 1
-                print(string.format("[LivingRoads] Lane cut at %.0f %.0f, %s stands in the way", obstacleX, obstacleZ, RoadNetwork.getObstacleName(obstacle)))
+                if obstacle == RoadNetwork.MAP_EDGE then
+                    print(string.format("[LivingRoads] Lane cut at %.0f %.0f, it runs off the map", obstacleX, obstacleZ))
+                else
+                    print(string.format("[LivingRoads] Lane cut at %.0f %.0f, %s stands in the way", obstacleX, obstacleZ, RoadNetwork.getObstacleName(obstacle)))
+                end
                 obstacle = nil
             end
             current = index

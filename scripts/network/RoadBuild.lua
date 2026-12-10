@@ -2,12 +2,12 @@
 -- does not stall when a savegame starts. Whoever needs it at once gets the rest done
 -- right away.
 
-RoadNetwork.BUILD_SLICE = 0.004
+RoadNetwork.BUILD_SLICE = 0.008
 
 
 -- each stage works off its pieces one by one; a finish returning false stops the build
 function RoadNetwork:getBuildStages()
-    local work, joinDistance
+    local work, joinDistance, search
     local function getNodeCount()
         return #self.nodes
     end
@@ -21,7 +21,9 @@ function RoadNetwork:getBuildStages()
         {name = "junction detours", step = function() return work.detourNext() end},
         {name = "junction fitting", step = function() return work.fitNext() end, finish = function() work.finish() self.groundCache = nil end},
         {name = "turning places", start = function() self.stats.turns = 0 end, count = getNodeCount, unit = function(i) self:connectTurnNode(i) end},
-        {name = "lanes", finish = function() self:detectLanes() self:findMainNetwork() self:printBuildStats() end}
+        {name = "lanes", start = function() self:startLanes() end, count = getNodeCount, unit = function(i) self:detectLaneNode(i) end},
+        {name = "main network", start = function() search = self:newMainNetworkSearch() end, step = function() return search.step() end,
+            finish = function() self:printBuildStats() end}
     }
 end
 
