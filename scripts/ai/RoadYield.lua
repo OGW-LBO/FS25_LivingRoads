@@ -1,5 +1,5 @@
--- Making way: the room beside the path, places wide enough for two to pass, backing a tractor
--- to such a place, and the sign-up with the traffic of the game so its cars brake for us.
+-- Making way: the room beside the path, places wide enough for two to pass and backing a
+-- tractor to such a place.
 --
 -- Sides: along the path (-dirZ, dirX) points to the right hand side of the direction of travel.
 -- measureClearance gives that side as freeLeft, roadLeft and asphaltLeft.
@@ -330,40 +330,4 @@ function RoadYield:updateBackOff(dt, s, backS, sideOffset)
     AIVehicleUtil.driveToPoint(vehicle, dt, 1, true, false, lx, lz, RoadYield.BACK_SPEED, false)
 
     return false
-end
-
-
--- the cars of the game only brake for what is signed up with their traffic system, the game
--- does that for every vehicle a player sits in
-local function setTrafficPlayer(vehicle, isAdded)
-    local trafficSystem = g_currentMission.trafficSystem
-    if trafficSystem == nil or trafficSystem.trafficSystemId == nil or trafficSystem.trafficSystemId == 0 then
-        return
-    end
-    if vehicle.components == nil or vehicle.components[1] == nil then
-        return
-    end
-
-    local node = vehicle.components[1].node
-    if isAdded and vehicle.livingRoadsTrafficNode == nil then
-        addTrafficSystemPlayer(trafficSystem.trafficSystemId, node)
-        vehicle.livingRoadsTrafficNode = node
-    elseif not isAdded and vehicle.livingRoadsTrafficNode ~= nil then
-        removeTrafficSystemPlayer(trafficSystem.trafficSystemId, vehicle.livingRoadsTrafficNode)
-        vehicle.livingRoadsTrafficNode = nil
-    end
-end
-
-
--- the whole combination; a vehicle a player has just got into stays signed up, the game has
--- done that itself
-function RoadYield.setTrafficCombination(rootVehicle, isAdded)
-    for _, vehicle in ipairs(rootVehicle.childVehicles or {rootVehicle}) do
-        local isEntered = vehicle.getIsControlled ~= nil and vehicle:getIsControlled()
-        if isAdded or not isEntered then
-            setTrafficPlayer(vehicle, isAdded)
-        else
-            vehicle.livingRoadsTrafficNode = nil
-        end
-    end
 end

@@ -54,8 +54,8 @@ end
 function RoadDriver:update(dt)
     local vehicle = self.vehicle
     if vehicle.isDeleted or vehicle.isDeleting then
-        if not vehicle.isDeleted then
-            RoadYield.setTrafficCombination(vehicle, false)
+        if self.gameTraffic ~= nil then
+            self.gameTraffic:delete(vehicle.isDeleted)
         end
         self.state = RoadDriver.STATE_FINISHED
         return
@@ -164,7 +164,8 @@ function RoadDriver:startDriving()
     end
     -- driveToPoint never exceeds the cruise control speed
     vehicle:setCruiseControlMaxSpeed(self.profile.maxSpeed, nil)
-    RoadYield.setTrafficCombination(vehicle, true)
+    self.gameTraffic = RoadGameTraffic.new(vehicle)
+    self.gameTraffic:signUp()
 
     self.state = RoadDriver.STATE_DRIVE
 end
@@ -366,11 +367,19 @@ function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg, pass)
 
     if isWaiting and not self.isWaiting then
         self.stats.obstacleStops = self.stats.obstacleStops + 1
+        self.waitStartTime = g_time
+        if LivingRoads.debug then
+            self:printObstacleStop(obstacle)
+        end
     end
     if self.isWaiting and not isWaiting then
         self.progressTime = g_time
+        if LivingRoads.debug then
+            print(string.format("[LivingRoads] Way free again after %.1f s", (g_time - self.waitStartTime) / 1000))
+        end
     end
     self.isWaiting = isWaiting
+    self.gameTraffic:update(path, s, index, lead, pass.offset or 0, isWaiting, self.scanner)
 
     local speed = limit * 3.6
     if speed < 1.5 then
@@ -422,7 +431,9 @@ end
 
 function RoadDriver:release(result)
     local vehicle = self.vehicle
-    RoadYield.setTrafficCombination(vehicle, false)
+    if self.gameTraffic ~= nil then
+        self.gameTraffic:delete(false)
+    end
 
     vehicle.forceIsActive = self.previousForceIsActive == true
     if vehicle.setCruiseControlState ~= nil then

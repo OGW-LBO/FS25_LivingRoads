@@ -33,3 +33,10 @@ function RoadDriver:printStats(result)
         stats.deviationSum / math.max(1, stats.deviationSamples), stats.deviationMax, stats.deviationX, stats.deviationZ,
         stats.obstacleStops))
 end
+
+
+function RoadDriver:printObstacleStop(distance)
+    local scanner = self.scanner
+    print(string.format("[LivingRoads] Obstacle stop: %s at %.0f %.0f, %.1f m ahead, own position %.0f %.0f",
+        tostring(scanner.hitKind), scanner.hitX or 0, scanner.hitZ or 0, distance, self.path.x[self.pathIndex], self.path.z[self.pathIndex]))
+end

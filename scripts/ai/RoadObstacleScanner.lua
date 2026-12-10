@@ -10,6 +10,10 @@ RoadObstacleScanner.BOX_HEIGHT = 2.6
 RoadObstacleScanner.GROUND_CLEARANCE = 0.4
 RoadObstacleScanner.SIDE_MARGIN = 0.3
 
+RoadObstacleScanner.HIT_PLAYER = "player"
+RoadObstacleScanner.HIT_VEHICLE = "vehicle"
+RoadObstacleScanner.HIT_TRAFFIC = "car of the game"
+
 
 function RoadObstacleScanner.new(vehicle, profile)
     local self = setmetatable({}, RoadObstacleScanner_mt)
@@ -37,6 +41,7 @@ function RoadObstacleScanner:update(dt, path, s, range, lead, maxS, sideOffset, 
     self.timer = RoadObstacleScanner.INTERVAL
 
     self.distance = math.huge
+    self.hitKind, self.hitNode = nil, nil
     self.passing = passing
     sideOffset = sideOffset or 0
     local boxLength = RoadObstacleScanner.BOX_LENGTH
@@ -77,7 +82,7 @@ function RoadObstacleScanner:onObstacleOverlap(nodeId)
 
     local mission = g_currentMission
     if mission.playerSystem ~= nil and mission.playerSystem:getPlayerByRootNode(nodeId) ~= nil then
-        self.hasHit = true
+        self:setHit(RoadObstacleScanner.HIT_PLAYER, nodeId)
         return false
     end
 
@@ -89,14 +94,23 @@ function RoadObstacleScanner:onObstacleOverlap(nodeId)
                 return true
             end
         end
-        self.hasHit = true
+        self:setHit(RoadObstacleScanner.HIT_VEHICLE, nodeId)
         return false
     end
 
     if CollisionFlag.getHasGroupFlagSet(nodeId, CollisionFlag.TRAFFIC_VEHICLE) then
-        self.hasHit = true
+        self:setHit(RoadObstacleScanner.HIT_TRAFFIC, nodeId)
         return false
     end
 
     return true
+end
+
+
+-- what stands in the way, for the log and for the cars of the game that wait for us
+function RoadObstacleScanner:setHit(kind, nodeId)
+    self.hasHit = true
+    self.hitKind, self.hitNode = kind, nodeId
+    local x, _, z = getWorldTranslation(nodeId)
+    self.hitX, self.hitZ = x, z
 end

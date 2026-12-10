@@ -218,8 +218,8 @@ function TrafficSpawner:attach(rig)
     end
 
     TrafficSpawner.placeAtHitch(tractor, jointIndex, implement, inputIndex)
-    -- with the event, so clients that are already in the game see the coupling too
-    tractor:attachImplement(implement, inputIndex, jointIndex, false)
+    -- clients that are already in the game couple on their own once the implement is there
+    LivingRoadsAttachEvent.attach(tractor, implement, inputIndex, jointIndex)
     rig.state = TrafficSpawner.STATE_READY
 end
 

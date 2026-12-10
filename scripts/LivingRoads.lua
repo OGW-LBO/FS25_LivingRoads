@@ -20,11 +20,13 @@ source(modDirectory .. "scripts/vehicle/RoadVehicleChain.lua")
 source(modDirectory .. "scripts/RoadVehicleProfile.lua")
 source(modDirectory .. "scripts/ai/RoadObstacleScanner.lua")
 source(modDirectory .. "scripts/ai/RoadYield.lua")
+source(modDirectory .. "scripts/ai/RoadGameTraffic.lua")
 source(modDirectory .. "scripts/ai/RoadEncounter.lua")
 source(modDirectory .. "scripts/ai/RoadEncounterAgreement.lua")
 source(modDirectory .. "scripts/ai/RoadDriver.lua")
 source(modDirectory .. "scripts/ai/RoadDriverDebug.lua")
 source(modDirectory .. "scripts/events/LivingRoadsDriveEvent.lua")
+source(modDirectory .. "scripts/events/LivingRoadsAttachEvent.lua")
 source(modDirectory .. "scripts/traffic/TrafficFiles.lua")
 source(modDirectory .. "scripts/traffic/TrafficSettings.lua")
 source(modDirectory .. "scripts/traffic/TrafficSettingsFiles.lua")
@@ -105,6 +107,7 @@ function LivingRoads:deleteMap()
 
     self.roadNetwork = nil
     self.drivers = {}
+    LivingRoadsAttachEvent.pending = {}
 end
 
 
@@ -114,6 +117,7 @@ function LivingRoads:update(dt)
         traffic.mapRigs:update(dt)
         traffic.characters:update(dt)
     end
+    LivingRoadsAttachEvent.update()
     if not self.isServer then
         return
     end
