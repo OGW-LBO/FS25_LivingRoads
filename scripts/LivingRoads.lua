@@ -27,6 +27,11 @@ source(modDirectory .. "scripts/traffic/TrafficSettings.lua")
 source(modDirectory .. "scripts/traffic/TrafficSettingsFiles.lua")
 source(modDirectory .. "scripts/traffic/TrafficWaypoints.lua")
 source(modDirectory .. "scripts/traffic/TrafficMapIcons.lua")
+source(modDirectory .. "scripts/traffic/TrafficCatalog.lua")
+source(modDirectory .. "scripts/traffic/TrafficFarm.lua")
+source(modDirectory .. "scripts/traffic/TrafficSpawnPlaces.lua")
+source(modDirectory .. "scripts/traffic/TrafficSpawner.lua")
+source(modDirectory .. "scripts/traffic/TrafficPool.lua")
 source(modDirectory .. "scripts/traffic/TrafficInput.lua")
 source(modDirectory .. "scripts/traffic/TrafficData.lua")
 source(modDirectory .. "scripts/traffic/TrafficConsole.lua")
@@ -47,6 +52,8 @@ function LivingRoads:loadMap(filename)
         addConsoleCommand("lrNetworkInfo", "Shows the Living Roads road network", "consoleCommandNetworkInfo", self)
         addConsoleCommand("lrDebug", "Toggles path drawing and drive trace of Living Roads", "consoleCommandDebug", self)
         addConsoleCommand("lrDumpNetwork", "Writes the Living Roads road network to the mod settings folder, with the navigation map round [x z]", "consoleCommandDumpNetwork", self)
+        addConsoleCommand("lrSpawn", "Loads neighbour combinations near the player [count], or sends a parked one off again [wake]", "consoleCommandSpawn", TrafficConsole)
+        addConsoleCommand("lrTraffic", "Shows the neighbour combinations and the parked ones", "consoleCommandTraffic", TrafficConsole)
     end
 
     addConsoleCommand("lrDriveTo", "Drives the current vehicle over the road network to <x> <z> or the marked target [any]", "consoleCommandDriveTo", self)
@@ -75,6 +82,8 @@ function LivingRoads:deleteMap()
         removeConsoleCommand("lrNetworkInfo")
         removeConsoleCommand("lrDebug")
         removeConsoleCommand("lrDumpNetwork")
+        removeConsoleCommand("lrSpawn")
+        removeConsoleCommand("lrTraffic")
     end
 
     self.roadNetwork = nil
@@ -96,6 +105,10 @@ function LivingRoads:update(dt)
         if driver:getIsFinished() then
             self.drivers[vehicle] = nil
         end
+    end
+
+    if TrafficData.instance ~= nil then
+        TrafficData.instance:update(dt)
     end
 end
 
@@ -171,6 +184,17 @@ function LivingRoads:stopDrive(vehicle, connection)
     driver:stop("stopped")
 
     return "Drive stopped"
+end
+
+
+function LivingRoads:removeTraffic(connection)
+    if not LivingRoads.getIsAdminConnection(connection) then
+        return "Admin rights required"
+    end
+
+    local numRigs, numDrives = TrafficData.instance:removeAllTraffic()
+
+    return string.format("%d combinations removed, %d drives stopped", numRigs, numDrives)
 end
 
 

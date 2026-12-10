@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="113">
     <author>OGW</author>
-    <version>2.0.0.2</version>
+    <version>2.0.0.3</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -128,6 +128,11 @@ github.com/OGW-LBO/FS25_LivingRoads
             <en>Waypoint %d/%d: x %d, z %d, %s</en>
             <de>Wegpunkt %d/%d: x %d, z %d, %s</de>
             <fr>Point %d/%d : x %d, z %d, %s</fr>
+        </text>
+        <text name="NF_msg_verkehrEntfernt">
+            <en>%d neighbour combinations removed, %d drives stopped</en>
+            <de>%d Nachbar-Gespanne entfernt, %d Fahrten beendet</de>
+            <fr>%d attelages voisins retirés, %d trajets arrêtés</fr>
         </text>
         <text name="NF_msg_fahrtenBeendet">
             <en>%d drives stopped</en>

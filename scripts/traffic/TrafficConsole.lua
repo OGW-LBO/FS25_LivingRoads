@@ -92,3 +92,58 @@ function TrafficConsole:consoleCommandSettings(name, value)
 
     return string.format("%s = %s", name, tostring(traffic:applySettingEdit(name, value)))
 end
+
+
+TrafficConsole.MAX_SPAWN = 10
+TrafficConsole.SPAWN_MIN_DISTANCE = 60
+TrafficConsole.SPAWN_MAX_DISTANCE = 400
+
+
+-- near the player if there is one, else anywhere on the road network
+function TrafficConsole:consoleCommandSpawn(countText)
+    local traffic = TrafficData.instance
+    if traffic == nil or traffic.pool == nil then
+        return "Server only"
+    end
+    if not LivingRoads.roadNetwork.isBuilt then
+        LivingRoads.roadNetwork:build()
+    end
+
+    if countText == "wake" then
+        local _, text = traffic.pool:wakeParked()
+        return text
+    end
+
+    local centerX, centerZ
+    if g_localPlayer ~= nil then
+        centerX, centerZ = TrafficInput.getPlayerPlace()
+    end
+
+    local count = math.clamp(math.floor(tonumber(countText) or 1), 1, TrafficConsole.MAX_SPAWN)
+    local lines = {}
+    for _ = 1, count do
+        local isStarted, text = traffic.pool:spawn(centerX, centerZ, TrafficConsole.SPAWN_MIN_DISTANCE, TrafficConsole.SPAWN_MAX_DISTANCE)
+        table.insert(lines, text)
+        if not isStarted then
+            break
+        end
+    end
+
+    return table.concat(lines, "\n")
+end
+
+
+function TrafficConsole:consoleCommandTraffic()
+    local traffic = TrafficData.instance
+    if traffic == nil or traffic.pool == nil then
+        return "Server only"
+    end
+
+    local catalog = traffic.catalog
+    local text = traffic.pool:getText()
+    if catalog.isBuilt then
+        text = text .. string.format("\nCatalog: %d vehicles, %d trailers, %d implements", #catalog.vehicles, #catalog.trailers, #catalog.implements)
+    end
+
+    return text .. "\nNeighbour farm: " .. tostring(traffic.farmId)
+end

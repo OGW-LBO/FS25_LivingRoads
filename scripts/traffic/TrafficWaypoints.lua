@@ -15,14 +15,16 @@ TrafficWaypoints.CATEGORY_TEXTS = {
     [0] = "NF_wpCat_normal", [1] = "NF_wpCat_kurz", [2] = "NF_wpCat_lang", [4] = "NF_wpCat_spawn",
 }
 
--- order is the one of the old sync stream and of the edit event index
+-- order is the one of the old sync stream and of the edit event index. Up to build 239 only
+-- small tractors drove whatever was set, so only they are on when a file has no category version.
 TrafficWaypoints.VEHICLE_CATEGORIES = {
-    {name = "TRACTORSS", attribute = "catTractorS", configKey = "tractorsSmall"},
-    {name = "TRACTORSM", attribute = "catTractorM", configKey = "tractorsMedium"},
-    {name = "TRACTORSL", attribute = "catTractorL", configKey = "tractorsLarge"},
-    {name = "WHEELLOADERVEHICLES", attribute = "catLoader", configKey = "wheelLoaders"},
-    {name = "TELELOADERVEHICLES", attribute = "catTeleLoader", configKey = "teleLoaders"},
+    {name = "TRACTORSS", attribute = "catTractorS", configKey = "tractorsSmall", default = true},
+    {name = "TRACTORSM", attribute = "catTractorM", configKey = "tractorsMedium", default = false},
+    {name = "TRACTORSL", attribute = "catTractorL", configKey = "tractorsLarge", default = false},
+    {name = "WHEELLOADERVEHICLES", attribute = "catLoader", configKey = "wheelLoaders", default = false},
+    {name = "TELELOADERVEHICLES", attribute = "catTeleLoader", configKey = "teleLoaders", default = false},
 }
+TrafficWaypoints.CATEGORY_VERSION = 2
 
 
 function TrafficWaypoints.new()
@@ -30,8 +32,8 @@ function TrafficWaypoints.new()
 
     self.waypoints = {}
     self.vehicleCategories = {}
-    for index = 1, #TrafficWaypoints.VEHICLE_CATEGORIES do
-        self.vehicleCategories[index] = true
+    for index, category in ipairs(TrafficWaypoints.VEHICLE_CATEGORIES) do
+        self.vehicleCategories[index] = category.default
     end
     self.categoriesFromFile = false
 
@@ -81,12 +83,21 @@ function TrafficWaypoints:load(directory, isServer)
 
     if xmlFile == nil then
         print("[LivingRoads] No waypoint file for this map: " .. filename)
+        if isServer then
+            self:setCategoryDefaults(directory)
+        end
         return
     end
 
-    self:readXML(xmlFile)
+    local hasCategoryVersion = self:readXML(xmlFile)
+    if not hasCategoryVersion and isServer and sharedPath == nil then
+        delete(xmlFile)
+        self:setCategoryDefaults(directory)
+        return
+    end
 
     if sharedPath ~= nil then
+        self.categoriesFromFile = true
         setXMLString(xmlFile, TrafficWaypoints.XML_ROOT .. "#uebernommenFuer", TrafficFiles.getMapId() or "?")
         saveXMLFile(xmlFile)
         delete(xmlFile)
@@ -100,10 +111,23 @@ function TrafficWaypoints:load(directory, isServer)
 end
 
 
+-- once per file the vehicle categories go back to the defaults and are kept in the file from then on
+function TrafficWaypoints:setCategoryDefaults(directory)
+    for index, category in ipairs(TrafficWaypoints.VEHICLE_CATEGORIES) do
+        self.vehicleCategories[index] = category.default
+    end
+    self.categoriesFromFile = true
+    print("[LivingRoads] Vehicle categories set to small tractors only, change them with lrSettings")
+    self:save(directory)
+end
+
+
+-- returns whether the file already has the current category version
 function TrafficWaypoints:readXML(xmlFile)
     local root = TrafficWaypoints.XML_ROOT
+    local hasCategoryVersion = getXMLInt(xmlFile, root .. "#categoryVersion") == TrafficWaypoints.CATEGORY_VERSION
 
-    if getXMLInt(xmlFile, root .. "#catTractorS") ~= nil then
+    if hasCategoryVersion and getXMLInt(xmlFile, root .. "#catTractorS") ~= nil then
         for index, category in ipairs(TrafficWaypoints.VEHICLE_CATEGORIES) do
             self.vehicleCategories[index] = (getXMLInt(xmlFile, root .. "#" .. category.attribute) or 1) ~= 0
         end
@@ -131,6 +155,8 @@ function TrafficWaypoints:readXML(xmlFile)
         end
         index = index + 1
     end
+
+    return hasCategoryVersion
 end
 
 
@@ -142,6 +168,7 @@ function TrafficWaypoints:save(directory)
         return
     end
 
+    setXMLInt(xmlFile, root .. "#categoryVersion", TrafficWaypoints.CATEGORY_VERSION)
     for index, category in ipairs(TrafficWaypoints.VEHICLE_CATEGORIES) do
         setXMLInt(xmlFile, root .. "#" .. category.attribute, self.vehicleCategories[index] and 1 or 0)
     end

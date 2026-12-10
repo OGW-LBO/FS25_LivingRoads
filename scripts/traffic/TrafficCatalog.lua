@@ -1,0 +1,277 @@
+-- Which vehicles and implements of the shop may go on the road as neighbour traffic
+TrafficCatalog = {}
+local TrafficCatalog_mt = Class(TrafficCatalog)
+
+TrafficCatalog.MIN_SPEED = 30
+TrafficCatalog.TRAILER_CAPACITY = {[0] = 0, 4000, 8000, 15000}
+TrafficCatalog.TRAILER_WEIGHT = {[0] = 0, 2000, 4000, 6000}
+-- on a tight map the largest trailers stay at home
+TrafficCatalog.TIGHT_MAP_TRAILER_SIZE = 2
+TrafficCatalog.TRAILER_WEIGHT_FACTOR = 1.5
+TrafficCatalog.IMPLEMENT_MAX_WEIGHT = 3000
+TrafficCatalog.IMPLEMENT_WEIGHT_FACTOR = 0.5
+TrafficCatalog.IMPLEMENT_NO_WIDTH_WEIGHT = 1000
+TrafficCatalog.IMPLEMENT_WIDTH_PER_TON = 1.2
+TrafficCatalog.IMPLEMENT_MIN_WIDTH = 3
+TrafficCatalog.IMPLEMENT_MAX_WIDTH = 6
+
+TrafficCatalog.IMPLEMENT_CATEGORIES = {
+    TEDDERS = true, WINDROWERS = true, MOWERS = true, PLOWS = true, POWERHARROWS = true,
+    ROLLERS = true, MULCHERS = true, SUBSOILERS = true, GRASSLANDCARE = true,
+}
+TrafficCatalog.TRAILER_CATEGORIES = {
+    TRAILERS = true, TRAILERSFLATBED = true, SLURRYTANKS = true, BARRELS = true,
+    MANURESPREADERS = true, FERTILIZERSPREADERS = true, ANIMALTRANSPORT = true,
+}
+TrafficCatalog.BLOCKED_CATEGORIES = {
+    TRAILERSSEMI = true, LOWLOADERS = true, TRAILERSCHANGINGSYSTEM = true, AUGERWAGONS = true,
+    LOADERWAGONS = true, FORAGEMIXERS = true, WOODTRANSPORT = true, SUGARCANETRANSPORT = true,
+    COTTONTRANSPORT = true, BEETLOADING = true, SILOCOMPACTION = true,
+}
+TrafficCatalog.WATER_WORDS = {"boat", "ship", "ferry", "barge", "vessel", "aquaculture", "maritime", "fishing"}
+
+
+function TrafficCatalog.new()
+    local self = setmetatable({}, TrafficCatalog_mt)
+
+    self.vehicles = {}
+    self.trailers = {}
+    self.implements = {}
+    -- files that turned out unable to drive on their own, for this session
+    self.blockedFiles = {}
+    self.isBuilt = false
+
+    return self
+end
+
+
+local function getSpecs(item)
+    if item.specs == nil then
+        -- the shop fills the specs only when it is opened, on a dedicated server never
+        StoreItemUtil.loadSpecsFromXML(item)
+    end
+
+    return item.specs or {}
+end
+
+
+local function getPositive(value)
+    value = tonumber(value)
+    if value ~= nil and value > 0 then
+        return value
+    end
+
+    return nil
+end
+
+
+local function getWeight(item)
+    if getSpecs(item).weight == nil then
+        return nil
+    end
+
+    local tons = getPositive(Vehicle.getSpecValueWeight(item, nil, nil, nil, true, false))
+    return tons ~= nil and tons * 1000 or nil
+end
+
+
+local function getCapacity(item)
+    if getSpecs(item).capacity == nil then
+        return nil
+    end
+
+    local a, b = FillUnit.getSpecValueCapacity(item, nil, nil, nil, true, true)
+    return getPositive(math.max(tonumber(a) or 0, tonumber(b) or 0))
+end
+
+
+local function getNeededPower(item)
+    local neededPower = getSpecs(item).neededPower
+    if type(neededPower) == "table" then
+        return getPositive(neededPower.base)
+    end
+
+    return getPositive(neededPower)
+end
+
+
+local function getWorkingWidth(item)
+    local specs = getSpecs(item)
+    local width
+    if type(specs.workingWidth) == "table" then
+        width = getPositive(specs.workingWidth.width)
+    else
+        width = getPositive(specs.workingWidth)
+    end
+
+    if width == nil and type(specs.workingWidthConfig) == "table" then
+        for _, list in pairs(specs.workingWidthConfig) do
+            for _, entry in pairs(list) do
+                local entryWidth = type(entry) == "table" and getPositive(entry.width) or nil
+                if entryWidth ~= nil and (width == nil or entryWidth > width) then
+                    width = entryWidth
+                end
+            end
+        end
+    end
+
+    return width
+end
+
+
+local function getIsInCategories(item, categories)
+    if categories[item.categoryName] then
+        return true
+    end
+    for _, name in ipairs(item.categoryNames or {}) do
+        if categories[name] then
+            return true
+        end
+    end
+
+    return false
+end
+
+
+local function getIsWaterVehicle(filename)
+    filename = string.lower(filename)
+    for _, word in ipairs(TrafficCatalog.WATER_WORDS) do
+        if string.find(filename, word, 1, true) ~= nil then
+            return true
+        end
+    end
+
+    return false
+end
+
+
+function TrafficCatalog:build(settings, waypoints)
+    self.vehicles = {}
+    self.trailers = {}
+    self.implements = {}
+
+    local isTightMap = settings:get("engeMap")
+    local enabledCategories = {}
+    for index, category in ipairs(TrafficWaypoints.VEHICLE_CATEGORIES) do
+        enabledCategories[category.name] = waypoints.vehicleCategories[index]
+    end
+    if isTightMap then
+        enabledCategories.TRACTORSL = false
+    end
+
+    local trailerSize = settings:get("trafficTrailerSize")
+    if isTightMap then
+        trailerSize = math.min(trailerSize, TrafficCatalog.TIGHT_MAP_TRAILER_SIZE)
+    end
+    local maxCapacity = TrafficCatalog.TRAILER_CAPACITY[trailerSize]
+    local maxTrailerWeight = TrafficCatalog.TRAILER_WEIGHT[trailerSize]
+
+    for _, item in ipairs(g_storeManager:getItems()) do
+        local filename = item.xmlFilename
+        if filename ~= nil and item.bundleInfo == nil and not self.blockedFiles[filename] and not getIsWaterVehicle(filename)
+            and not getIsInCategories(item, TrafficCatalog.BLOCKED_CATEGORIES) then
+
+            if enabledCategories[item.categoryName] then
+                local maxSpeed = getPositive(getSpecs(item).maxSpeed)
+                if maxSpeed == nil or maxSpeed >= TrafficCatalog.MIN_SPEED then
+                    table.insert(self.vehicles, {
+                        filename = filename,
+                        category = item.categoryName,
+                        weight = getWeight(item),
+                        power = getPositive(getSpecs(item).power),
+                    })
+                end
+            elseif trailerSize > 0 then
+                self:addImplement(item, maxCapacity, maxTrailerWeight)
+            end
+        end
+    end
+
+    self.isBuilt = true
+    print(string.format("[LivingRoads] Traffic catalog: %d vehicles, %d trailers, %d implements (trailer size %d%s)",
+        #self.vehicles, #self.trailers, #self.implements, trailerSize, isTightMap and ", tight map" or ""))
+end
+
+
+function TrafficCatalog:addImplement(item, maxCapacity, maxTrailerWeight)
+    local weight = getWeight(item)
+    local capacity = getCapacity(item)
+    local entry = {filename = item.xmlFilename, weight = weight, neededPower = getNeededPower(item)}
+
+    if getIsInCategories(item, TrafficCatalog.IMPLEMENT_CATEGORIES) then
+        local width = getWorkingWidth(item)
+        if capacity == nil and weight ~= nil and weight <= TrafficCatalog.IMPLEMENT_MAX_WEIGHT
+            and (width ~= nil or weight <= TrafficCatalog.IMPLEMENT_NO_WIDTH_WEIGHT) then
+            entry.width = width
+            table.insert(self.implements, entry)
+        end
+    elseif getIsInCategories(item, TrafficCatalog.TRAILER_CATEGORIES) then
+        if (capacity == nil or capacity <= maxCapacity) and weight ~= nil and weight <= maxTrailerWeight then
+            entry.isTrailer = true
+            table.insert(self.trailers, entry)
+        end
+    end
+end
+
+
+-- the tractor needs the power and must not be pushed around by the weight behind it
+function TrafficCatalog.getFits(vehicle, entry)
+    if entry.neededPower ~= nil and vehicle.power ~= nil and entry.neededPower > vehicle.power then
+        return false
+    end
+    -- trailers and implements in the lists always have a weight
+    if vehicle.weight == nil then
+        return true
+    end
+
+    if entry.isTrailer then
+        return entry.weight <= vehicle.weight * TrafficCatalog.TRAILER_WEIGHT_FACTOR
+    end
+
+    if entry.weight > vehicle.weight * TrafficCatalog.IMPLEMENT_WEIGHT_FACTOR then
+        return false
+    end
+    local maxWidth = math.clamp(vehicle.weight / 1000 * TrafficCatalog.IMPLEMENT_WIDTH_PER_TON, TrafficCatalog.IMPLEMENT_MIN_WIDTH, TrafficCatalog.IMPLEMENT_MAX_WIDTH)
+
+    return entry.width == nil or entry.width <= maxWidth
+end
+
+
+function TrafficCatalog:pickVehicle()
+    if #self.vehicles == 0 then
+        return nil
+    end
+
+    return self.vehicles[math.random(#self.vehicles)]
+end
+
+
+-- only implements and trailers pulled behind, the front stays free
+function TrafficCatalog:pickImplement(vehicle)
+    if not string.find(vehicle.category, "TRACTORS", 1, true) then
+        return nil
+    end
+
+    local candidates = {}
+    for _, list in ipairs({self.trailers, self.implements}) do
+        for _, entry in ipairs(list) do
+            if not self.blockedFiles[entry.filename] and TrafficCatalog.getFits(vehicle, entry) then
+                table.insert(candidates, entry)
+            end
+        end
+    end
+    if #candidates == 0 then
+        return nil
+    end
+
+    return candidates[math.random(#candidates)]
+end
+
+
+function TrafficCatalog:blockFile(filename, reason)
+    if not self.blockedFiles[filename] then
+        self.blockedFiles[filename] = true
+        print(string.format("[LivingRoads] %s left out of the traffic: %s", filename, reason))
+    end
+    self.isBuilt = false
+end

@@ -173,24 +173,20 @@ function TrafficInput.showNextWaypoint(traffic)
 end
 
 
--- until the traffic is there it ends all drives of the mod
+-- removes the neighbour combinations and ends every drive of the mod
 function TrafficInput.stopAll(traffic)
     if not traffic:getIsLocalAdmin() then
         return
     end
 
     if not traffic.isServer then
-        g_client:getServerConnection():sendEvent(LivingRoadsDriveEvent.new(nil, LivingRoadsDriveEvent.ACTION_STOP))
+        g_client:getServerConnection():sendEvent(LivingRoadsDriveEvent.new(nil, LivingRoadsDriveEvent.ACTION_REMOVE_TRAFFIC))
         TrafficData.notify("NF_msg_anServer")
         return
     end
 
-    local numDrives = 0
-    for _ in pairs(LivingRoads.drivers) do
-        numDrives = numDrives + 1
-    end
-    LivingRoads:stopDrive(nil, nil)
-    TrafficData.notify("NF_msg_fahrtenBeendet", numDrives)
+    local numRigs, numDrives = traffic:removeAllTraffic()
+    TrafficData.notify("NF_msg_verkehrEntfernt", numRigs, numDrives)
 end
 
 

@@ -15,6 +15,8 @@ function TrafficData.new(directory, isServer)
     self.settings = TrafficSettings.new()
     self.waypoints = TrafficWaypoints.new()
     self.viewIndex = 0
+    -- the neighbour farm, on clients as far as the server told it
+    self.farmId = nil
 
     return self
 end
@@ -39,6 +41,11 @@ function TrafficData:load()
         if self.settings:get("debugLog") then
             LivingRoads.debug = true
         end
+
+        self.catalog = TrafficCatalog.new()
+        self.spawner = TrafficSpawner.new(self.catalog)
+        self.pool = TrafficPool.new(self)
+        g_messageCenter:subscribe(MessageType.PERIOD_CHANGED, self.onPeriodChanged, self)
     end
 
     if not self.isDedicated then
@@ -49,6 +56,10 @@ end
 
 function TrafficData:delete()
     g_messageCenter:unsubscribe(MessageType.OWN_PLAYER_ENTERED, self)
+    g_messageCenter:unsubscribe(MessageType.PERIOD_CHANGED, self)
+    if self.pool ~= nil then
+        self.pool:delete()
+    end
     if self.mapIcons ~= nil then
         self.mapIcons:delete()
         self.mapIcons = nil
@@ -67,6 +78,7 @@ function TrafficData:onOwnPlayerEntered()
 
     self.mapIcons = TrafficMapIcons.new(self.directory)
     TrafficMapIcons.installDrawHook()
+    TrafficFarm.installMapHook()
     self.mapIcons:update(self.waypoints)
 end
 
@@ -144,6 +156,7 @@ function TrafficData:applyWaypointEdit(operation, a, b, c)
         if not waypoints:setVehicleCategory(math.floor(a + 0.5), b >= 0.5) then
             return nil
         end
+        self.catalog.isBuilt = false
     else
         return nil
     end
@@ -181,18 +194,21 @@ function TrafficData:applySettingEdit(name, value)
 
     if name == "debugLog" then
         LivingRoads.debug = value
+    elseif name == "trafficTrailerSize" or name == "engeMap" then
+        self.catalog.isBuilt = false
     end
     if not self.isDedicated then
         self.settings:saveFallbackFile(self.directory)
     end
-    g_server:broadcastEvent(LivingRoadsSettingsEvent.newSync(self.settings))
+    g_server:broadcastEvent(LivingRoadsSettingsEvent.newSync(self.settings, self.farmId))
     print(string.format("[LivingRoads] Setting %s = %s", name, tostring(value)))
 
     return value
 end
 
 
-function TrafficData:onSettingsSynced(settings)
+function TrafficData:onSettingsSynced(settings, farmId)
+    self.farmId = farmId
     for _, definition in ipairs(TrafficSettings.DEFINITIONS) do
         if definition.isSynced then
             self.settings.values[definition.name] = settings.values[definition.name]
@@ -203,7 +219,53 @@ end
 
 function TrafficData:sendStateTo(connection)
     connection:sendEvent(LivingRoadsWaypointEvent.newSync(self.waypoints))
-    connection:sendEvent(LivingRoadsSettingsEvent.newSync(self.settings))
+    connection:sendEvent(LivingRoadsSettingsEvent.newSync(self.settings, self.farmId))
+end
+
+
+function TrafficData:getCatalog()
+    if not self.catalog.isBuilt then
+        self.catalog:build(self.settings, self.waypoints)
+    end
+
+    return self.catalog
+end
+
+
+-- chosen on first use and then kept for the session
+function TrafficData:getFarmId()
+    if not self.isFarmResolved then
+        self.isFarmResolved = true
+        self.farmId = TrafficFarm.resolve(self.settings:get("farmId"))
+        g_server:broadcastEvent(LivingRoadsSettingsEvent.newSync(self.settings, self.farmId))
+    end
+
+    return self.farmId
+end
+
+
+function TrafficData:update(dt)
+    if self.pool ~= nil then
+        self.pool:update(dt)
+    end
+end
+
+
+function TrafficData:onPeriodChanged()
+    self.pool:onPeriodChanged()
+end
+
+
+-- returns the number of combinations and drives that were ended
+function TrafficData:removeAllTraffic()
+    local numRigs = self.pool:removeAll()
+    local numDrives = 0
+    for _ in pairs(LivingRoads.drivers) do
+        numDrives = numDrives + 1
+    end
+    LivingRoads:stopDrive(nil, nil)
+
+    return numRigs, numDrives
 end
 
 

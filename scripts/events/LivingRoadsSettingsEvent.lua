@@ -21,9 +21,10 @@ end
 
 
 -- the server sends all synced values to the clients
-function LivingRoadsSettingsEvent.newSync(settings)
+function LivingRoadsSettingsEvent.newSync(settings, farmId)
     local self = LivingRoadsSettingsEvent.emptyNew()
     self.settings = settings
+    self.farmId = farmId
 
     return self
 end
@@ -33,6 +34,9 @@ function LivingRoadsSettingsEvent:readStream(streamId, connection)
     if connection:getIsServer() then
         self.settings = TrafficSettings.new()
         self.settings:readStream(streamId)
+        if streamReadBool(streamId) then
+            self.farmId = streamReadUInt8(streamId)
+        end
     else
         self.name = streamReadString(streamId)
         self.value = streamReadString(streamId)
@@ -48,6 +52,9 @@ function LivingRoadsSettingsEvent:writeStream(streamId, connection)
         streamWriteString(streamId, self.value)
     else
         self.settings:writeStream(streamId)
+        if streamWriteBool(streamId, self.farmId ~= nil) then
+            streamWriteUInt8(streamId, self.farmId)
+        end
     end
 end
 
@@ -59,7 +66,7 @@ function LivingRoadsSettingsEvent:run(connection)
     end
 
     if connection:getIsServer() then
-        traffic:onSettingsSynced(self.settings)
+        traffic:onSettingsSynced(self.settings, self.farmId)
         return
     end
 

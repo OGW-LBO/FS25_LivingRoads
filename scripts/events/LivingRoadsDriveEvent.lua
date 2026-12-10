@@ -5,7 +5,8 @@ InitEventClass(LivingRoadsDriveEvent, "LivingRoadsDriveEvent")
 
 LivingRoadsDriveEvent.ACTION_START = 0
 LivingRoadsDriveEvent.ACTION_STOP = 1
-LivingRoadsDriveEvent.SEND_NUM_BITS = 1
+LivingRoadsDriveEvent.ACTION_REMOVE_TRAFFIC = 2
+LivingRoadsDriveEvent.SEND_NUM_BITS = 2
 
 
 function LivingRoadsDriveEvent.emptyNew()
@@ -56,7 +57,9 @@ function LivingRoadsDriveEvent:run(connection)
     end
 
     local text
-    if self.action == LivingRoadsDriveEvent.ACTION_START then
+    if self.action == LivingRoadsDriveEvent.ACTION_REMOVE_TRAFFIC then
+        text = LivingRoads:removeTraffic(connection)
+    elseif self.action == LivingRoadsDriveEvent.ACTION_START then
         if self.vehicle == nil then
             return
         end
