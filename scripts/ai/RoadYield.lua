@@ -203,6 +203,51 @@ function RoadYield:getSideRoom(free, isObject, tyreEdge)
 end
 
 
+-- metres to move over before the waiting place, with a trailer once more the length of the
+-- combination so the trailer is beside the road as well when the tractor stops
+function RoadYield:getRunUp()
+    local profile = self.driver.profile
+    if profile.hasTrailer then
+        return RoadYield.SHIFT_LENGTH + profile.length
+    end
+
+    return RoadYield.SHIFT_LENGTH
+end
+
+
+-- how far the last trailer stands beside the line, nil without trailer
+function RoadYield:getTrailerDeviation()
+    local driver = self.driver
+    local vehicle = driver.vehicle
+    local rootX, _, rootZ = getWorldTranslation(vehicle.rootNode)
+    local lastX, lastZ
+    local lastDistance = 0
+    for _, child in ipairs(vehicle.childVehicles or {}) do
+        if child ~= vehicle and child.rootNode ~= nil then
+            local x, _, z = getWorldTranslation(child.rootNode)
+            local distance = MathUtil.vector2Length(x - rootX, z - rootZ)
+            if distance > lastDistance then
+                lastX, lastZ, lastDistance = x, z, distance
+            end
+        end
+    end
+    if lastX == nil then
+        return nil
+    end
+
+    local path = driver.path
+    local leg = path.legs[driver.legIndex]
+    local headingX, headingZ = driver:getMovingDirection(leg)
+    local firstIndex = driver.pathIndex
+    while firstIndex > leg.first and path.s[firstIndex] > driver.pathS - lastDistance - RoadYield.SHIFT_LENGTH do
+        firstIndex = firstIndex - 1
+    end
+    local _, _, deviation = RoadNetwork.projectOnPath(path, lastX, lastZ, firstIndex, RoadDriver.SEARCH_WINDOW, leg.first, leg.last, headingX, headingZ)
+
+    return deviation
+end
+
+
 -- what was measured at a place, for the log
 function RoadYield:getStationText(s)
     local station = self.stations[math.floor(s / RoadYield.STATION_STEP)]
@@ -233,9 +278,10 @@ end
 -- of the vehicle at the returned position. Both together have to make up separation.
 function RoadYield:findSpot(fromS, toS, separation, isBackwards)
     local profile = self.driver.profile
-    local stations = self:getStations(fromS - profile.length - RoadYield.SHIFT_LENGTH, toS + RoadYield.SPOT_MARGIN)
+    local runUp = self:getRunUp()
+    local stations = self:getStations(fromS - profile.length - runUp, toS + RoadYield.SPOT_MARGIN)
     local step = RoadYield.STATION_STEP
-    local stationsBack = math.ceil((profile.length + RoadYield.SHIFT_LENGTH) / step)
+    local stationsBack = math.ceil((profile.length + runUp) / step)
     local stationsAhead = math.ceil(RoadYield.SPOT_MARGIN / step)
 
     local first, last, direction = 1, #stations, 1

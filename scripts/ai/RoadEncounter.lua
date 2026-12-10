@@ -19,6 +19,7 @@ RoadEncounter.PASS_SPEED = 15
 RoadEncounter.VERGE_SPEED = 6
 RoadEncounter.MOVING_SPEED = 2
 RoadEncounter.RETURN_MARGIN = 2
+RoadEncounter.TRAILER_TIMEOUT = 15000
 
 RoadEncounter.ROLE_WAIT = 1
 RoadEncounter.ROLE_BACK = 2
@@ -146,7 +147,7 @@ function RoadEncounter:findOncoming(path, s, index, range)
                 local lateral = (other.x - path.x[bestI]) * -dirZ + (other.z - path.z[bestI]) * dirX
                 local separation = (profile.width + other.width) * 0.5 + RoadEncounter.GAP
                 local distance = path.s[bestI] - s
-                if other.dirX * dirX + other.dirZ * dirZ < RoadEncounter.ONCOMING_DOT and math.abs(lateral) < separation + RoadEncounter.NEAR_PATH
+                if other.dirX * dirX + other.dirZ * dirZ < RoadEncounter.ONCOMING_DOT and bestDistance < separation + RoadEncounter.NEAR_PATH
                     and distance > -behind and (best == nil or distance < best.distance) then
                     other.index, other.distance, other.lateral, other.separation = bestI, distance, lateral, separation
                     best = other
@@ -299,8 +300,13 @@ end
 function RoadEncounter:planMakingWay(s)
     local shift = RoadYield.SHIFT_LENGTH
     self.targetOffset = 0
+    if self.driver.vehicle:getLastSpeed() < RoadEncounter.MOVING_SPEED * 0.5 then
+        self.standingTime = (self.standingTime or 0) + RoadEncounter.INTERVAL
+    else
+        self.standingTime = 0
+    end
     if self.role == RoadEncounter.ROLE_WAIT then
-        if s >= self.stopS - self.driver.profile.length - shift then
+        if s >= self.stopS - self.driver.profile.length - self.yield:getRunUp() then
             self.targetOffset = self.roleOffset
         end
     elseif self.role == RoadEncounter.ROLE_BACK then
@@ -322,7 +328,12 @@ function RoadEncounter:getIsInPlace()
     local isShifted = self.offset >= self.roleOffset - 0.2 and (driver.deviation or 0) >= self.roleOffset - 0.5
     if self.role == RoadEncounter.ROLE_WAIT then
         local isStanding = driver.vehicle:getLastSpeed() < RoadEncounter.MOVING_SPEED * 0.5
-        return isShifted and (s >= self.stopS - 2 or isStanding)
+        if not isShifted or not (s >= self.stopS - 2 or isStanding) then
+            return false
+        end
+        -- the trailer has to be beside the road too, unless it does not get there at all
+        local trailerDeviation = self.yield:getTrailerDeviation()
+        return trailerDeviation == nil or trailerDeviation >= self.roleOffset - 0.6 or (self.standingTime or 0) > RoadEncounter.TRAILER_TIMEOUT
     elseif self.role == RoadEncounter.ROLE_BACK then
         return isShifted and s <= self.backS + 1
     end
@@ -384,11 +395,10 @@ end
 
 
 -- a waiting place has to lie far enough ahead to move over on the way there, a vehicle that
--- has already stopped cannot move sideways any more
+-- has already stopped cannot move sideways any more. It moves over while it slows down, so
+-- the run up is enough.
 function RoadEncounter:getSpotLead()
-    local speed = self.driver.vehicle:getLastSpeed() / 3.6
-
-    return self.driver.profile.length + RoadYield.SHIFT_LENGTH + speed * speed / (2 * RoadDriver.DECELERATION)
+    return self.driver.profile.length + self.yield:getRunUp()
 end
 
 
