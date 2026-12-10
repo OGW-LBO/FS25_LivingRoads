@@ -87,6 +87,13 @@ function TrafficFarm.resolve(configFarmId)
 end
 
 
+-- the tractors of the neighbour farm, implements ride along with them
+function TrafficFarm.getIsNeighbourTractor(vehicle, farmId)
+    return not vehicle.isDeleted and (vehicle.rootVehicle == nil or vehicle.rootVehicle == vehicle)
+        and vehicle.spec_motorized ~= nil and vehicle:getOwnerFarmId() == farmId
+end
+
+
 function TrafficFarm.getIsNeighbourHotspot(hotspot)
     local traffic = TrafficData.instance
     if traffic == nil or traffic.farmId == nil then

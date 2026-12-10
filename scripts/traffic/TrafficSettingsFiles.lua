@@ -1,7 +1,31 @@
 -- Where the settings are kept: server config, savegame and the fallback file of a host
 
 
--- a missing config is written as template and read on the next start
+-- entries older versions wrote and nothing reads any more
+TrafficSettings.DEAD_CONFIG_KEYS = {
+    "maxWorkers", "spawnBereichRadius", "rueckwaertsPlanen", "spielverkehrAnmelden", "zielQuelle", "fahrerfigurenAufServer",
+}
+
+
+-- a config with dead entries or without some of the current ones is from an older version
+local function getIsOutdated(xmlFile, root)
+    for _, name in ipairs(TrafficSettings.DEAD_CONFIG_KEYS) do
+        if hasXMLProperty(xmlFile, root .. "." .. name) then
+            return true
+        end
+    end
+    for _, definition in ipairs(TrafficSettings.DEFINITIONS) do
+        if definition.inConfig and not hasXMLProperty(xmlFile, root .. "." .. definition.name) then
+            return true
+        end
+    end
+
+    return false
+end
+
+
+-- A missing config is written as template and read on the next start. An outdated one is
+-- written anew into the folder of this mod, with the values it had.
 function TrafficSettings:loadServerConfig(directory, waypoints)
     local root = TrafficSettings.CONFIG_ROOT
     local path = TrafficFiles.getReadPath(directory, TrafficSettings.CONFIG_FILENAME)
@@ -11,22 +35,22 @@ function TrafficSettings:loadServerConfig(directory, waypoints)
         return
     end
 
+    local configValues = {}
     for _, definition in ipairs(TrafficSettings.DEFINITIONS) do
         if definition.inConfig then
             local key = root .. "." .. definition.name
             local value
             if definition.kind == "bool" then
                 value = getXMLBool(xmlFile, key)
-            elseif definition.kind == "string" then
-                value = getXMLString(xmlFile, key)
             elseif definition.kind == "float" then
                 value = getXMLFloat(xmlFile, key)
             else
                 value = getXMLInt(xmlFile, key)
             end
-            self:set(definition.name, value)
+            configValues[definition.name] = self:set(definition.name, value)
         end
     end
+    local isOutdated = getIsOutdated(xmlFile, root)
 
     local values = self.values
     values.patrolHopsMax = math.max(values.patrolHopsMax, values.patrolHopsMin)
@@ -36,21 +60,26 @@ function TrafficSettings:loadServerConfig(directory, waypoints)
     end
 
     -- categories set in game are kept in the waypoint file and win over the config
-    if not waypoints.categoriesFromFile then
-        for index, category in ipairs(TrafficWaypoints.VEHICLE_CATEGORIES) do
-            local isEnabled = getXMLBool(xmlFile, root .. ".vehicles." .. category.configKey)
-            if isEnabled ~= nil then
-                waypoints.vehicleCategories[index] = isEnabled
-            end
+    configValues.vehicles = {}
+    for index, category in ipairs(TrafficWaypoints.VEHICLE_CATEGORIES) do
+        local isEnabled = getXMLBool(xmlFile, root .. ".vehicles." .. category.configKey)
+        configValues.vehicles[index] = isEnabled
+        if isEnabled ~= nil and not waypoints.categoriesFromFile then
+            waypoints.vehicleCategories[index] = isEnabled
         end
     end
 
     delete(xmlFile)
     print("[LivingRoads] Server config loaded: " .. path)
+
+    if isOutdated then
+        self:writeConfigTemplate(directory .. TrafficSettings.CONFIG_FILENAME, waypoints, configValues)
+    end
 end
 
 
-function TrafficSettings:writeConfigTemplate(path, waypoints)
+-- values: the ones to keep, everything else gets its default
+function TrafficSettings:writeConfigTemplate(path, waypoints, values)
     local root = TrafficSettings.CONFIG_ROOT
     local xmlFile = TrafficFiles.createXML(path, "livingRoadsConfig", root)
     if xmlFile == nil then
@@ -62,10 +91,11 @@ function TrafficSettings:writeConfigTemplate(path, waypoints)
         if definition.inConfig then
             local key = root .. "." .. definition.name
             local value = definition.default
+            if values ~= nil and values[definition.name] ~= nil then
+                value = values[definition.name]
+            end
             if definition.kind == "bool" then
                 setXMLBool(xmlFile, key, value)
-            elseif definition.kind == "string" then
-                setXMLString(xmlFile, key, value)
             elseif definition.kind == "float" then
                 setXMLFloat(xmlFile, key, value)
             else
@@ -74,12 +104,20 @@ function TrafficSettings:writeConfigTemplate(path, waypoints)
         end
     end
     for index, category in ipairs(TrafficWaypoints.VEHICLE_CATEGORIES) do
-        setXMLBool(xmlFile, root .. ".vehicles." .. category.configKey, waypoints.vehicleCategories[index])
+        local isEnabled = waypoints.vehicleCategories[index]
+        if values ~= nil and values.vehicles[index] ~= nil then
+            isEnabled = values.vehicles[index]
+        end
+        setXMLBool(xmlFile, root .. ".vehicles." .. category.configKey, isEnabled)
     end
 
     saveXMLFile(xmlFile)
     delete(xmlFile)
-    print("[LivingRoads] Server config template written: " .. path)
+    if values ~= nil then
+        print("[LivingRoads] Server config cleaned up, dead entries dropped and the values kept: " .. path)
+    else
+        print("[LivingRoads] Server config template written: " .. path)
+    end
 end
 
 

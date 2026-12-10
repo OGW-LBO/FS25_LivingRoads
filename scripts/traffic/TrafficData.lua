@@ -71,6 +71,7 @@ function TrafficData:delete()
         self.mapRigs:delete()
         self.mapRigs = nil
     end
+    self.characters = nil
     if self.settingsPage ~= nil then
         self.settingsPage:delete()
         self.settingsPage = nil
@@ -90,6 +91,7 @@ function TrafficData:onOwnPlayerEntered()
 
     self.mapIcons = TrafficMapIcons.new(self.directory)
     self.mapRigs = TrafficMapRigs.new(self)
+    self.characters = TrafficCharacters.new(self)
     TrafficMapIcons.installDrawHook()
     TrafficFarm.installMapHook()
     self.mapIcons:update(self.waypoints)

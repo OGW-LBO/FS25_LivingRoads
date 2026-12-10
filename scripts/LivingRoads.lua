@@ -31,6 +31,7 @@ source(modDirectory .. "scripts/traffic/TrafficSettingsFiles.lua")
 source(modDirectory .. "scripts/traffic/TrafficWaypoints.lua")
 source(modDirectory .. "scripts/traffic/TrafficMapIcons.lua")
 source(modDirectory .. "scripts/traffic/TrafficMapRigs.lua")
+source(modDirectory .. "scripts/traffic/TrafficCharacters.lua")
 source(modDirectory .. "scripts/traffic/TrafficCatalog.lua")
 source(modDirectory .. "scripts/traffic/TrafficFarm.lua")
 source(modDirectory .. "scripts/traffic/TrafficSpawnPlaces.lua")
@@ -105,6 +106,7 @@ function LivingRoads:update(dt)
     local traffic = TrafficData.instance
     if traffic ~= nil and traffic.mapRigs ~= nil then
         traffic.mapRigs:update(dt)
+        traffic.characters:update(dt)
     end
     if not self.isServer then
         return

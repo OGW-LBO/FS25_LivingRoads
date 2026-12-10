@@ -82,13 +82,6 @@ function TrafficMapRigs:removeHotspot(vehicle)
 end
 
 
--- the tractors of the neighbour farm, implements ride along with them
-local function getIsNeighbourTractor(vehicle, farmId)
-    return not vehicle.isDeleted and (vehicle.rootVehicle == nil or vehicle.rootVehicle == vehicle)
-        and vehicle.spec_motorized ~= nil and vehicle:getOwnerFarmId() == farmId
-end
-
-
 function TrafficMapRigs:update(dt)
     self.updateTime = self.updateTime - dt
     if self.updateTime > 0 then
@@ -102,7 +95,7 @@ function TrafficMapRigs:update(dt)
     local seen = {}
     if isShown then
         for _, vehicle in pairs(g_currentMission.vehicleSystem.vehicles) do
-            if getIsNeighbourTractor(vehicle, self.traffic.farmId) then
+            if TrafficFarm.getIsNeighbourTractor(vehicle, self.traffic.farmId) then
                 seen[vehicle] = true
                 local hotspot = self.hotspots[vehicle]
                 if hotspot == nil then

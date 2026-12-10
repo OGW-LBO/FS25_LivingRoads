@@ -29,11 +29,7 @@ TrafficSettings.DEFINITIONS = {
     {name = "parkTimeFactor", kind = "float", default = 1.0, min = 0.2, max = 10, inConfig = true},
     {name = "poolSize", kind = "int", default = 6, min = 0, max = 12, inConfig = true},
     {name = "aufraeumenMinTage", kind = "int", default = 7, min = 0, max = 365, inConfig = true},
-    {name = "fahrerfigurenAufServer", kind = "string", default = "auto", options = {"auto", "true", "false"}, inConfig = true},
-    {name = "rueckwaertsPlanen", kind = "bool", default = false, inConfig = true},
-    {name = "spielverkehrAnmelden", kind = "bool", default = true, inConfig = true},
     {name = "dayRhythm", kind = "bool", default = true, inConfig = true},
-    {name = "zielQuelle", kind = "string", default = "strassen", options = {"strassen", "wegpunkte"}, inConfig = true},
     {name = "trailerChance", kind = "int", default = 40, min = 0, max = 100, inConfig = true},
 }
 
@@ -85,16 +81,6 @@ function TrafficSettings.normalize(definition, value)
 
     if definition.kind == "bool" then
         return TrafficFiles.parseBool(value)
-    end
-
-    if definition.kind == "string" then
-        value = string.lower(tostring(value))
-        for _, option in ipairs(definition.options) do
-            if option == value then
-                return value
-            end
-        end
-        return nil
     end
 
     value = tonumber(value)
