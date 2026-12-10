@@ -672,35 +672,30 @@ function RoadNetwork:writeToFile(filename)
 
     for splineIndex, spline in ipairs(g_currentMission.aiSystem.roadSplines) do
         local length = getSplineLength(spline) or 0
-        file:write(string.format("S %d %.1f %s
-", splineIndex, length, tostring(getUserAttribute(spline, "maxWidth"))))
+        file:write(string.format("S %d %.1f %s\n", splineIndex, length, tostring(getUserAttribute(spline, "maxWidth"))))
         if length > 0 then
             local t = 0
             local x, _, z = getSplinePosition(spline, 0)
-            file:write(string.format("P %d %.2f %.2f
-", splineIndex, x, z))
+            file:write(string.format("P %d %.2f %.2f\n", splineIndex, x, z))
             while t < 1 do
                 local nx, _, nz, nt = getSplinePositionWithDistance(spline, t, 1, true, 0.01)
                 if nt == nil or nt <= t then
                     break
                 end
-                file:write(string.format("P %d %.2f %.2f
-", splineIndex, nx, nz))
+                file:write(string.format("P %d %.2f %.2f\n", splineIndex, nx, nz))
                 t = nt
             end
         end
     end
 
     for i, node in ipairs(self.nodes) do
-        file:write(string.format("N %d %d %.4f %.2f %.2f %.2f %.3f %.3f %d %d %.1f %d %s
-", i, node.splineIndex, node.t, node.x, node.y, node.z,
+        file:write(string.format("N %d %d %.4f %.2f %.2f %.2f %.3f %.3f %d %d %.1f %d %s\n", i, node.splineIndex, node.t, node.x, node.y, node.z,
             node.dirX, node.dirZ, node.prevNode or 0, node.nextNode or 0, node.width, node.lanes, tostring(self.mainNetwork[i] == true)))
     end
 
     for i, list in pairs(self.edges) do
         for _, edge in ipairs(list) do
-            file:write(string.format("E %d %d %d %.1f
-", i, edge.to, edge.kind, edge.cost))
+            file:write(string.format("E %d %d %d %.1f\n", i, edge.to, edge.kind, edge.cost))
         end
     end
 
