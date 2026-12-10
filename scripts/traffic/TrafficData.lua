@@ -71,6 +71,11 @@ function TrafficData:delete()
         self.mapRigs:delete()
         self.mapRigs = nil
     end
+    if self.settingsPage ~= nil then
+        self.settingsPage:delete()
+        self.settingsPage = nil
+        TrafficSettingsPage.instance = nil
+    end
     -- the input contexts are gone with the mission
     TrafficInput.eventIds = {}
 end
@@ -88,6 +93,19 @@ function TrafficData:onOwnPlayerEntered()
     TrafficMapIcons.installDrawHook()
     TrafficFarm.installMapHook()
     self.mapIcons:update(self.waypoints)
+
+    local settingsPage = TrafficSettingsPage.new(self)
+    if settingsPage:build() then
+        self.settingsPage = settingsPage
+        TrafficSettingsPage.instance = settingsPage
+    end
+end
+
+
+function TrafficData:refreshSettingsPage()
+    if self.settingsPage ~= nil then
+        self.settingsPage:refresh()
+    end
 end
 
 
@@ -210,6 +228,7 @@ function TrafficData:applySettingEdit(name, value)
         self.settings:saveFallbackFile(self.directory)
     end
     g_server:broadcastEvent(LivingRoadsSettingsEvent.newSync(self.settings, self.farmId))
+    self:refreshSettingsPage()
     print(string.format("[LivingRoads] Setting %s = %s", name, tostring(value)))
 
     return value
@@ -223,6 +242,7 @@ function TrafficData:onSettingsSynced(settings, farmId)
             self.settings.values[definition.name] = settings.values[definition.name]
         end
     end
+    self:refreshSettingsPage()
 end
 
 

@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="113">
     <author>OGW</author>
-    <version>2.0.0.17</version>
+    <version>2.0.0.18</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -158,6 +158,91 @@ github.com/OGW-LBO/FS25_LivingRoads
             <en>Spawn point</en>
             <de>Spawnpunkt</de>
             <fr>Point d'apparition</fr>
+        </text>
+        <text name="NF_setting_title">
+            <en>Living Roads</en>
+            <de>Lebendige Straßen</de>
+            <fr>Routes Vivantes</fr>
+        </text>
+        <text name="NF_active_short">
+            <en>Traffic active</en>
+            <de>Verkehr aktiv</de>
+            <fr>Circulation active</fr>
+        </text>
+        <text name="NF_active_long">
+            <en>Switches the neighbours' traffic on or off. Off = no new combinations, the ones on the road disappear as soon as nobody sees them.</en>
+            <de>Schaltet den Verkehr der Nachbarn ein oder aus. Aus = keine neuen Gespanne, die unterwegs verschwinden, sobald sie niemand sieht.</de>
+            <fr>Active ou désactive la circulation des voisins. Désactivé = plus de nouveaux attelages, ceux en route disparaissent dès que personne ne les voit.</fr>
+        </text>
+        <text name="NF_trafficLimit_short">
+            <en>Vehicles at the same time</en>
+            <de>Fahrzeuge gleichzeitig</de>
+            <fr>Véhicules simultanés</fr>
+        </text>
+        <text name="NF_trafficLimit_long">
+            <en>How many neighbour combinations are on the road at most at the same time (0-12). Fewer drive in the morning, at noon and in the evening, none at night.</en>
+            <de>Wie viele Nachbar-Gespanne höchstens gleichzeitig unterwegs sind (0-12). Morgens, mittags und abends fahren weniger, nachts keine.</de>
+            <fr>Nombre maximal d'attelages voisins en circulation en même temps (0-12). Moins le matin, à midi et le soir, aucun la nuit.</fr>
+        </text>
+        <text name="NF_trafficTrailerSize_short">
+            <en>Implements &amp; trailers</en>
+            <de>Geräte &amp; Anhänger</de>
+            <fr>Outils et remorques</fr>
+        </text>
+        <text name="NF_trafficTrailerSize_long">
+            <en>What the neighbours' tractors may tow. off = nothing | small = up to 4,000 l and 2 t | medium = up to 8,000 l and 4 t | all = up to 15,000 l and 6 t. Tippers, tankers, spreaders and livestock trailers follow these limits; implements without a tank (tedder, windrower, mower, plough, roller, power harrow, mulcher) come along from small on.</en>
+            <de>Was die Traktoren der Nachbarn ziehen dürfen. aus = nichts | klein = bis 4.000 l und 2 t | mittel = bis 8.000 l und 4 t | alles = bis 15.000 l und 6 t. An diese Grenzen halten sich Kipper, Fässer, Streuer und Viehanhänger; Geräte ohne Tank (Wender, Schwader, Mähwerk, Pflug, Walze, Kreiselegge, Mulcher) fahren ab „klein“ mit.</de>
+            <fr>Ce que les tracteurs des voisins peuvent tirer. aucun = rien | petit = jusqu'à 4 000 l et 2 t | moyen = jusqu'à 8 000 l et 4 t | tout = jusqu'à 15 000 l et 6 t. Bennes, citernes, épandeurs et bétaillères suivent ces limites ; les outils sans cuve (faneuse, andaineur, faucheuse, charrue, rouleau, herse rotative, broyeur) circulent dès « petit ».</fr>
+        </text>
+        <text name="NF_trailerSize_aus">
+            <en>off</en>
+            <de>aus</de>
+            <fr>aucun</fr>
+        </text>
+        <text name="NF_trailerSize_klein">
+            <en>small</en>
+            <de>klein</de>
+            <fr>petit</fr>
+        </text>
+        <text name="NF_trailerSize_mittel">
+            <en>medium</en>
+            <de>mittel</de>
+            <fr>moyen</fr>
+        </text>
+        <text name="NF_trailerSize_alles">
+            <en>all</en>
+            <de>alles</de>
+            <fr>tout</fr>
+        </text>
+        <text name="NF_engeMap_short">
+            <en>Narrow map</en>
+            <de>Enge Karte</de>
+            <fr>Carte étroite</fr>
+        </text>
+        <text name="NF_engeMap_long">
+            <en>For narrow roads and small yards: no large tractors, and trailers at most medium (up to 8,000 l and 4 t), even if 'all' is set above. Off = everything the lists allow.</en>
+            <de>Für enge Straßen und kleine Höfe: keine Großtraktoren, und Anhänger höchstens mittel (bis 8.000 l und 4 t), auch wenn oben „alles“ eingestellt ist. Aus = alles, was die Listen erlauben.</de>
+            <fr>Pour les routes étroites et les petites cours : pas de gros tracteurs, et des remorques au plus moyennes (jusqu'à 8 000 l et 4 t), même si « tout » est réglé plus haut. Désactivé = tout ce que les listes permettent.</fr>
+        </text>
+        <text name="NF_parkenAktiv_short">
+            <en>Park at waypoints</en>
+            <de>An Wegpunkten parken</de>
+            <fr>Stationner aux points</fr>
+        </text>
+        <text name="NF_parkenAktiv_long">
+            <en>On: at your waypoints beside the road the neighbours stop for a while, short, normal or long depending on the kind of waypoint. Off: they only drive through and never stop - the quiet choice for narrow maps.</en>
+            <de>An: an deinen Wegpunkten neben der Straße halten die Nachbarn eine Weile, je nach Art des Wegpunkts kurz, normal oder lang. Aus: sie fahren nur durch und halten nie - die ruhige Wahl für enge Karten.</de>
+            <fr>Activé : à vos points de passage au bord de la route, les voisins s'arrêtent un moment, court, normal ou long selon le type de point. Désactivé : ils ne font que passer et ne s'arrêtent jamais - le choix tranquille pour les cartes étroites.</fr>
+        </text>
+        <text name="NF_debugLog_short">
+            <en>Debug log</en>
+            <de>Debug-Log</de>
+            <fr>Journal de débogage</fr>
+        </text>
+        <text name="NF_debugLog_long">
+            <en>Detailed log for troubleshooting: trips and encounters are written to log.txt, the server also shows the paths and the neighbour combinations on the map. Admins only.</en>
+            <de>Ausführliches Log für die Fehlersuche: Fahrten und Begegnungen landen in der log.txt, der Server zeigt dazu die Fahrwege und die Nachbar-Gespanne auf der Karte. Nur für Admins.</de>
+            <fr>Journal détaillé pour le dépannage : trajets et croisements sont écrits dans log.txt, le serveur affiche aussi les itinéraires et les attelages voisins sur la carte. Réservé aux admins.</fr>
         </text>
     </l10n>
 </modDesc>
