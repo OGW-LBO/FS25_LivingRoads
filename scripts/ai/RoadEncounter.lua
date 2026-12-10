@@ -20,6 +20,8 @@ RoadEncounter.VERGE_SPEED = 6
 RoadEncounter.MOVING_SPEED = 2
 RoadEncounter.RETURN_MARGIN = 2
 RoadEncounter.TRAILER_TIMEOUT = 15000
+-- braking from road speed takes longer in the game than on paper
+RoadEncounter.LEAD_BRAKING_FACTOR = 1.5
 
 RoadEncounter.ROLE_WAIT = 1
 RoadEncounter.ROLE_BACK = 2
@@ -175,6 +177,10 @@ function RoadEncounter:update(dt, path, s, index, speed)
     result.offset = self.offset
     result.speed = self.speed
     result.stopS = self.stopS or self.holdS
+    -- stopped short of the shift it may roll on into the margin of the wider place
+    if self.role == RoadEncounter.ROLE_WAIT and not self:getIsShifted() then
+        result.stopS = self.stopS + RoadYield.SPOT_MARGIN
+    end
     result.backS = self.backS
     result.ignore = nil
     local partner = self.partner
@@ -322,10 +328,15 @@ end
 
 
 -- standing where it was sent to and really moved over; stopped a little short counts as well
+function RoadEncounter:getIsShifted()
+    return self.offset >= self.roleOffset - 0.2 and (self.driver.deviation or 0) >= self.roleOffset - 0.5
+end
+
+
 function RoadEncounter:getIsInPlace()
     local driver = self.driver
     local s = driver.pathS
-    local isShifted = self.offset >= self.roleOffset - 0.2 and (driver.deviation or 0) >= self.roleOffset - 0.5
+    local isShifted = self:getIsShifted()
     if self.role == RoadEncounter.ROLE_WAIT then
         local isStanding = driver.vehicle:getLastSpeed() < RoadEncounter.MOVING_SPEED * 0.5
         if not isShifted or not (s >= self.stopS - 2 or isStanding) then
@@ -348,15 +359,21 @@ function RoadEncounter:decide(s, partner, other)
     local ownVehicle = self.driver.vehicle
     local margin = RoadDriver.STOP_GAP + 2 * RoadYield.SPOT_MARGIN
     local separation = partner.separation
-    local spotS, spotVerge = self.yield:findSpot(s + self:getSpotLead(), s + partner.distance - margin, separation, false)
-    local ownDistance = spotS ~= nil and spotS - s or math.huge
+    local otherS = other ~= nil and other.driver.pathS or nil
 
-    local otherS, otherSpot, otherVerge
-    local otherDistance = math.huge
-    if other ~= nil then
-        otherS = other.driver.pathS
-        otherSpot, otherVerge = other.yield:findSpot(otherS + other:getSpotLead(), otherS + partner.distance - margin, separation, false)
-        otherDistance = otherSpot ~= nil and otherSpot - otherS or math.huge
+    -- a place both can still brake for first, else one closer that is only reached a bit short
+    local spotS, spotVerge, otherSpot, otherVerge
+    local ownDistance, otherDistance = math.huge, math.huge
+    for _, withBraking in ipairs({true, false}) do
+        spotS, spotVerge = self.yield:findSpot(s + self:getSpotLead(withBraking), s + partner.distance - margin, separation, false)
+        ownDistance = spotS ~= nil and spotS - s or math.huge
+        if other ~= nil then
+            otherSpot, otherVerge = other.yield:findSpot(otherS + other:getSpotLead(withBraking), otherS + partner.distance - margin, separation, false)
+            otherDistance = otherSpot ~= nil and otherSpot - otherS or math.huge
+        end
+        if ownDistance < math.huge or otherDistance < math.huge then
+            break
+        end
     end
 
     if ownDistance < math.huge or otherDistance < math.huge then
@@ -395,10 +412,18 @@ end
 
 
 -- a waiting place has to lie far enough ahead to move over on the way there, a vehicle that
--- has already stopped cannot move sideways any more. It moves over while it slows down, so
--- the run up is enough.
-function RoadEncounter:getSpotLead()
-    return self.driver.profile.length + self.yield:getRunUp()
+-- has already stopped cannot move sideways any more. The run up is driven at verge speed, so a
+-- fast one also needs the way to brake down to it.
+function RoadEncounter:getSpotLead(withBraking)
+    local lead = self.driver.profile.length + self.yield:getRunUp()
+    if withBraking then
+        local speed = self.driver.vehicle:getLastSpeed() / 3.6
+        local slowSpeed = RoadEncounter.VERGE_SPEED / 3.6
+        local braking = math.max(0, speed * speed - slowSpeed * slowSpeed) / (2 * RoadDriver.DECELERATION)
+        lead = lead + braking * RoadEncounter.LEAD_BRAKING_FACTOR
+    end
+
+    return lead
 end
 
 
