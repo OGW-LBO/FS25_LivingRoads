@@ -42,9 +42,22 @@ function RoadNetwork.new()
     self.edges = {}
     self.grid = {}
     self.mainNetwork = {}
+    self.laneCuts = {}
     self.stats = {}
 
     return self
+end
+
+
+-- true if a lane cut lies within the given distance, the road behind it ends there
+function RoadNetwork:getIsNearLaneCut(x, z, distance)
+    for _, cut in ipairs(self.laneCuts) do
+        if MathUtil.vector2Length(cut.x - x, cut.z - z) < distance then
+            return true
+        end
+    end
+
+    return false
 end
 
 
@@ -128,6 +141,7 @@ function RoadNetwork:beginBuild()
     self.edgeKeys = {}
     self.grid = {}
     self.mainNetwork = {}
+    self.laneCuts = {}
     self.stats = {}
     self.cornerJoins = {}
 

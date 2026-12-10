@@ -130,7 +130,8 @@ function TrafficScheduler:update(dt)
 end
 
 
--- parked combinations go first, new ones are loaded out of sight; returns how many went out
+-- parked combinations whose break is over go first, new ones are loaded out of sight; returns
+-- how many went out
 function TrafficScheduler:sendOut()
     local pool = self.traffic.pool
     local numSent = 0
@@ -140,7 +141,7 @@ function TrafficScheduler:sendOut()
         end
 
         local isSent, text
-        if pool:getNumParked() > 0 then
+        if pool:getNumReadyParked() > 0 then
             isSent, text = pool:wakeParked()
         else
             isSent, text = pool:spawn(nil, nil, nil, nil, true, true)

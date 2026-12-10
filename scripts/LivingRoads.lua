@@ -30,11 +30,14 @@ source(modDirectory .. "scripts/traffic/TrafficSettings.lua")
 source(modDirectory .. "scripts/traffic/TrafficSettingsFiles.lua")
 source(modDirectory .. "scripts/traffic/TrafficWaypoints.lua")
 source(modDirectory .. "scripts/traffic/TrafficMapIcons.lua")
+source(modDirectory .. "scripts/traffic/TrafficMapRigs.lua")
 source(modDirectory .. "scripts/traffic/TrafficCatalog.lua")
 source(modDirectory .. "scripts/traffic/TrafficFarm.lua")
 source(modDirectory .. "scripts/traffic/TrafficSpawnPlaces.lua")
 source(modDirectory .. "scripts/traffic/TrafficSpawner.lua")
 source(modDirectory .. "scripts/traffic/TrafficPool.lua")
+source(modDirectory .. "scripts/traffic/TrafficParking.lua")
+source(modDirectory .. "scripts/traffic/TrafficRegulars.lua")
 source(modDirectory .. "scripts/traffic/TrafficScheduler.lua")
 source(modDirectory .. "scripts/traffic/TrafficInput.lua")
 source(modDirectory .. "scripts/traffic/TrafficData.lua")
@@ -65,6 +68,7 @@ function LivingRoads:loadMap(filename)
     addConsoleCommand("lrStop", "Stops the Living Roads drive of the current vehicle, outside a vehicle all drives", "consoleCommandStop", self)
     addConsoleCommand("lrMeet", "Sends two vehicles towards each other, enter it in the first and then in the second vehicle [any]", "consoleCommandMeet", self)
     addConsoleCommand("lrSettings", "Shows the traffic settings or sets one [name value]", "consoleCommandSettings", TrafficConsole)
+    addConsoleCommand("lrTrafficMap", "Shows the neighbour combinations on the map, admins only", "consoleCommandTrafficMap", TrafficConsole)
 
     TrafficData.installHooks()
     TrafficData.instance = TrafficData.new(modSettingsDirectory, self.isServer)
@@ -78,6 +82,7 @@ function LivingRoads:deleteMap()
     removeConsoleCommand("lrStop")
     removeConsoleCommand("lrMeet")
     removeConsoleCommand("lrSettings")
+    removeConsoleCommand("lrTrafficMap")
     if TrafficData.instance ~= nil then
         TrafficData.instance:delete()
         TrafficData.instance = nil
@@ -96,6 +101,10 @@ end
 
 
 function LivingRoads:update(dt)
+    local traffic = TrafficData.instance
+    if traffic ~= nil and traffic.mapRigs ~= nil then
+        traffic.mapRigs:update(dt)
+    end
     if not self.isServer then
         return
     end

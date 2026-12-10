@@ -85,6 +85,11 @@ end
 
 -- One start node per step. Once done, sharp joins the junction fitting left out come back
 -- where a road would be lost without them, and the search starts again.
+-- a turning place counts for the main network only if a common small tractor gets round in
+-- it, else a dead end behind it would count as connected and drives would end there
+local MAIN_TURN_PROFILE = {hasTrailer = false, turnRadius = 4.5}
+
+
 function RoadNetwork:newMainNetworkSearch()
     local nodes = self.nodes
     local job = {}
@@ -107,7 +112,9 @@ function RoadNetwork:newMainNetworkSearch()
         end
         for i = 1, #nodes do
             for _, edge in ipairs(self.edges[i] or {}) do
-                link(i, edge.to)
+                if edge.kind ~= RoadNetwork.EDGE_TURN or RoadNetwork.getTurnGeometry(edge.turn, MAIN_TURN_PROFILE) ~= nil then
+                    link(i, edge.to)
+                end
             end
         end
         if withCorners then

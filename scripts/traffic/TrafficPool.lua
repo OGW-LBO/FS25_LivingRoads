@@ -4,6 +4,8 @@ local TrafficPool_mt = Class(TrafficPool)
 
 TrafficPool.STATE_DRIVING = 10
 TrafficPool.STATE_PARKED = 11
+-- no target found while a player looks on: it waits and tries again, it only goes out of sight
+TrafficPool.STATE_WAITING = 12
 
 TrafficPool.CHECK_INTERVAL = 1000
 TrafficPool.TIPPED_UP_Y = 0.5
@@ -18,7 +20,10 @@ TrafficPool.WAYPOINT_ROAD_DISTANCE = 30
 TrafficPool.TARGET_MIN_DISTANCE = 150
 TrafficPool.ROAD_TARGET_MIN_DISTANCE = 300
 TrafficPool.ROAD_TARGET_MAX_DISTANCE = 1500
-TrafficPool.MAX_TARGETS = 4
+TrafficPool.MAX_TARGETS = 8
+-- the road behind a lane cut ends, the way back out of there is often too tight
+TrafficPool.TARGET_CUT_DISTANCE = 150
+TrafficPool.WAIT_RETRY_TIME = 20000
 TrafficPool.ROAD_TARGET_CHECKS = 60
 -- parked combinations must not stand on a lane, nobody would move them away
 TrafficPool.OFF_ROAD_DISTANCE = 3.5
@@ -94,15 +99,17 @@ function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance, useSpawnP
         return false, "no neighbour farm"
     end
 
+    -- the regulars of the farm first, a stranger only when they are all out
     local catalog = traffic:getCatalog()
-    local vehicleEntry = catalog:pickVehicle()
-    if vehicleEntry == nil then
-        return false, "no vehicle in the catalog, check the vehicle categories"
-    end
-
-    local implementEntry
-    if self:getWantsImplement() then
-        implementEntry = catalog:pickImplement(vehicleEntry)
+    local regular, vehicleEntry, implementEntry = traffic.regulars:pick(catalog, self.rigs)
+    if regular == nil then
+        vehicleEntry = catalog:pickVehicle()
+        if vehicleEntry == nil then
+            return false, "no vehicle in the catalog, check the vehicle categories"
+        end
+        if self:getWantsImplement() then
+            implementEntry = catalog:pickImplement(vehicleEntry)
+        end
     end
 
     self.places.isHiddenOnly = isHidden == true
@@ -120,30 +127,18 @@ function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance, useSpawnP
 
     local settings = traffic.settings
     local hopsMin = settings:get("patrolHopsMin")
+    if regular == nil then
+        regular = traffic.regulars:add(vehicleEntry, implementEntry)
+    end
     local rig = {id = self.nextRigId, farmId = farmId, place = place, vehicleEntry = vehicleEntry, implementEntry = implementEntry,
-        hopsLeft = math.random(hopsMin, math.max(hopsMin, settings:get("patrolHopsMax")))}
+        regular = regular, hopsLeft = math.random(hopsMin, math.max(hopsMin, settings:get("patrolHopsMax")))}
     self.nextRigId = self.nextRigId + 1
     table.insert(self.rigs, rig)
     traffic.spawner:start(rig)
 
     local implementText = implementEntry ~= nil and (" with " .. implementEntry.filename) or ""
-    return true, string.format("Combination %d: %s%s at %.0f %.0f%s", rig.id, vehicleEntry.filename, implementText,
-        place.x, place.z, place.isSpawnPoint and " (spawn point)" or "")
-end
-
-
--- the parked combination waiting longest goes out again
-function TrafficPool:wakeParked()
-    for _, rig in ipairs(self.rigs) do
-        if rig.state == TrafficPool.STATE_PARKED then
-            if self:sendOff(rig) then
-                return true, string.format("Combination %d sets off again", rig.id)
-            end
-            return false, string.format("Combination %d found no route and was removed", rig.id)
-        end
-    end
-
-    return false, "nothing parked"
+    return true, string.format("Combination %d%s: %s%s at %.0f %.0f%s", rig.id, regular ~= nil and " (regular)" or "", vehicleEntry.filename,
+        implementText, place.x, place.z, place.isSpawnPoint and " (spawn point)" or "")
 end
 
 
@@ -167,7 +162,8 @@ function TrafficPool:getTargets(x, z)
             local index = math.random(#network.nodes)
             local node = network.nodes[index]
             local distance = MathUtil.vector2Length(node.x - x, node.z - z)
-            if network.mainNetwork[index] and distance >= TrafficPool.ROAD_TARGET_MIN_DISTANCE and distance <= TrafficPool.ROAD_TARGET_MAX_DISTANCE then
+            if network.mainNetwork[index] and distance >= TrafficPool.ROAD_TARGET_MIN_DISTANCE and distance <= TrafficPool.ROAD_TARGET_MAX_DISTANCE
+                and not network:getIsNearLaneCut(node.x, node.z, TrafficPool.TARGET_CUT_DISTANCE) then
                 table.insert(targets, node)
             end
         end
@@ -193,13 +189,22 @@ function TrafficPool:sendOff(rig)
         local driver = LivingRoads.drivers[tractor]
         if driver ~= nil then
             rig.driver = driver
+            rig.target = targets[i]
             rig.state = TrafficPool.STATE_DRIVING
             rig.movedTime = nil
             return true
         end
     end
 
-    self:removeRig(rig, tostring(reason))
+    if TrafficScheduler.getIsSeen(x, z) then
+        if rig.state ~= TrafficPool.STATE_WAITING then
+            print(string.format("[LivingRoads] Combination %d waits, %s", rig.id, tostring(reason)))
+        end
+        rig.state = TrafficPool.STATE_WAITING
+        rig.retryTime = g_time + TrafficPool.WAIT_RETRY_TIME
+    else
+        self:removeRig(rig, tostring(reason))
+    end
 
     return false
 end
@@ -253,22 +258,6 @@ function TrafficPool:onDriveFinished(rig)
     else
         self:sendOff(rig)
     end
-end
-
-
-function TrafficPool:getCanPark(x, z)
-    local settings = self.traffic.settings
-    local maxParked = math.max(settings:get("poolSize"), settings:get("trafficLimit"))
-
-    return settings:get("parkenAktiv") and settings:get("poolSize") > 0 and self:getNumParked() < maxParked and self:getIsOffRoad(x, z)
-end
-
-
-function TrafficPool:park(rig, x, z)
-    rig.state = TrafficPool.STATE_PARKED
-    rig.parkedDay = g_currentMission.environment.currentMonotonicDay
-    rig.tractor:stopMotor()
-    print(string.format("[LivingRoads] Combination %d parked at %.0f %.0f", rig.id, x, z))
 end
 
 
@@ -329,6 +318,15 @@ function TrafficPool:update(dt)
             elseif state == TrafficPool.STATE_DRIVING and rig.driver:getIsFinished() then
                 self:onDriveFinished(rig)
             end
+        elseif state == TrafficPool.STATE_WAITING and g_time >= rig.retryTime then
+            if rig.tractor.isDeleted then
+                self:removeRig(rig, "vehicle gone")
+            elseif rig.tractor:getIsControlled() then
+                table.removeElement(self.rigs, rig)
+                print(string.format("[LivingRoads] Combination %d left to the player", rig.id))
+            else
+                self:sendOff(rig)
+            end
         end
     end
 end
@@ -357,21 +355,4 @@ function TrafficPool:removeAll()
     end
 
     return count
-end
-
-
--- parked combinations do not stay for ever, the month change clears the old ones
-function TrafficPool:onPeriodChanged()
-    local days = self.traffic.settings:get("aufraeumenMinTage")
-    if days <= 0 then
-        return
-    end
-
-    local today = g_currentMission.environment.currentMonotonicDay
-    for i = #self.rigs, 1, -1 do
-        local rig = self.rigs[i]
-        if rig.state == TrafficPool.STATE_PARKED and today - rig.parkedDay >= days then
-            self:removeRig(rig, "month change")
-        end
-    end
 end

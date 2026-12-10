@@ -42,6 +42,8 @@ function TrafficData:load()
             LivingRoads.debug = true
         end
 
+        self.regulars = TrafficRegulars.new()
+        self.regulars:load(missionInfo ~= nil and missionInfo.savegameDirectory or nil)
         self.catalog = TrafficCatalog.new()
         self.spawner = TrafficSpawner.new(self.catalog)
         self.pool = TrafficPool.new(self)
@@ -65,6 +67,10 @@ function TrafficData:delete()
         self.mapIcons:delete()
         self.mapIcons = nil
     end
+    if self.mapRigs ~= nil then
+        self.mapRigs:delete()
+        self.mapRigs = nil
+    end
     -- the input contexts are gone with the mission
     TrafficInput.eventIds = {}
 end
@@ -78,6 +84,7 @@ function TrafficData:onOwnPlayerEntered()
     end
 
     self.mapIcons = TrafficMapIcons.new(self.directory)
+    self.mapRigs = TrafficMapRigs.new(self)
     TrafficMapIcons.installDrawHook()
     TrafficFarm.installMapHook()
     self.mapIcons:update(self.waypoints)
@@ -86,6 +93,7 @@ end
 
 function TrafficData:saveToSavegame(savegameDirectory)
     self.settings:saveToSavegame(savegameDirectory)
+    self.regulars:save(savegameDirectory)
     if not self.isDedicated then
         self.settings:saveFallbackFile(self.directory)
     end

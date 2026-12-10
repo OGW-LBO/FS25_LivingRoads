@@ -69,13 +69,25 @@ end
 -- the nodes a route may end at, each with what is left from there to the target
 function RoadNetwork:getArrivals(targetX, targetZ)
     local arrivals, count = {}, 0
+    local others = {}
     self:forEachNodeNear(targetX, targetZ, RoadNetwork.ARRIVAL_DISTANCE, function(index, node)
         local distance = MathUtil.vector2Length(node.x - targetX, node.z - targetZ)
         if distance <= RoadNetwork.ARRIVAL_DISTANCE then
+            -- where both lanes are near, the one the vehicle can drive on from wins
+            if self.mainNetwork[index] then
+                arrivals[index] = distance
+                count = count + 1
+            else
+                others[index] = distance
+            end
+        end
+    end)
+    if count == 0 then
+        for index, distance in pairs(others) do
             arrivals[index] = distance
             count = count + 1
         end
-    end)
+    end
 
     if count == 0 then
         local index, distance = self:getNearestNode(targetX, targetZ, RoadNetwork.TARGET_DISTANCE)
