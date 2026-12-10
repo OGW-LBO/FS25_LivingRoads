@@ -1,5 +1,6 @@
 local modDirectory = g_currentModDirectory
 local modName = g_currentModName
+local modSettingsDirectory = g_currentModSettingsDirectory
 
 source(modDirectory .. "scripts/RoadNetwork.lua")
 source(modDirectory .. "scripts/RoadVehicleProfile.lua")
@@ -20,6 +21,7 @@ function LivingRoads:loadMap(filename)
         self.roadNetwork = RoadNetwork.new()
         addConsoleCommand("lrNetworkInfo", "Shows the Living Roads road network", "consoleCommandNetworkInfo", self)
         addConsoleCommand("lrDebug", "Toggles path drawing and drive trace of Living Roads", "consoleCommandDebug", self)
+        addConsoleCommand("lrDumpNetwork", "Writes the Living Roads road network to the mod settings folder", "consoleCommandDumpNetwork", self)
     end
 
     addConsoleCommand("lrDriveTo", "Drives the current vehicle over the road network to <x> <z> or the marked target [any]", "consoleCommandDriveTo", self)
@@ -35,6 +37,7 @@ function LivingRoads:deleteMap()
     if self.isServer then
         removeConsoleCommand("lrNetworkInfo")
         removeConsoleCommand("lrDebug")
+        removeConsoleCommand("lrDumpNetwork")
     end
 
     self.roadNetwork = nil
@@ -223,6 +226,24 @@ function LivingRoads:consoleCommandDebug()
     LivingRoads.debug = not LivingRoads.debug
 
     return "Debug " .. (LivingRoads.debug and "on" or "off")
+end
+
+
+function LivingRoads:consoleCommandDumpNetwork()
+    if not self.roadNetwork.isBuilt then
+        self.roadNetwork:build()
+    end
+    if modSettingsDirectory == nil then
+        return "No mod settings folder"
+    end
+
+    createFolder(modSettingsDirectory)
+    local filename = modSettingsDirectory .. "roadNetwork.txt"
+    if not self.roadNetwork:writeToFile(filename) then
+        return "Could not write " .. filename
+    end
+
+    return "Road network written to " .. filename
 end
 
 
