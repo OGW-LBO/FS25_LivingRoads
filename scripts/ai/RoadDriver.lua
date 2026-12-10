@@ -135,8 +135,12 @@ function RoadDriver:startDriving()
 
     local motor = vehicle.getMotor ~= nil and vehicle:getMotor() or nil
     if motor ~= nil then
+        -- with manual direction change a negative acceleration only brakes, helpers are
+        -- exempt from it but this drive is no helper job
         self.previousGearShiftMode = motor.gearShiftMode
+        self.previousDirectionChangeMode = motor.directionChangeMode
         motor:setGearShiftMode(VehicleMotor.SHIFT_MODE_AUTOMATIC)
+        motor:setDirectionChangeMode(VehicleMotor.DIRECTION_CHANGE_MODE_AUTOMATIC)
     end
 
     local drivableSpec = vehicle.spec_drivable
@@ -270,6 +274,9 @@ function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg)
     local path = self.path
     local deceleration = RoadDriver.DECELERATION
     local limit = self.profile:getMaxSpeed(self.vehicle) / 3.6
+    if not leg.isForward then
+        limit = math.min(limit, RoadNetwork.REVERSE_SPEED / 3.6)
+    end
 
     -- slow down early enough for every curve within braking distance
     local range = limit * limit / (2 * deceleration) + 10
@@ -371,6 +378,9 @@ function RoadDriver:release(result)
     end
     if self.previousGearShiftMode ~= nil then
         vehicle:getMotor():setGearShiftMode(self.previousGearShiftMode)
+    end
+    if self.previousDirectionChangeMode ~= nil then
+        vehicle:getMotor():setDirectionChangeMode(self.previousDirectionChangeMode)
     end
     if self.previousCruiseSpeed ~= nil then
         vehicle:setCruiseControlMaxSpeed(self.previousCruiseSpeed, nil)
