@@ -70,7 +70,7 @@ function RoadNetwork:getGroundCell(cellX, cellZ)
         if self.navigationMap ~= nil then
             cost, isBlocking = getVehicleNavigationMapCostAtWorldPos(self.navigationMap, x, y, z)
         end
-        isBlocking = isBlocking == true or self:getIsCellObstructed(x, y, z)
+        isBlocking = isBlocking == true or (self.obstacleMask ~= nil and self:getIsCellObstructed(x, y, z))
         ground = {cost = cost, isBlocking = isBlocking, isRoad = not isBlocking and RoadNetwork.getIsRoadSurface(x, y, z)}
         self.groundCache[key] = ground
     end

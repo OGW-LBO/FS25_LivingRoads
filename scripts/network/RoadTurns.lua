@@ -15,60 +15,65 @@ RoadNetwork.TURN_ARC_STEP = 1
 -- X is the intersection of both lane lines, the geometry depends on the vehicle and is
 -- worked out in getTurnGeometry.
 function RoadNetwork:connectTurns()
+    self.stats.turns = 0
+    for i = 1, #self.nodes do
+        self:connectTurnNode(i)
+    end
+end
+
+
+function RoadNetwork:connectTurnNode(i)
     local nodes = self.nodes
     local tolerance = RoadNetwork.TURN_END_TOLERANCE
-    self.stats.turns = 0
+    local s0 = nodes[i]
 
-    for i, s0 in ipairs(nodes) do
-        self:pauseBuild()
-        local s1 = s0.nextNode ~= nil and nodes[s0.nextNode] or nil
-        local lengthS = s1 ~= nil and MathUtil.vector2Length(s1.x - s0.x, s1.z - s0.z) or 0
+    local s1 = s0.nextNode ~= nil and nodes[s0.nextNode] or nil
+    local lengthS = s1 ~= nil and MathUtil.vector2Length(s1.x - s0.x, s1.z - s0.z) or 0
 
-        if lengthS > 1 then
-            local sDirX, sDirZ = (s1.x - s0.x) / lengthS, (s1.z - s0.z) / lengthS
+    if lengthS > 1 then
+        local sDirX, sDirZ = (s1.x - s0.x) / lengthS, (s1.z - s0.z) / lengthS
 
-            self:forEachNodeNear(s0.x, s0.z, RoadNetwork.TURN_SEARCH_DISTANCE, function(j, u)
-                if u.splineIndex == s0.splineIndex or u.prevNode == nil then
-                    return
-                end
+        self:forEachNodeNear(s0.x, s0.z, RoadNetwork.TURN_SEARCH_DISTANCE, function(j, u)
+            if u.splineIndex == s0.splineIndex or u.prevNode == nil then
+                return
+            end
 
-                local p = nodes[u.prevNode]
-                local lengthT = MathUtil.vector2Length(u.x - p.x, u.z - p.z)
-                if lengthT < 1 or math.abs(s0.y - p.y) > 3 then
-                    return
-                end
+            local p = nodes[u.prevNode]
+            local lengthT = MathUtil.vector2Length(u.x - p.x, u.z - p.z)
+            if lengthT < 1 or math.abs(s0.y - p.y) > 3 then
+                return
+            end
 
-                local tDirX, tDirZ = (u.x - p.x) / lengthT, (u.z - p.z) / lengthT
-                local cross = sDirX * tDirZ - sDirZ * tDirX
-                if math.abs(sDirX * tDirX + sDirZ * tDirZ) > RoadNetwork.TURN_MAX_COS or math.abs(cross) < 0.1 then
-                    return
-                end
+            local tDirX, tDirZ = (u.x - p.x) / lengthT, (u.z - p.z) / lengthT
+            local cross = sDirX * tDirZ - sDirZ * tDirX
+            if math.abs(sDirX * tDirX + sDirZ * tDirZ) > RoadNetwork.TURN_MAX_COS or math.abs(cross) < 0.1 then
+                return
+            end
 
-                local wx, wz = p.x - s0.x, p.z - s0.z
-                local a = (wx * tDirZ - wz * tDirX) / cross
-                local b = (wx * sDirZ - wz * sDirX) / cross
+            local wx, wz = p.x - s0.x, p.z - s0.z
+            local a = (wx * tDirZ - wz * tDirX) / cross
+            local b = (wx * sDirZ - wz * sDirX) / cross
 
-                -- X has to lie on this segment of both lanes, beyond it only where a lane ends
-                local minA = s0.prevNode == nil and -tolerance or 0
-                local minB = p.prevNode == nil and -tolerance or 0
-                local maxB = u.nextNode == nil and lengthT + tolerance or lengthT
-                if a < minA or a > lengthS or b < minB or b > maxB then
-                    return
-                end
+            -- X has to lie on this segment of both lanes, beyond it only where a lane ends
+            local minA = s0.prevNode == nil and -tolerance or 0
+            local minB = p.prevNode == nil and -tolerance or 0
+            local maxB = u.nextNode == nil and lengthT + tolerance or lengthT
+            if a < minA or a > lengthS or b < minB or b > maxB then
+                return
+            end
 
-                local turn = {
-                    x = s0.x + sDirX * a, z = s0.z + sDirZ * a,
-                    sDirX = sDirX, sDirZ = sDirZ, tDirX = tDirX, tDirZ = tDirZ,
-                    a = a, lengthS = lengthS,
-                    -- room on T behind X, a lane that goes on before p offers more
-                    backRoom = b + (p.prevNode ~= nil and self.spacing or 0)
-                }
+            local turn = {
+                x = s0.x + sDirX * a, z = s0.z + sDirZ * a,
+                sDirX = sDirX, sDirZ = sDirZ, tDirX = tDirX, tDirZ = tDirZ,
+                a = a, lengthS = lengthS,
+                -- room on T behind X, a lane that goes on before p offers more
+                backRoom = b + (p.prevNode ~= nil and self.spacing or 0)
+            }
 
-                local cost = RoadNetwork.TURN_MANOEUVRE_COST + MathUtil.vector2Length(u.x - s0.x, u.z - s0.z)
-                self:addEdge(i, j, cost, RoadNetwork.EDGE_TURN, nil, nil, nil, turn)
-                self.stats.turns = self.stats.turns + 1
-            end)
-        end
+            local cost = RoadNetwork.TURN_MANOEUVRE_COST + MathUtil.vector2Length(u.x - s0.x, u.z - s0.z)
+            self:addEdge(i, j, cost, RoadNetwork.EDGE_TURN, nil, nil, nil, turn)
+            self.stats.turns = self.stats.turns + 1
+        end)
     end
 end
 

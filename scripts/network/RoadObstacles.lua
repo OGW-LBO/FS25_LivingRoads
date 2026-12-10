@@ -5,7 +5,6 @@
 RoadNetwork.LANE_PROBE_HEIGHTS = {0.7, 1.8}
 RoadNetwork.CELL_PROBE_BOTTOM = 0.5
 RoadNetwork.CELL_PROBE_TOP = 2.5
-RoadNetwork.BUILD_SLICE = 0.004
 
 
 function RoadNetwork.getObstacleMask()
@@ -88,68 +87,6 @@ function RoadNetwork:getIsCellObstructed(x, y, z)
     if isObstructed then
         self.stats.obstructedCells = (self.stats.obstructedCells or 0) + 1
     end
-    self:pauseBuild()
 
     return isObstructed
-end
-
-
--- The network is worked out a few milliseconds per frame while the game goes on. Whoever
--- needs it at once gets the rest done right away.
-function RoadNetwork:updateBuild()
-    if not self.isBuilt and self.buildRoutine == nil then
-        if coroutine == nil then
-            self:build()
-            return
-        end
-        self.buildRoutine = coroutine.create(function()
-            self:build()
-        end)
-        self.isBuilding = true
-    end
-
-    if self.buildRoutine ~= nil then
-        self:resumeBuild()
-    end
-end
-
-
-function RoadNetwork:resumeBuild()
-    self.sliceStart = getTimeSec()
-    self.buildFrames = (self.buildFrames or 0) + 1
-    local isDone, message = coroutine.resume(self.buildRoutine)
-    if not isDone then
-        self.buildRoutine = nil
-        self.isBuilding = false
-        error(message, 0)
-    end
-    if coroutine.status(self.buildRoutine) == "dead" then
-        self.buildRoutine = nil
-        self.isBuilding = false
-    end
-end
-
-
-function RoadNetwork:ensureBuilt()
-    if self.buildRoutine ~= nil then
-        self.isUrgent = true
-        while self.buildRoutine ~= nil do
-            self:resumeBuild()
-        end
-        self.isUrgent = false
-    elseif not self.isBuilt then
-        self:build()
-    end
-end
-
-
-function RoadNetwork:pauseBuild()
-    if self.isUrgent or self.buildRoutine == nil or coroutine.running() ~= self.buildRoutine then
-        return
-    end
-    local slice = getTimeSec() - self.sliceStart
-    if slice >= RoadNetwork.BUILD_SLICE then
-        self.longestSlice = math.max(self.longestSlice or 0, slice)
-        coroutine.yield()
-    end
 end

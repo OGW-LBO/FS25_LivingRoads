@@ -96,6 +96,20 @@ end
 -- forks round an island: the lane bends off into the other road or finds a way round what
 -- is in the way. All lines found are kept, RoadJunctionFit picks one per vehicle.
 function RoadNetwork:connectJunctions()
+    local work = self:startJunctions()
+    for i = 1, #self.nodes do
+        work.addNode(i)
+    end
+    for k = 1, #work.groups do
+        work.fitGroup(k)
+    end
+    work.finish()
+end
+
+
+-- lane ends are searched node by node, the lines found are fitted group by group, so the
+-- work can be spread over several frames
+function RoadNetwork:startJunctions()
     local nodes = self.nodes
     self.stats.junctions = 0
     self.stats.blockedJunctions = 0
@@ -285,8 +299,9 @@ function RoadNetwork:connectJunctions()
         end
     end
 
-    for i, a in ipairs(nodes) do
-        self:pauseBuild()
+    local work = {groups = groups}
+    function work.addNode(i)
+        local a = nodes[i]
         local hasOutgoing = a.nextNode ~= nil or #(self.edges[i] or {}) > 0
 
         if not hasOutgoing then
@@ -304,11 +319,11 @@ function RoadNetwork:connectJunctions()
 
     -- added afterwards, a bridged lane end must not count as connected for the next one
     local narrowest, narrowestX, narrowestZ, numOffRoad, numLines = math.huge, 0, 0, 0, 0
-    for _, group in ipairs(groups) do
+    function work.fitGroup(k)
+        local group = groups[k]
         local entries = group.candidates
         group.candidates = {}
         for _, entry in ipairs(entries) do
-            self:pauseBuild()
             entry.junction.group = group
             entry.junction.entry = entry
             self:prepareJunction(entry.junction, entry.startX, entry.startZ)
@@ -339,8 +354,13 @@ function RoadNetwork:connectJunctions()
             numOffRoad = numOffRoad + 1
         end
     end
-    if #groups > 0 then
-        print(string.format("[LivingRoads] Junction room: %d lines for %d junctions, narrowest gap %.1f m at %.0f %.0f, %d best lines partly off the tarmac",
-            numLines, #groups, narrowest, narrowestX, narrowestZ, numOffRoad))
+
+    function work.finish()
+        if #groups > 0 then
+            print(string.format("[LivingRoads] Junction room: %d lines for %d junctions, narrowest gap %.1f m at %.0f %.0f, %d best lines partly off the tarmac",
+                numLines, #groups, narrowest, narrowestX, narrowestZ, numOffRoad))
+        end
     end
+
+    return work
 end

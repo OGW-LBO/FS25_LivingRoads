@@ -106,8 +106,19 @@ function RoadNetwork:addEdge(from, to, cost, kind, footX, footZ, footT, turn, ju
 end
 
 
+-- puts the whole network together at once, see RoadBuild for the version spread over frames
 function RoadNetwork:build()
-    local startTime = getTimeSec()
+    if self:beginBuild() then
+        self:continueBuild(math.huge)
+    end
+
+    return self:getIsReady()
+end
+
+
+function RoadNetwork:beginBuild()
+    self.buildStart = getTimeSec()
+    self.sliceStart = self.buildStart
     self.buildFrames, self.longestSlice = 1, 0
     self.isBuilt = true
     self.obstacleMask = RoadNetwork.getObstacleMask()
@@ -129,24 +140,34 @@ function RoadNetwork:build()
     for _, spline in ipairs(splines) do
         totalLength = totalLength + (getSplineLength(spline) or 0)
     end
+    self.splines = splines
+    self.stats.totalLength = totalLength
 
     -- on very large maps the spacing grows instead of cutting the network off somewhere
-    local spacing = math.max(RoadNetwork.NODE_SPACING, math.ceil(totalLength / RoadNetwork.MAX_NODES))
-    self.spacing = spacing
+    self.spacing = math.max(RoadNetwork.NODE_SPACING, math.ceil(totalLength / RoadNetwork.MAX_NODES))
+    self.buildState = {stages = self:getBuildStages(), stage = 1, index = 0}
+    self.isBuilding = true
 
-    for splineIndex, spline in ipairs(splines) do
-        local length = getSplineLength(spline)
-        if length ~= nil and length >= RoadNetwork.MIN_SPLINE_LENGTH then
-            self:sampleSpline(spline, splineIndex, spacing)
-        end
+    return true
+end
+
+
+function RoadNetwork:sampleSplineAt(splineIndex)
+    local spline = self.splines[splineIndex]
+    local length = getSplineLength(spline)
+    if length ~= nil and length >= RoadNetwork.MIN_SPLINE_LENGTH then
+        self:sampleSpline(spline, splineIndex, self.spacing)
     end
+end
 
+
+function RoadNetwork:fillGrid()
     if #self.nodes < 2 then
         print("[LivingRoads] AI road network too small")
         return false
     end
 
-    self.cellSize = math.max(RoadNetwork.CELL_SIZE, spacing * 1.5)
+    self.cellSize = math.max(RoadNetwork.CELL_SIZE, self.spacing * 1.5)
     for index, node in ipairs(self.nodes) do
         local key = math.floor(node.x / self.cellSize) .. ":" .. math.floor(node.z / self.cellSize)
         local cell = self.grid[key]
@@ -156,26 +177,18 @@ function RoadNetwork:build()
         end
         table.insert(cell, index)
     end
-
     self.navigationMap = g_currentMission.aiSystem:getNavigationMap()
-    self:connectSplines(math.max(RoadNetwork.JOIN_DISTANCE, spacing * 0.6))
-    self:connectJunctions()
-    self.groundCache = nil
-    self:connectTurns()
-    self:detectLanes()
-    self:findMainNetwork()
-
-    local stats = self.stats
-    stats.totalLength = totalLength
-    print(string.format("[LivingRoads] Road network: %d splines, %.1f km, %d nodes every %d m, %d%% reachable both ways, %d turning places, %d bridged junctions (%d round obstacles), %d blocked",
-        #splines, totalLength / 1000, #self.nodes, spacing, math.floor(stats.mainNodes * 100 / #self.nodes + 0.5), stats.turns, stats.junctions, stats.detours, stats.blockedJunctions))
-    print(string.format("[LivingRoads] Lanes: %d two-lane, %d single-lane, %d one-way, %d with maxWidth, %d segments tighter than 8 m",
-        stats.doubleLane, stats.singleLane, stats.unknownLane, stats.withMaxWidth, stats.tightSegments))
-    print(string.format("[LivingRoads] Built in %.0f ms over %d frames, longest frame %.1f ms: %d lane probes, %d lanes cut, %d of %d ground cells with posts or walls",
-        (getTimeSec() - startTime) * 1000, self.buildFrames, self.longestSlice * 1000, stats.laneProbes or 0, stats.blockedLanes or 0,
-        stats.obstructedCells or 0, stats.cellProbes or 0))
 
     return true
+end
+
+
+function RoadNetwork:printBuildStats()
+    local stats = self.stats
+    print(string.format("[LivingRoads] Road network: %d splines, %.1f km, %d nodes every %d m, %d%% reachable both ways, %d turning places, %d bridged junctions (%d round obstacles), %d blocked",
+        #self.splines, stats.totalLength / 1000, #self.nodes, self.spacing, math.floor(stats.mainNodes * 100 / #self.nodes + 0.5), stats.turns, stats.junctions, stats.detours, stats.blockedJunctions))
+    print(string.format("[LivingRoads] Lanes: %d two-lane, %d single-lane, %d one-way, %d with maxWidth, %d segments tighter than 8 m",
+        stats.doubleLane, stats.singleLane, stats.unknownLane, stats.withMaxWidth, stats.tightSegments))
 end
 
 

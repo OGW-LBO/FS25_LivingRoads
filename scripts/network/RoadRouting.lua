@@ -51,6 +51,21 @@ function RoadNetwork:getStartSegment(x, z, dirX, dirZ)
 end
 
 
+-- why no lane was found to start on: the nearest one, how far and in which direction
+function RoadNetwork:getNoStartText(x, z, dirX, dirZ)
+    local text = string.format("no road ahead of the vehicle at %.0f %.0f", x, z)
+    local index, distance = self:getNearestNode(x, z, RoadNetwork.START_DISTANCE * 5)
+    if index == nil then
+        return text .. ", no lane within 100 m"
+    end
+
+    local node = self.nodes[index]
+    local angle = math.deg(math.acos(math.clamp(node.dirX * dirX + node.dirZ * dirZ, -1, 1)))
+    return string.format("%s, nearest lane %.0f m away at %.0f %.0f, %.0f degrees off the heading%s", text, distance, node.x, node.z, angle,
+        node.nextNode == nil and ", it ends there" or "")
+end
+
+
 -- the nodes a route may end at, each with what is left from there to the target
 function RoadNetwork:getArrivals(targetX, targetZ)
     local arrivals, count = {}, 0
@@ -200,7 +215,7 @@ function RoadNetwork:findPath(startX, startZ, dirX, dirZ, targetX, targetZ, prof
 
     local segmentIndex, f, startDistance = self:getStartSegment(startX, startZ, dirX, dirZ)
     if segmentIndex == nil then
-        return nil, "no road ahead of the vehicle"
+        return nil, self:getNoStartText(startX, startZ, dirX, dirZ)
     end
 
     local a = self.nodes[segmentIndex]
