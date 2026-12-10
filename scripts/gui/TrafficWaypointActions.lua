@@ -180,8 +180,4 @@ function TrafficSettingsPage.open()
         menu.pageSave.gameSettingsButton:onFocusActivate()
     end
     page:selectTab()
-
-    local current = menu.currentPage ~= nil and menu.currentPage.name or "none"
-    print(string.format("[LivingRoads] Key for the settings: save page %s, menu now on %s, sub tab open %s", tostring(state), current,
-        tostring(page:getIsTabOpen(page.frame))))
 end
