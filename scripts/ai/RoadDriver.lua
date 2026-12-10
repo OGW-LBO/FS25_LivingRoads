@@ -14,6 +14,9 @@ RoadDriver.LOOK_AHEAD_MIN = 5
 RoadDriver.LOOK_AHEAD_MAX = 20
 RoadDriver.LOOK_AHEAD_TIME = 1.0
 RoadDriver.LOOK_AHEAD_REVERSE = 4
+RoadDriver.LOOK_AHEAD_CURVE_MIN = 3
+RoadDriver.LOOK_AHEAD_CURVE_FACTOR = 0.6
+RoadDriver.CURVE_CORRECTION_MAX = 1
 RoadDriver.DECELERATION = 1.5
 RoadDriver.STOP_GAP = 4
 RoadDriver.SCAN_RANGE_MIN = 8
@@ -201,11 +204,31 @@ function RoadDriver:updateDriving(dt)
     if leg.isForward then
         lookAhead = math.clamp(RoadDriver.LOOK_AHEAD_MIN + speed * RoadDriver.LOOK_AHEAD_TIME,
             RoadDriver.LOOK_AHEAD_MIN, RoadDriver.LOOK_AHEAD_MAX)
+
+        -- a far target cuts tight bends, the look ahead shrinks with the radius ahead
+        local curvature = 0
+        local i = index
+        while i <= path.numPoints and path.s[i] <= s + lookAhead do
+            curvature = math.max(curvature, math.abs(RoadNetwork.getPathCurvature(path, i)))
+            i = i + 1
+        end
+        if curvature > 0.001 then
+            lookAhead = math.max(RoadDriver.LOOK_AHEAD_CURVE_MIN, math.min(lookAhead, RoadDriver.LOOK_AHEAD_CURVE_FACTOR / curvature))
+        end
     end
 
     -- beyond the end of a leg the target runs on straight, so the steering stays calm
     -- while the vehicle comes to a stop
-    local tx, ty, tz, dirX, dirZ = RoadNetwork.getPathPoint(path, math.min(s + lookAhead, legEndS), index)
+    local tx, ty, tz, dirX, dirZ, targetIndex = RoadNetwork.getPathPoint(path, math.min(s + lookAhead, legEndS), index)
+
+    -- steering straight at a point on the bend runs inside of it, the target moves out by the sagitta
+    if leg.isForward then
+        local curvature = RoadNetwork.getPathCurvature(path, targetIndex)
+        local correction = math.clamp(-curvature * lookAhead * lookAhead * 0.5, -RoadDriver.CURVE_CORRECTION_MAX, RoadDriver.CURVE_CORRECTION_MAX)
+        tx = tx - dirZ * correction
+        tz = tz + dirX * correction
+    end
+
     local overshoot = s + lookAhead - legEndS
     if overshoot > 0 then
         local _, _, _, endDirX, endDirZ = RoadNetwork.getPathPoint(path, legEndS - 0.1, leg.last - 1)

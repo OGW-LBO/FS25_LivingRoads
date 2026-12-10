@@ -61,3 +61,11 @@ else:
 count = lua.eval('function(net, i) local r = {} for _, e in ipairs(net.edges[i] or {}) do if e.kind == 5 then table.insert(r, e.to .. " " .. #e.junction.points) end end return table.concat(r, ", ") end')
 for i in (975, 317, 641, 775):
     print(i, '->', count(net, i))
+
+pts = lua.eval('function(net, i) local r = {} for _, e in ipairs(net.edges[i] or {}) do if e.kind == 5 then local l = {} for _, p in ipairs(e.junction.points) do table.insert(l, string.format("%.0f %.0f", p[1], p[2])) end table.insert(r, e.to .. ": " .. table.concat(l, " | ")) end end return table.concat(r, " ## ") end')
+for i in (975, 965, 966, 967):
+    print('Kurve von', i, ':', pts(net, i))
+into = lua.eval('function(net, t) local r = {} for i, l in pairs(net.edges) do for _, e in ipairs(l) do if e.kind == 5 and e.to == t then table.insert(r, i) end end end return table.concat(r, " ") end')
+print('Zufahrten nach 968 von', into(net, 968))
+for i in into(net, 968).split():
+    print('Kurve von', i, ':', pts(net, int(i)))

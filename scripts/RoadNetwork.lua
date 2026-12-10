@@ -25,7 +25,9 @@ RoadNetwork.REVERSE_SPEED = 5
 RoadNetwork.JUNCTION_DISTANCE = 30
 RoadNetwork.JUNCTION_MAX_COS = 0.87
 RoadNetwork.JUNCTION_HEIGHT = 3
-RoadNetwork.JUNCTION_CORNER = 8
+RoadNetwork.JUNCTION_MAX_TANGENT = 25
+RoadNetwork.JUNCTION_MIN_TANGENT = 4
+RoadNetwork.JUNCTION_STEP = 2
 RoadNetwork.OPPOSITE_DOT = -0.3
 RoadNetwork.TWIN_DOT = -0.7
 RoadNetwork.TWIN_MAX_DISTANCE = 9
@@ -38,8 +40,9 @@ RoadNetwork.SEARCH_LIMIT = 6000
 RoadNetwork.SEARCH_LIMIT_PER_NODE = 4
 RoadNetwork.PATH_STEP = 3
 RoadNetwork.CURVATURE_DISTANCE = 4
-RoadNetwork.CURVE_OFFSET_FACTOR = 1.0
+RoadNetwork.CURVE_OFFSET_FACTOR = 0.5
 RoadNetwork.CURVE_OFFSET_MAX = 2.0
+RoadNetwork.TRAILER_SWING_ROOM = 1.2
 RoadNetwork.TRAILER_CURVE_FACTOR = 0.7
 RoadNetwork.OFFSET_SMOOTHING = 3
 
@@ -459,8 +462,21 @@ function RoadNetwork:findLaneCrossings(x, y, z, dirX, dirZ, splineIndex)
 end
 
 
--- side roads often end some metres before the road they lead into, the lane is extended
--- to the crossing with the other road and cut round the corner
+local function addCurve(points, x0, z0, cx, cz, x1, z1)
+    local length = MathUtil.vector2Length(cx - x0, cz - z0) + MathUtil.vector2Length(x1 - cx, z1 - cz)
+    local numSteps = math.max(1, math.ceil(length / RoadNetwork.JUNCTION_STEP))
+    for k = 1, numSteps do
+        local f = k / numSteps
+        local a, b, c = (1 - f) * (1 - f), 2 * f * (1 - f), f * f
+        table.insert(points, {a * x0 + b * cx + c * x1, a * z0 + b * cz + c * z1})
+    end
+
+    return length
+end
+
+
+-- side roads often end some metres before the road they lead into, mostly where the road
+-- forks round an island, the lane bends off from its end into the other road
 function RoadNetwork:connectJunctions()
     local nodes = self.nodes
     self.stats.junctions = 0
@@ -478,33 +494,34 @@ function RoadNetwork:connectJunctions()
 
         if not hasOutgoing then
             for _, crossing in pairs(self:findLaneCrossings(a.x, a.y, a.z, a.dirX, a.dirZ, a.splineIndex)) do
-                local corner = math.min(RoadNetwork.JUNCTION_CORNER, crossing.u)
+                local tangent = math.min(crossing.u, RoadNetwork.JUNCTION_MAX_TANGENT)
                 local crossX, crossZ = self:getLanePoint(crossing.index, crossing.f)
-                local entryIndex, entryF = self:walkLane(crossing.index, crossing.f, RoadNetwork.JUNCTION_CORNER)
+                local entryIndex, entryF = self:walkLane(crossing.index, crossing.f, math.max(tangent, RoadNetwork.JUNCTION_MIN_TANGENT))
                 local entryX, entryZ, entryT = self:getLanePoint(entryIndex, entryF)
+                local bendX, bendZ = crossX - a.dirX * tangent, crossZ - a.dirZ * tangent
                 local points = {}
-                if crossing.u - corner > 0.5 then
-                    table.insert(points, {crossX - a.dirX * corner, crossZ - a.dirZ * corner})
+                local length = crossing.u - tangent
+                if length > 0.5 then
+                    table.insert(points, {bendX, bendZ})
                 end
-                table.insert(points, {entryX, entryZ})
+                length = length + addCurve(points, bendX, bendZ, crossX, crossZ, entryX, entryZ)
                 table.insert(junctions, {from = i, to = nodes[entryIndex].nextNode, dirX = a.dirX, dirZ = a.dirZ,
-                    otherX = crossing.dirX, otherZ = crossing.dirZ, length = crossing.u + RoadNetwork.JUNCTION_CORNER,
+                    otherX = crossing.dirX, otherZ = crossing.dirZ, length = length,
                     junction = {points = points, entryT = entryT}})
             end
         end
 
         if a.prevNode == nil and not hasIncoming[i] then
             for _, crossing in pairs(self:findLaneCrossings(a.x, a.y, a.z, -a.dirX, -a.dirZ, a.splineIndex)) do
-                local corner = math.min(RoadNetwork.JUNCTION_CORNER, crossing.u)
+                local tangent = math.min(crossing.u, RoadNetwork.JUNCTION_MAX_TANGENT)
                 local crossX, crossZ = self:getLanePoint(crossing.index, crossing.f)
-                local exitIndex, exitF = self:walkLane(crossing.index, crossing.f, -RoadNetwork.JUNCTION_CORNER)
+                local exitIndex, exitF = self:walkLane(crossing.index, crossing.f, -math.max(tangent, RoadNetwork.JUNCTION_MIN_TANGENT))
                 local exitX, exitZ, exitT = self:getLanePoint(exitIndex, exitF)
                 local points = {{exitX, exitZ}}
-                if crossing.u - corner > 0.5 then
-                    table.insert(points, {crossX + a.dirX * corner, crossZ + a.dirZ * corner})
-                end
+                local length = addCurve(points, exitX, exitZ, crossX, crossZ, crossX + a.dirX * tangent, crossZ + a.dirZ * tangent)
+                    + crossing.u - tangent
                 table.insert(junctions, {from = exitIndex, to = i, dirX = crossing.dirX, dirZ = crossing.dirZ,
-                    otherX = a.dirX, otherZ = a.dirZ, length = crossing.u + RoadNetwork.JUNCTION_CORNER,
+                    otherX = a.dirX, otherZ = a.dirZ, length = length,
                     junction = {exitT = exitT, points = points}})
             end
         end
@@ -1193,6 +1210,9 @@ function RoadNetwork:applyOffsets(path, profile)
         end
 
         if profile.trailerLength > 0 and curvature ~= 0 then
+            -- with a trailer the tractor swings out, the road edge is the lesser evil than
+            -- the trailer cutting into a fence on the inside
+            room = math.max(room, RoadNetwork.TRAILER_SWING_ROOM)
             local offTracking = profile.trailerLength * profile.trailerLength * math.abs(curvature) * 0.5
             local outward = math.min(offTracking * RoadNetwork.CURVE_OFFSET_FACTOR, RoadNetwork.CURVE_OFFSET_MAX, room)
             offset = offset - outward * (curvature > 0 and 1 or -1)
