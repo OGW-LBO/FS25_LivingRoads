@@ -150,8 +150,8 @@ function TrafficSettingsPage:onClickAdd(category)
 end
 
 
--- STRG+ALT+C: ESC > Settings > Living Roads. The menu is told to come back to the settings, the
--- way it reopens the page it was closed on; the menu then opens them itself.
+-- STRG+ALT+C: ESC > Settings > Living Roads. The page is looked up after the menu is open, among
+-- the pages it shows (pageMapping): a page switched off keeps a stale number, mostly 1.
 function TrafficSettingsPage.open()
     local page = TrafficSettingsPage.instance
     local menu = g_inGameMenu
@@ -159,18 +159,25 @@ function TrafficSettingsPage.open()
         return
     end
 
-    for _, entry in ipairs(menu.pagingElement.pages) do
-        if entry.element == page.frame and entry.mappingIndex ~= nil then
-            menu.restorePage = page.frame
-            menu.restorePageIndex = entry.mappingIndex
+    g_gui:showGui("InGameMenu")
+    local paging = menu.pagingElement
+    local state = nil
+    local names = {}
+    for mappingIndex, pageIndex in ipairs(paging.pageMapping or {}) do
+        local element = paging.pages[pageIndex] ~= nil and paging.pages[pageIndex].element or nil
+        table.insert(names, element ~= nil and tostring(element.name) or "?")
+        if state == nil and element == page.frame then
+            state = mappingIndex
         end
     end
-    g_gui:showGui("InGameMenu")
+    if state ~= nil and menu.currentPage ~= page.frame then
+        menu.pageSelector:setState(state, true)
+    end
     if menu.currentPage == page.frame then
         page:selectTab()
     end
 
     local current = menu.currentPage ~= nil and menu.currentPage.name or "none"
-    print(string.format("[LivingRoads] Key for the settings: menu opened on %s, page %s of %d", current,
-        tostring(menu.pageSelector:getState()), #menu.pageSelector.texts))
+    print(string.format("[LivingRoads] Key for the settings: page %s, menu now on %s; pages %s", tostring(state), current,
+        table.concat(names, ", ")))
 end
