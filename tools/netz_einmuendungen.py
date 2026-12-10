@@ -125,7 +125,7 @@ blocked = [(p[1], p[2]) for p in net.blockedJunctionPositions.values()]
 
 
 def describe(junction):
-    kind = 'Umfahrung' if junction.isDetour else ('Bogen +%dm' % junction.swing if junction.swing else 'Bogen')
+    kind = 'Umfahrung' if junction.isDetour else ('Bogen %+dm' % junction.swing if junction.swing else 'Bogen')
     return '%-10s r%5.1f  %d Boegen  %2d neben' % (kind, min(junction.minRadius, 999), junction.numBends, junction.numOffRoad)
 
 

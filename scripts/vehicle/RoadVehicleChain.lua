@@ -5,6 +5,9 @@
 
 RoadVehicleChain = {}
 RoadVehicleChain.MIN_DRAWBAR = 0.5
+-- a part of a vehicle that can turn further than this about the upright axis steers like a
+-- turntable; less, and it only rocks like a bogie or a pendulum axle
+RoadVehicleChain.TURNTABLE_ANGLE = math.rad(10)
 
 
 local function getHeading(node)
@@ -18,21 +21,89 @@ local function getHeading(node)
 end
 
 
--- one centre per component that carries wheels; steered wheels follow the body, the others
--- hold it on its line, so only those count where there are any
+-- how far a joint between two parts lets them turn about the upright axis
+local function getYawLimit(joint)
+    local limits = joint.rotLimit
+    if limits == nil or joint.jointNode == nil then
+        return 0
+    end
+
+    local yaw = 0
+    for axis = 1, 3 do
+        local ax, ay, az = 0, 0, 0
+        if axis == 1 then ax = 1 elseif axis == 2 then ay = 1 else az = 1 end
+        local _, upright, _ = localDirectionToWorld(joint.jointNode, ax, ay, az)
+        local limit = math.abs(limits[axis] or 0)
+        if joint.rotMinLimit ~= nil and joint.rotMinLimit[axis] ~= nil then
+            limit = math.max(limit, math.abs(joint.rotMinLimit[axis]))
+        end
+        yaw = yaw + limit * math.abs(upright)
+    end
+
+    return yaw
+end
+
+
+-- for every part of the vehicle the part it turns with: the main body, or the nearest part
+-- on the way to it that turns about the upright axis like a turntable
+local function getLinkNodes(vehicle)
+    local links = {}
+    local components = vehicle.components
+    if components == nil or components[1] == nil then
+        return links
+    end
+
+    local linkOf = {[1] = components[1].node}
+    local open = {1}
+    while #open > 0 do
+        local index = table.remove(open, 1)
+        for _, joint in ipairs(vehicle.componentJoints or {}) do
+            local indices = joint.componentIndices
+            if indices ~= nil then
+                local other
+                if indices[1] == index then
+                    other = indices[2]
+                elseif indices[2] == index then
+                    other = indices[1]
+                end
+                if other ~= nil and linkOf[other] == nil and components[other] ~= nil then
+                    if getYawLimit(joint) > RoadVehicleChain.TURNTABLE_ANGLE then
+                        linkOf[other] = components[other].node
+                    else
+                        linkOf[other] = linkOf[index]
+                    end
+                    table.insert(open, other)
+                end
+            end
+        end
+    end
+
+    for index, node in pairs(linkOf) do
+        links[components[index].node] = node
+    end
+
+    return links
+end
+
+
+-- one centre per part that turns on its own; steered wheels follow the body, the others hold
+-- it on its line, so only those count where there are any. Bogies and pendulum axles belong
+-- to the part they hang from, so a tandem gives one centre between its axles.
 local function getAxles(vehicle)
     local axles, list = {}, {}
     if vehicle.getWheels == nil then
         return list
     end
 
+    local links = getLinkNodes(vehicle)
     for _, wheel in ipairs(vehicle:getWheels()) do
         local physics = wheel.physics
         if wheel.node ~= nil and wheel.node ~= 0 and physics ~= nil and physics.positionX ~= nil then
-            local axle = axles[wheel.node]
+            local node = links[wheel.node] or wheel.node
+            local axle = axles[node]
             if axle == nil then
-                axle = {node = wheel.node, fixedX = 0, fixedZ = 0, numFixed = 0, allX = 0, allZ = 0, numAll = 0, wheels = {}}
-                axles[wheel.node] = axle
+                axle = {node = node, fixedX = 0, fixedZ = 0, numFixed = 0, allX = 0, allZ = 0, numAll = 0, wheels = {}}
+                axles[node] = axle
                 table.insert(list, axle)
             end
             local x, _, z = localToWorld(wheel.node, physics.positionX, physics.positionY, physics.positionZ)
