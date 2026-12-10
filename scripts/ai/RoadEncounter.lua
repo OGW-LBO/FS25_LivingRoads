@@ -421,5 +421,8 @@ function RoadEncounter:setRole(role, vehicle, offset, spotS)
     if isNew and LivingRoads.debug then
         local names = {"waits", "backs up", "is stuck", "passes"}
         print(string.format("[LivingRoads] %s %s for %s, %.1f m to the right", self.driver.vehicle:getName(), names[role], vehicle:getName(), offset))
+        if spotS ~= nil then
+            print("[LivingRoads]   right side " .. self.yield:getStationText(spotS))
+        end
     end
 end

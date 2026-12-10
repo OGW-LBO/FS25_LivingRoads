@@ -20,7 +20,10 @@ RoadYield.VERGE_WIDTH = 1
 RoadYield.PROBE_REACH = 6
 RoadYield.PROBE_START = 0.5
 RoadYield.PROBE_STEP = 0.5
-RoadYield.PROBE_GAP = 0.3
+RoadYield.PROBE_GAP = 0.5
+RoadYield.ROAD_STEP = 0.5
+RoadYield.ROAD_REACH = 5
+RoadYield.TRACK_HALF_WIDTH = 1.75
 RoadYield.PROBE_BOTTOM = 0.4
 RoadYield.PROBE_HEIGHT = 2.6
 
@@ -43,8 +46,46 @@ function RoadYield.new(driver)
     self.halfTrack = math.min(track, profile.width) * 0.5
     self.probeMask = CollisionFlag.TREE + CollisionFlag.STATIC_OBJECT + CollisionFlag.BUILDING
     self.hasHit = false
+    self.hasRoad = false
 
     return self
+end
+
+
+function RoadYield:onRoadRaycast(hitObjectId)
+    self.hasRoad = hitObjectId ~= nil and hitObjectId ~= 0
+
+    return false
+end
+
+
+-- roads built as objects carry the road collision flag, the game finds them this way as well
+function RoadYield:getIsRoadObject(x, z)
+    local y = getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z)
+    self.hasRoad = false
+    raycastClosest(x, y + 3, z, 0, -1, 0, 6, "onRoadRaycast", self, CollisionFlag.ROAD)
+
+    return self.hasRoad
+end
+
+
+-- how far from the line the tyres may go without leaving the road: the tarmac painted on the
+-- terrain, a road object, else a farm track of usual width
+function RoadYield:getTyreEdge(x, z, dirX, dirZ, side, isAsphalt, asphaltEdge, roadEdge)
+    if isAsphalt then
+        return asphaltEdge, "tarmac"
+    end
+    if self:getIsRoadObject(x, z) then
+        local step = RoadYield.ROAD_STEP
+        for d = step, RoadYield.ROAD_REACH, step do
+            if not self:getIsRoadObject(x - dirZ * side * d, z + dirX * side * d) then
+                return d - step, "road object"
+            end
+        end
+        return RoadYield.ROAD_REACH, "road object"
+    end
+
+    return math.min(roadEdge, RoadYield.TRACK_HALF_WIDTH), "track"
 end
 
 
@@ -71,22 +112,23 @@ function RoadYield:getIsBlocked(x, z, dirX, dirZ, side, fromD, toD)
 end
 
 
--- free distance to one side, shortened to the first tree or fixed object; side 1 is right
+-- free distance to one side, shortened to the first tree or fixed object; side 1 is right.
+-- The second value tells whether an object was found, its distance is exact.
 function RoadYield:probeSide(x, z, dirX, dirZ, side, free)
     local reach = math.min(free, RoadYield.PROBE_REACH)
     local start = RoadYield.PROBE_START
     if reach <= start or not self:getIsBlocked(x, z, dirX, dirZ, side, start, reach) then
-        return free
+        return free, false
     end
 
     local step = RoadYield.PROBE_STEP
     for d = start, reach - step, step do
         if self:getIsBlocked(x, z, dirX, dirZ, side, d, d + step) then
-            return math.max(0, d - RoadYield.PROBE_GAP)
+            return math.max(0, d - RoadYield.PROBE_GAP), true
         end
     end
 
-    return free
+    return free, false
 end
 
 
@@ -124,11 +166,14 @@ function RoadYield:getStations(fromS, toS)
             local i = k - offset
             local x, z = points[i][1], points[i][2]
             local dirX, dirZ = directions[i][1], directions[i][2]
-            local rightFree = self:probeSide(x, z, dirX, dirZ, 1, clearance.freeLeft[i])
-            local leftFree = self:probeSide(x, z, dirX, dirZ, -1, clearance.freeRight[i])
-            local right = self:getSideRoom(rightFree, clearance.isAsphalt[i], clearance.asphaltLeft[i], clearance.roadLeft[i])
-            local left = self:getSideRoom(leftFree, clearance.isAsphalt[i], clearance.asphaltRight[i], clearance.roadRight[i])
-            self.stations[k] = {s = k * step, road = right.road, verge = right.verge, otherVerge = left.verge}
+            local rightFree, isRightHit = self:probeSide(x, z, dirX, dirZ, 1, clearance.freeLeft[i])
+            local leftFree, isLeftHit = self:probeSide(x, z, dirX, dirZ, -1, clearance.freeRight[i])
+            local rightEdge, kind = self:getTyreEdge(x, z, dirX, dirZ, 1, clearance.isAsphalt[i], clearance.asphaltLeft[i], clearance.roadLeft[i])
+            local leftEdge = self:getTyreEdge(x, z, dirX, dirZ, -1, clearance.isAsphalt[i], clearance.asphaltRight[i], clearance.roadRight[i])
+            local right = self:getSideRoom(rightFree, isRightHit, rightEdge)
+            local left = self:getSideRoom(leftFree, isLeftHit, leftEdge)
+            self.stations[k] = {s = k * step, x = x, z = z, road = right.road, verge = right.verge, otherVerge = left.verge,
+                navFree = clearance.freeLeft[i], obstacle = isRightHit and rightFree or nil, tyreEdge = rightEdge, kind = kind}
         end
     end
 
@@ -141,20 +186,33 @@ function RoadYield:getStations(fromS, toS)
 end
 
 
--- how far the vehicle may move to one side: with the tyres on the asphalt or the track, and
--- with the outer tyres up to VERGE_WIDTH beyond it. The body always keeps clear of obstacles.
-function RoadYield:getSideRoom(free, isAsphalt, asphaltEdge, roadEdge)
-    local tyreEdge = roadEdge
-    if isAsphalt then
-        tyreEdge = asphaltEdge
-    end
+-- how far the vehicle may move to one side: with the tyres on the road, and with the outer
+-- tyres up to VERGE_WIDTH beyond it. The body always keeps clear of obstacles; the cells of
+-- the navigation map are a metre wide, an object found by the probe is where it is.
+function RoadYield:getSideRoom(free, isObject, tyreEdge)
     local tolerance = RoadSweep.CELL_TOLERANCE
-    local body = free - self.halfWidth + tolerance
+    local body = free - self.halfWidth
+    if not isObject then
+        body = body + tolerance
+    end
 
     return {
         road = math.min(tyreEdge - self.halfTrack + tolerance, body),
         verge = math.min(tyreEdge + RoadYield.VERGE_WIDTH - self.halfTrack + tolerance, body)
     }
+end
+
+
+-- what was measured at a place, for the log
+function RoadYield:getStationText(s)
+    local station = self.stations[math.floor(s / RoadYield.STATION_STEP)]
+    if station == nil then
+        return "not measured"
+    end
+    local obstacle = station.obstacle ~= nil and string.format("%.1f m", station.obstacle) or "none"
+
+    return string.format("at %.0f %.0f free %.1f m, obstacle %s, tyre edge %.1f m (%s)", station.x, station.z, station.navFree, obstacle,
+        station.tyreEdge, station.kind)
 end
 
 
