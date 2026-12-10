@@ -607,13 +607,19 @@ function RoadNetwork:findPath(startX, startZ, dirX, dirZ, targetX, targetZ, prof
         return nil, "target not connected"
     end
 
-    return self:createPath(route, edges, profile)
+    local path, reason = self:createPath(route, edges, profile)
+    if path ~= nil then
+        local first = self.nodes[fromIndex]
+        path.startDistance = MathUtil.vector2Length(first.x - startX, first.z - startZ)
+    end
+
+    return path, reason
 end
 
 
 function RoadNetwork:createPath(route, edges, profile)
     local nodes = self.nodes
-    local path = {x = {}, y = {}, z = {}, node = {}, numNodes = #route}
+    local path = {x = {}, y = {}, z = {}, node = {}, numNodes = #route, numJoins = 0, numUTurns = 0}
 
     local function add(x, y, z, nodeIndex)
         local n = #path.x
@@ -652,6 +658,11 @@ function RoadNetwork:createPath(route, edges, profile)
         elseif edge and edge.kind == RoadNetwork.EDGE_SEGMENT then
             add(edge.footX, nodeB.y, edge.footZ, b)
             addSpline(nodeB.spline, edge.footT, nodeB.t, b)
+            path.numJoins = path.numJoins + 1
+        elseif edge and edge.kind == RoadNetwork.EDGE_UTURN then
+            path.numUTurns = path.numUTurns + 1
+        else
+            path.numJoins = path.numJoins + 1
         end
 
         add(nodeB.x, nodeB.y, nodeB.z, b)

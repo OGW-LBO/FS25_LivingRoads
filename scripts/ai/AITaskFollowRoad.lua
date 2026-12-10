@@ -20,6 +20,7 @@ AITaskFollowRoad.SEARCH_WINDOW = 25
 AITaskFollowRoad.STUCK_TIMEOUT = 60000
 AITaskFollowRoad.MAX_DEVIATION = 15
 AITaskFollowRoad.ON_PATH_DISTANCE = 3
+AITaskFollowRoad.TRACE_INTERVAL = 1000
 -- driveToPoint divides by the speed limit, so a full stop is requested with a speed
 -- below its 1 km/h threshold instead of zero
 AITaskFollowRoad.STOP_SPEED = 0.5
@@ -185,6 +186,16 @@ function AITaskFollowRoad:updateDriving(dt)
     spec.targetDirX, spec.targetDirZ = dirX, dirZ
     spec.maxSpeed = self:getAllowedSpeed(dt, s, index, remaining)
 
+    if LivingRoads.debug then
+        self:drawDebug(x, z, index, s, tx, ty, tz)
+
+        if g_time > (self.nextTraceTime or 0) then
+            self.nextTraceTime = g_time + AITaskFollowRoad.TRACE_INTERVAL
+            print(string.format("[LivingRoads] trace pos %.1f %.1f, s %.0f/%.0f, point %d, off path %.2f m, %.1f km/h, limit %.1f km/h, look ahead %.1f m",
+                x, z, s, path.length, index, deviation, speed * 3.6, spec.maxSpeed, lookAhead))
+        end
+    end
+
     if s > self.progressS + 1 then
         self.progressS, self.progressTime = s, g_time
     elseif not self.isWaiting and g_time - self.progressTime > AITaskFollowRoad.STUCK_TIMEOUT then
@@ -239,6 +250,22 @@ function AITaskFollowRoad:getAllowedSpeed(dt, s, index, remaining)
     end
 
     return speed
+end
+
+
+function AITaskFollowRoad:drawDebug(x, z, index, s, tx, ty, tz)
+    local path = self.path
+
+    for i = math.max(1, index - 10), math.min(path.numPoints - 1, index + 60) do
+        local y1 = math.max(path.y[i], getTerrainHeightAtWorldPos(g_terrainNode, path.x[i], 0, path.z[i])) + 0.3
+        local y2 = math.max(path.y[i + 1], getTerrainHeightAtWorldPos(g_terrainNode, path.x[i + 1], 0, path.z[i + 1])) + 0.3
+        drawDebugLine(path.x[i], y1, path.z[i], 0, 1, 0, path.x[i + 1], y2, path.z[i + 1], 0, 1, 0, true)
+    end
+
+    local px, py, pz = RoadNetwork.getPathPoint(path, s, index)
+    local vy = getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z)
+    drawDebugLine(x, vy + 0.5, z, 1, 0, 0, px, math.max(py, vy) + 0.5, pz, 1, 0, 0, true)
+    drawDebugLine(tx, ty, tz, 0, 0, 1, tx, ty + 3, tz, 0, 0, 1, true)
 end
 
 

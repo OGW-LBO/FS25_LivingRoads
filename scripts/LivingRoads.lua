@@ -11,6 +11,7 @@ source(modDirectory .. "scripts/events/LivingRoadsDriveEvent.lua")
 LivingRoads = {}
 LivingRoads.MOD_NAME = modName
 LivingRoads.JOB_TYPE_NAME = "LIVINGROADS"
+LivingRoads.debug = false
 
 
 function LivingRoads:loadMap(filename)
@@ -20,6 +21,7 @@ function LivingRoads:loadMap(filename)
     if self.isServer then
         self.roadNetwork = RoadNetwork.new()
         addConsoleCommand("lrNetworkInfo", "Shows the Living Roads road network", "consoleCommandNetworkInfo", self)
+        addConsoleCommand("lrDebug", "Toggles path drawing and drive trace of Living Roads", "consoleCommandDebug", self)
     end
 
     addConsoleCommand("lrDriveTo", "Drives the current vehicle over the road network to <x> <z> or the marked target [any]", "consoleCommandDriveTo", self)
@@ -34,6 +36,7 @@ function LivingRoads:deleteMap()
     removeConsoleCommand("lrStop")
     if self.isServer then
         removeConsoleCommand("lrNetworkInfo")
+        removeConsoleCommand("lrDebug")
     end
 
     self.roadNetwork = nil
@@ -117,8 +120,8 @@ function LivingRoads:startDrive(vehicle, x, z, ignoreProfile, connection)
 
     g_currentMission.aiSystem:startJob(job, farmId)
 
-    local text = string.format("Drive started: %s (%s), %.0f m over %d nodes", vehicle:getName(), profile:toString(),
-        path.length, path.numNodes)
+    local text = string.format("Drive started: %s (%s) from %.0f %.0f to %.0f %.0f, %.0f m over %d nodes, start node %.1f m away, %d joins, %d u-turns",
+        vehicle:getName(), profile:toString(), vx, vz, x, z, path.length, path.numNodes, path.startDistance, path.numJoins, path.numUTurns)
     print("[LivingRoads] " .. text)
 
     return text
@@ -223,6 +226,13 @@ function LivingRoads:consoleCommandStop()
     g_client:getServerConnection():sendEvent(LivingRoadsDriveEvent.new(vehicle, LivingRoadsDriveEvent.ACTION_STOP))
 
     return "Sent to server"
+end
+
+
+function LivingRoads:consoleCommandDebug()
+    LivingRoads.debug = not LivingRoads.debug
+
+    return "Debug " .. (LivingRoads.debug and "on" or "off")
 end
 
 
