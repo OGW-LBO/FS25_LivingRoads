@@ -42,6 +42,7 @@ function LivingRoads:loadMap(filename)
     addConsoleCommand("lrDriveTo", "Drives the current vehicle over the road network to <x> <z> or the marked target [any]", "consoleCommandDriveTo", self)
     addConsoleCommand("lrSetTarget", "Marks the current position as target for lrDriveTo", "consoleCommandSetTarget", self)
     addConsoleCommand("lrStop", "Stops the Living Roads drive of the current vehicle, outside a vehicle all drives", "consoleCommandStop", self)
+    addConsoleCommand("lrMeet", "Sends two vehicles towards each other, enter it in the first and then in the second vehicle [any]", "consoleCommandMeet", self)
 end
 
 
@@ -49,6 +50,7 @@ function LivingRoads:deleteMap()
     removeConsoleCommand("lrDriveTo")
     removeConsoleCommand("lrSetTarget")
     removeConsoleCommand("lrStop")
+    removeConsoleCommand("lrMeet")
     if self.isServer then
         removeConsoleCommand("lrNetworkInfo")
         removeConsoleCommand("lrDebug")
@@ -222,6 +224,49 @@ function LivingRoads:consoleCommandDriveTo(xText, zText, mode)
     g_client:getServerConnection():sendEvent(LivingRoadsDriveEvent.new(vehicle, LivingRoadsDriveEvent.ACTION_START, x, z, ignoreProfile))
 
     return "Sent to server, leave the vehicle to start"
+end
+
+
+-- the first call marks the vehicle, the second sends both to where the other one stands. The
+-- marked one waits until the player has left the second, so both set off together.
+function LivingRoads:consoleCommandMeet(mode)
+    local vehicle = LivingRoads.getControlledVehicle()
+    if vehicle == nil then
+        return "Enter a vehicle first"
+    end
+    vehicle = vehicle.rootVehicle or vehicle
+
+    local first = self.meetVehicle
+    if first == nil or first == vehicle or first.isDeleted then
+        self.meetVehicle = vehicle
+        return string.format("%s marked, switch to the second vehicle and enter lrMeet again", vehicle:getName())
+    end
+    self.meetVehicle = nil
+
+    local ignoreProfile = mode == "any"
+    local firstX, _, firstZ = getWorldTranslation(first.rootNode)
+    local secondX, _, secondZ = getWorldTranslation(vehicle.rootNode)
+    if not self.isServer then
+        local connection = g_client:getServerConnection()
+        connection:sendEvent(LivingRoadsDriveEvent.new(first, LivingRoadsDriveEvent.ACTION_START, secondX, secondZ, ignoreProfile))
+        connection:sendEvent(LivingRoadsDriveEvent.new(vehicle, LivingRoadsDriveEvent.ACTION_START, firstX, firstZ, ignoreProfile))
+
+        return "Sent to server, leave the vehicle to start"
+    end
+
+    local firstText = self:startDrive(first, secondX, secondZ, ignoreProfile, nil)
+    local firstDriver = self.drivers[first]
+    if firstDriver == nil then
+        return firstText
+    end
+    local secondText = self:startDrive(vehicle, firstX, firstZ, ignoreProfile, nil)
+    if self.drivers[vehicle] == nil then
+        self.drivers[first] = nil
+        return firstText .. "\n" .. secondText .. "\nNeither of them sets off"
+    end
+    firstDriver.startWith = vehicle
+
+    return firstText .. "\n" .. secondText .. "\nLeave the vehicle, both set off together"
 end
 
 

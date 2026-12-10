@@ -63,7 +63,9 @@ function RoadDriver:update(dt)
     local isControlled = vehicle.getIsControlled ~= nil and vehicle:getIsControlled()
 
     if self.state == RoadDriver.STATE_WAIT_EXIT then
-        if not isControlled then
+        local partner = self.startWith
+        local isPartnerHeld = partner ~= nil and not partner.isDeleted and partner:getIsControlled()
+        if not isControlled and not isPartnerHeld then
             self:startDriving()
         end
         return
