@@ -22,13 +22,15 @@ function LivingRoads:loadMap(filename)
         addConsoleCommand("lrNetworkInfo", "Shows the Living Roads road network", "consoleCommandNetworkInfo", self)
     end
 
-    addConsoleCommand("lrDriveTo", "Drives the current vehicle over the road network to <x> <z> [any]", "consoleCommandDriveTo", self)
+    addConsoleCommand("lrDriveTo", "Drives the current vehicle over the road network to <x> <z> or the marked target [any]", "consoleCommandDriveTo", self)
+    addConsoleCommand("lrSetTarget", "Marks the current position as target for lrDriveTo", "consoleCommandSetTarget", self)
     addConsoleCommand("lrStop", "Stops the Living Roads drive of the current vehicle", "consoleCommandStop", self)
 end
 
 
 function LivingRoads:deleteMap()
     removeConsoleCommand("lrDriveTo")
+    removeConsoleCommand("lrSetTarget")
     removeConsoleCommand("lrStop")
     if self.isServer then
         removeConsoleCommand("lrNetworkInfo")
@@ -161,10 +163,35 @@ function LivingRoads.getControlledVehicle()
 end
 
 
+function LivingRoads:consoleCommandSetTarget()
+    local player = g_localPlayer
+    if player == nil then
+        return "No local player"
+    end
+
+    local x, z
+    local vehicle = LivingRoads.getControlledVehicle()
+    if vehicle ~= nil then
+        local vx, _, vz = getWorldTranslation(vehicle.rootNode)
+        x, z = vx, vz
+    else
+        x, z = player:getMapPositionAndLookYaw()
+    end
+
+    self.markedTarget = {x = x, z = z}
+
+    return string.format("Target marked at %.0f %.0f", x, z)
+end
+
+
 function LivingRoads:consoleCommandDriveTo(xText, zText, mode)
     local x, z = tonumber(xText), tonumber(zText)
     if x == nil or z == nil then
-        return "Usage: lrDriveTo <x> <z> [any]"
+        if self.markedTarget == nil then
+            return "Usage: lrDriveTo <x> <z> [any], or mark a target with lrSetTarget first"
+        end
+        mode = mode or xText
+        x, z = self.markedTarget.x, self.markedTarget.z
     end
 
     local vehicle = LivingRoads.getControlledVehicle()
