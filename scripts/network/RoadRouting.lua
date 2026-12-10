@@ -3,6 +3,9 @@
 RoadNetwork.START_DISTANCE = 20
 RoadNetwork.START_DOT = 0.8
 RoadNetwork.TARGET_DISTANCE = 60
+-- every node this close to the target counts as arriving there, so a junction line that joins
+-- the road a little beyond the nearest node does not send the vehicle round a long loop
+RoadNetwork.ARRIVAL_DISTANCE = 30
 RoadNetwork.SEARCH_LIMIT = 6000
 RoadNetwork.SEARCH_LIMIT_PER_NODE = 4
 
@@ -48,13 +51,37 @@ function RoadNetwork:getStartSegment(x, z, dirX, dirZ)
 end
 
 
-function RoadNetwork:searchRoute(fromIndex, toIndex, profile, vehicleProfile)
-    local nodes = self.nodes
-    local target = nodes[toIndex]
+-- the nodes a route may end at, each with what is left from there to the target
+function RoadNetwork:getArrivals(targetX, targetZ)
+    local arrivals, count = {}, 0
+    self:forEachNodeNear(targetX, targetZ, RoadNetwork.ARRIVAL_DISTANCE, function(index, node)
+        local distance = MathUtil.vector2Length(node.x - targetX, node.z - targetZ)
+        if distance <= RoadNetwork.ARRIVAL_DISTANCE then
+            arrivals[index] = distance
+            count = count + 1
+        end
+    end)
 
+    if count == 0 then
+        local index, distance = self:getNearestNode(targetX, targetZ, RoadNetwork.TARGET_DISTANCE)
+        if index == nil then
+            return nil
+        end
+        arrivals[index] = distance
+    end
+
+    return arrivals
+end
+
+
+-- cheapest route to one of the arrivals, counting the rest of the way to the target as well
+function RoadNetwork:searchRoute(fromIndex, targetX, targetZ, arrivals, profile, vehicleProfile)
+    local nodes = self.nodes
+
+    -- never more than the rest: every edge costs at least the distance it covers
     local function estimate(i)
         local node = nodes[i]
-        return MathUtil.vector2Length(target.x - node.x, target.z - node.z)
+        return MathUtil.vector2Length(targetX - node.x, targetZ - node.z)
     end
 
     local function canUse(fromNode, edge)
@@ -114,7 +141,9 @@ function RoadNetwork:searchRoute(fromIndex, toIndex, profile, vehicleProfile)
         return top[1]
     end
 
+    -- index 0 stands for the target itself, reached from the best arrival
     local cost, cameFrom, cameBy, closed = {[fromIndex] = 0}, {}, {}, {}
+    local arrival, arrivalCost = nil, math.huge
     push(fromIndex, estimate(fromIndex))
 
     local limit = math.max(RoadNetwork.SEARCH_LIMIT, #nodes * RoadNetwork.SEARCH_LIMIT_PER_NODE)
@@ -122,13 +151,17 @@ function RoadNetwork:searchRoute(fromIndex, toIndex, profile, vehicleProfile)
     while heapSize > 0 and iterations < limit do
         iterations = iterations + 1
         local i = pop()
-        if i == toIndex then
+        if i == 0 then
             found = true
             break
         end
 
         if not closed[i] then
             closed[i] = true
+            if arrivals[i] ~= nil and cost[i] + arrivals[i] < arrivalCost then
+                arrival, arrivalCost = i, cost[i] + arrivals[i]
+                push(0, arrivalCost)
+            end
             for _, edge in ipairs(self.edges[i] or {}) do
                 if canUse(i, edge) then
                     local j = edge.to
@@ -149,7 +182,7 @@ function RoadNetwork:searchRoute(fromIndex, toIndex, profile, vehicleProfile)
     end
 
     local route, edges = {}, {}
-    local i = toIndex
+    local i = arrival
     while i ~= nil do
         table.insert(route, 1, i)
         table.insert(edges, 1, cameBy[i] or false)
@@ -181,17 +214,17 @@ function RoadNetwork:findPath(startX, startZ, dirX, dirZ, targetX, targetZ, prof
         z = a.z + (b.z - a.z) * f
     }
 
-    local toIndex = self:getNearestNode(targetX, targetZ, RoadNetwork.TARGET_DISTANCE)
-    if toIndex == nil then
+    local arrivals = self:getArrivals(targetX, targetZ)
+    if arrivals == nil then
         return nil, "no road near the target"
     end
     local filterProfile = profile
     if ignoreProfile then
         filterProfile = nil
     end
-    local route, edges = self:searchRoute(fromIndex, toIndex, filterProfile, profile)
+    local route, edges = self:searchRoute(fromIndex, targetX, targetZ, arrivals, filterProfile, profile)
     if route == nil then
-        if not ignoreProfile and self:searchRoute(fromIndex, toIndex, nil, profile) ~= nil then
+        if not ignoreProfile and self:searchRoute(fromIndex, targetX, targetZ, arrivals, nil, profile) ~= nil then
             return nil, "roads on the way are too narrow or too tight for this vehicle"
         end
         return nil, "target not connected"
