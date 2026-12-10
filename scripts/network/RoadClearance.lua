@@ -84,7 +84,8 @@ end
 -- cheapest ground under the line, gravel tracks and yards, but not verges and meadows.
 function RoadNetwork:measureClearance(points)
     local range, step = RoadNetwork.CLEARANCE_RANGE, RoadNetwork.CLEARANCE_STEP
-    local clearance = {freeLeft = {}, freeRight = {}, roadLeft = {}, roadRight = {}, isOnRoad = {}, numOffRoad = 0, hasRoad = false}
+    local clearance = {freeLeft = {}, freeRight = {}, roadLeft = {}, roadRight = {}, asphaltLeft = {}, asphaltRight = {}, isOnRoad = {},
+        isAsphalt = {}, numOffRoad = 0, hasRoad = false}
     local n = #points
 
     local baseCost = math.huge
@@ -114,19 +115,27 @@ function RoadNetwork:measureClearance(points)
         end
         local isOnRoad = getIsRoadway(ground)
         clearance.isOnRoad[i] = isOnRoad
+        clearance.isAsphalt[i] = ground.isRoad == true
 
         for side = 1, -1, -2 do
             local nx, nz = -dz * side, dx * side
-            local free, road = range, range
+            local free, road, asphalt = range, range, range
             if not isOnRoad then
                 road = 0
             end
-            local isRoadFound = not isOnRoad
+            if not ground.isRoad then
+                asphalt = 0
+            end
+            local isRoadFound, isAsphaltFound = not isOnRoad, not ground.isRoad
             for d = step, range, step do
                 local cell = self:getGroundCell(math.floor(x + nx * d), math.floor(z + nz * d))
                 if not isRoadFound and not getIsRoadway(cell) then
                     road = d - step
                     isRoadFound = true
+                end
+                if not isAsphaltFound and not cell.isRoad then
+                    asphalt = d - step
+                    isAsphaltFound = true
                 end
                 if cell.isBlocking then
                     free = d - step
@@ -134,10 +143,11 @@ function RoadNetwork:measureClearance(points)
                 end
             end
             road = math.min(road, free)
+            asphalt = math.min(asphalt, free)
             if side == 1 then
-                clearance.freeLeft[i], clearance.roadLeft[i] = free, road
+                clearance.freeLeft[i], clearance.roadLeft[i], clearance.asphaltLeft[i] = free, road, asphalt
             else
-                clearance.freeRight[i], clearance.roadRight[i] = free, road
+                clearance.freeRight[i], clearance.roadRight[i], clearance.asphaltRight[i] = free, road, asphalt
             end
         end
     end

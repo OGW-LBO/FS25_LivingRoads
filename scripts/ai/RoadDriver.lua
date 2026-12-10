@@ -53,6 +53,9 @@ end
 function RoadDriver:update(dt)
     local vehicle = self.vehicle
     if vehicle.isDeleted or vehicle.isDeleting then
+        if not vehicle.isDeleted then
+            RoadYield.setTrafficCombination(vehicle, false)
+        end
         self.state = RoadDriver.STATE_FINISHED
         return
     end
@@ -119,6 +122,7 @@ function RoadDriver:startDriving()
     self.pathIndex, self.pathS = RoadNetwork.projectOnPath(path, x, z, 1, RoadDriver.SEARCH_WINDOW, leg.first, leg.last, headingX, headingZ)
     self.scanner = RoadObstacleScanner.new(vehicle, self.profile)
     self.encounter = RoadEncounter.new(self)
+    self.noEncounter = {offset = 0}
     self.isWaiting = false
     self.isOnPath = false
     self.progressS = self.pathS
@@ -157,6 +161,7 @@ function RoadDriver:startDriving()
     end
     -- driveToPoint never exceeds the cruise control speed
     vehicle:setCruiseControlMaxSpeed(self.profile.maxSpeed, nil)
+    RoadYield.setTrafficCombination(vehicle, true)
 
     self.state = RoadDriver.STATE_DRIVE
 end
@@ -196,12 +201,20 @@ function RoadDriver:updateDriving(dt)
     local legEndS = path.s[leg.last]
 
     -- oncoming traffic moves the line to the right, only while driving forwards
-    local sideOffset, passSpeed, passing = 0, nil, nil
+    local pass = self.noEncounter
     if leg.isForward then
-        sideOffset, passSpeed, passing = self.encounter:update(dt, path, s, index, speed)
+        pass = self.encounter:update(dt, path, s, index, speed)
     else
         self.encounter.offset = 0
     end
+    if self.encounter.role == RoadEncounter.ROLE_WAIT or self.encounter.role == RoadEncounter.ROLE_BACK then
+        self.progressTime = g_time
+    end
+    if pass.backS ~= nil then
+        self.encounter.yield:updateBackOff(dt, s, pass.backS, pass.offset)
+        return
+    end
+    local sideOffset = pass.offset
     local remaining = legEndS - s
 
     if isLastLeg then
@@ -238,7 +251,7 @@ function RoadDriver:updateDriving(dt)
     end
     tx, tz = tx - targetDirZ * sideOffset, tz + targetDirX * sideOffset
 
-    local maxSpeed = self:getAllowedSpeed(dt, s, index, remaining, leg, sideOffset, passSpeed, passing)
+    local maxSpeed = self:getAllowedSpeed(dt, s, index, remaining, leg, pass)
     -- forwards the steering aims from the centre the tractor turns about, so the rear axle keeps
     -- to the line the way RoadSweep expects it
     local steerNode = vehicle:getAIRootNode()
@@ -297,12 +310,15 @@ function RoadDriver:startNextLeg()
 end
 
 
-function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg, sideOffset, passSpeed, passing)
+function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg, pass)
     local path = self.path
     local deceleration = RoadDriver.DECELERATION
     local limit = self.profile:getMaxSpeed(self.vehicle) / 3.6
-    if passSpeed ~= nil then
-        limit = math.min(limit, passSpeed / 3.6)
+    if pass.speed ~= nil then
+        limit = math.min(limit, pass.speed / 3.6)
+    end
+    if pass.stopS ~= nil then
+        limit = math.min(limit, math.sqrt(2 * deceleration * math.max(0, pass.stopS - s)))
     end
     if not leg.isForward then
         limit = math.min(limit, RoadNetwork.REVERSE_SPEED / 3.6)
@@ -331,7 +347,7 @@ function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg, sideOffset, pa
     end
     local scanRange = math.clamp(limit * limit / (2 * deceleration) + RoadDriver.STOP_GAP + RoadObstacleScanner.BOX_LENGTH,
         RoadDriver.SCAN_RANGE_MIN, RoadDriver.SCAN_RANGE_MAX)
-    local obstacle = self.scanner:update(dt, path, s, scanRange, lead, path.s[leg.last] + lead, sideOffset, passing)
+    local obstacle = self.scanner:update(dt, path, s, scanRange, lead, path.s[leg.last] + lead, pass.offset, pass.ignore)
     local isWaiting = false
     if obstacle < math.huge then
         local free = obstacle - RoadDriver.STOP_GAP
@@ -401,6 +417,7 @@ end
 
 function RoadDriver:release(result)
     local vehicle = self.vehicle
+    RoadYield.setTrafficCombination(vehicle, false)
 
     vehicle.forceIsActive = self.previousForceIsActive == true
     if vehicle.setCruiseControlState ~= nil then

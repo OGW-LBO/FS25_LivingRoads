@@ -1,11 +1,9 @@
 -- Oncoming traffic. Two vehicles that would touch when they meet both move over to their right
--- hand side, as far as the road leaves room there, and slow down while they pass. A vehicle
--- driven by a player is expected to keep right as well but is never relied upon: the obstacle
--- scanner still stops in front of it. Where the room is not enough the vehicles stop before
--- they meet.
---
--- Sides: along the path (-dirZ, dirX) points to the right hand side of the direction of travel.
--- measureClearance gives that side as freeLeft and roadLeft.
+-- hand side and slow down while they pass: on the roadway where it is wide enough, with the
+-- wheels on the verge at walking pace where it is not. Where even that is too narrow, one of
+-- them waits at a wider place ahead, or a tractor without trailer backs up to one. A vehicle
+-- driven by a player is never relied upon to make way, the obstacle scanner still stops in
+-- front of it.
 RoadEncounter = {}
 local RoadEncounter_mt = Class(RoadEncounter)
 
@@ -18,44 +16,63 @@ RoadEncounter.GAP = 0.6
 RoadEncounter.NEAR_PATH = 3
 RoadEncounter.SHIFT_RATE = 0.8
 RoadEncounter.PASS_SPEED = 15
+RoadEncounter.VERGE_SPEED = 6
 RoadEncounter.MOVING_SPEED = 2
-RoadEncounter.MEASURE_STEP = 2
+
+RoadEncounter.ROLE_WAIT = 1
+RoadEncounter.ROLE_BACK = 2
+RoadEncounter.ROLE_BLOCKED = 3
 
 
 function RoadEncounter.new(driver)
     local self = setmetatable({}, RoadEncounter_mt)
 
     self.driver = driver
+    self.yield = RoadYield.new(driver)
     self.timer = 0
     self.offset = 0
     self.targetOffset = 0
-    self.room = math.huge
     self.partner = nil
     self.isTight = false
-    self.distance = math.huge
-    self.widths = {}
+    self.usesVerge = false
+    self.roadRoom = math.huge
+    self.vergeRoom = math.huge
+    self.sizes = {}
+    self.result = {offset = 0}
+    self:clearRole()
 
     return self
 end
 
 
--- width of a vehicle that is not on a drive of its own, with everything attached
-function RoadEncounter:getVehicleWidth(vehicle)
-    local width = self.widths[vehicle]
-    if width == nil then
-        width = 0
+function RoadEncounter:clearRole()
+    self.role = nil
+    self.roleVehicle = nil
+    self.roleOffset = 0
+    self.stopS = nil
+    self.backS = nil
+    self.spotDistance = math.huge
+end
+
+
+-- width and length of a vehicle that is not on a drive of its own, with everything attached
+function RoadEncounter:getVehicleSize(vehicle)
+    local size = self.sizes[vehicle]
+    if size == nil then
+        size = {width = 0, length = 0}
         for _, child in ipairs(vehicle.childVehicles or {vehicle}) do
             if child.size ~= nil and child.size.width ~= nil then
-                width = math.max(width, child.size.width)
+                size.width = math.max(size.width, child.size.width)
+                size.length = size.length + (child.size.length or 0)
             end
         end
-        if width <= 0 then
-            width = 2.5
+        if size.width <= 0 then
+            size.width, size.length = 2.5, 5
         end
-        self.widths[vehicle] = width
+        self.sizes[vehicle] = size
     end
 
-    return width
+    return size
 end
 
 
@@ -66,10 +83,11 @@ function RoadEncounter:getOthers()
     local own = self.driver.vehicle
 
     for vehicle, driver in pairs(LivingRoads.drivers) do
-        if driver ~= self.driver and driver.state == RoadDriver.STATE_DRIVE and driver.path ~= nil then
+        if driver ~= self.driver and driver.state == RoadDriver.STATE_DRIVE and driver.path ~= nil and driver.encounter ~= nil then
             local x, _, z = getWorldTranslation(vehicle:getAIRootNode())
             local dirX, dirZ = driver:getMovingDirection(driver.path.legs[driver.legIndex])
-            table.insert(others, {vehicle = vehicle, driver = driver, x = x, z = z, dirX = dirX, dirZ = dirZ, width = driver.profile.width})
+            table.insert(others, {vehicle = vehicle, driver = driver, x = x, z = z, dirX = dirX, dirZ = dirZ, speed = vehicle:getLastSpeed(),
+                width = driver.profile.width, length = driver.profile.length})
         end
     end
 
@@ -78,7 +96,8 @@ function RoadEncounter:getOthers()
         if vehicle ~= own and vehicle.rootVehicle == vehicle and LivingRoads.drivers[vehicle] == nil and vehicle.rootNode ~= nil
             and not vehicle.isDeleted then
             local isDriven = vehicle.getIsControlled ~= nil and vehicle:getIsControlled()
-            if isDriven or vehicle:getLastSpeed() > RoadEncounter.MOVING_SPEED then
+            local speed = vehicle:getLastSpeed()
+            if isDriven or speed > RoadEncounter.MOVING_SPEED then
                 local x, _, z = getWorldTranslation(vehicle.rootNode)
                 local dirX, _, dirZ = localDirectionToWorld(vehicle.rootNode, 0, 0, 1)
                 if (vehicle.movingDirection or 1) < 0 then
@@ -86,8 +105,9 @@ function RoadEncounter:getOthers()
                 end
                 local length = MathUtil.vector2Length(dirX, dirZ)
                 if length > 0.001 then
-                    table.insert(others, {vehicle = vehicle, x = x, z = z, dirX = dirX / length, dirZ = dirZ / length,
-                        width = self:getVehicleWidth(vehicle)})
+                    local size = self:getVehicleSize(vehicle)
+                    table.insert(others, {vehicle = vehicle, x = x, z = z, dirX = dirX / length, dirZ = dirZ / length, speed = speed,
+                        width = size.width, length = size.length})
                 end
             end
         end
@@ -103,8 +123,7 @@ function RoadEncounter:findOncoming(path, s, index, range)
     local best
 
     for _, other in ipairs(self:getOthers()) do
-        local reach = range + profile.length
-        if MathUtil.vector2Length(other.x - path.x[index], other.z - path.z[index]) < reach then
+        if MathUtil.vector2Length(other.x - path.x[index], other.z - path.z[index]) < range + profile.length then
             local bestI, bestDistance = nil, math.huge
             local i = index
             while i > 1 and path.s[i] > s - profile.length do
@@ -120,8 +139,7 @@ function RoadEncounter:findOncoming(path, s, index, range)
 
             if bestI ~= nil then
                 local dirX, dirZ = RoadNetwork.getPathHeading(path, bestI)
-                local rightX, rightZ = -dirZ, dirX
-                local lateral = (other.x - path.x[bestI]) * rightX + (other.z - path.z[bestI]) * rightZ
+                local lateral = (other.x - path.x[bestI]) * -dirZ + (other.z - path.z[bestI]) * dirX
                 local separation = (profile.width + other.width) * 0.5 + RoadEncounter.GAP
                 local distance = path.s[bestI] - s
                 if other.dirX * dirX + other.dirZ * dirZ < RoadEncounter.ONCOMING_DOT and math.abs(lateral) < separation + RoadEncounter.NEAR_PATH
@@ -137,48 +155,8 @@ function RoadEncounter:findOncoming(path, s, index, range)
 end
 
 
--- room to the right of the path from here to beyond the meeting point, for the bodies against
--- anything blocking and for the tyres against the edge of the roadway
-function RoadEncounter:measureRoom(path, index, lastIndex)
-    local network = LivingRoads.roadNetwork
-    if network == nil then
-        return 0
-    end
-
-    local points = {}
-    local lastS = -math.huge
-    for i = index, math.min(lastIndex, path.numPoints) do
-        if path.s[i] - lastS >= RoadEncounter.MEASURE_STEP then
-            table.insert(points, {path.x[i], path.z[i]})
-            lastS = path.s[i]
-        end
-    end
-    if #points < 2 then
-        return 0
-    end
-
-    local clearance = network:measureClearance(points)
-    local profile = self.driver.profile
-    local track = profile.width
-    for _, unit in ipairs(profile.units or {}) do
-        track = math.max(track, unit.track or 0)
-    end
-    track = math.min(track, profile.width)
-
-    local room = math.huge
-    for k = 1, #points do
-        room = math.min(room, clearance.freeLeft[k] - profile.width * 0.5)
-        if clearance.isOnRoad[k] then
-            room = math.min(room, clearance.roadLeft[k] - track * 0.5)
-        end
-    end
-
-    return math.max(0, room + RoadSweep.CELL_TOLERANCE)
-end
-
-
--- how far to the right the vehicle should be, the speed it may pass with, and the vehicle the
--- obstacle scanner may leave out because both have agreed on enough room
+-- how far to the right the vehicle should be, the speed it may pass with, where it has to
+-- stop or back up to, and the vehicle the obstacle scanner may leave out
 function RoadEncounter:update(dt, path, s, index, speed)
     self.timer = self.timer - dt
     if self.timer <= 0 then
@@ -189,70 +167,153 @@ function RoadEncounter:update(dt, path, s, index, speed)
     local step = RoadEncounter.SHIFT_RATE * dt * 0.001
     self.offset = self.offset + math.clamp(self.targetOffset - self.offset, -step, step)
 
-    local partner = self.partner
-    local maxSpeed
-    if partner ~= nil then
-        maxSpeed = RoadEncounter.PASS_SPEED
+    local result = self.result
+    result.offset = self.offset
+    result.speed = self.speed
+    result.stopS = self.stopS
+    result.backS = self.backS
+    result.ignore = nil
+    if self.partner ~= nil and self.partner.driver ~= nil and not self.isTight then
+        result.ignore = self.partner.vehicle
     end
 
-    local ignore
-    if partner ~= nil and partner.driver ~= nil and not self.isTight then
-        ignore = partner.vehicle
-    end
-
-    return self.offset, maxSpeed, ignore
+    return result
 end
 
 
 function RoadEncounter:plan(path, s, index, speed)
     local range = math.clamp(RoadEncounter.RANGE_MIN + RoadEncounter.RANGE_TIME * 2 * speed, RoadEncounter.RANGE_MIN, RoadEncounter.RANGE_MAX)
     local partner = self:findOncoming(path, s, index, range)
-    local previous = self.partner
+    if partner == nil or (self.roleVehicle ~= nil and partner.vehicle ~= self.roleVehicle) then
+        self:clearRole()
+    end
+
     self.partner = nil
     self.isTight = false
+    self.usesVerge = false
+    self.speed = nil
     self.targetOffset = 0
-    self.distance = math.huge
     if partner == nil then
-        self.room = math.huge
+        self.roadRoom, self.vergeRoom = math.huge, math.huge
         return
     end
 
-    -- the other vehicle as it was before it moved over: its own shift goes to our left
-    local otherShift = 0
-    if partner.driver ~= nil and partner.driver.encounter ~= nil then
-        otherShift = partner.driver.encounter.offset
-    end
-    local need = partner.separation + partner.lateral + otherShift
-    if need <= 0 then
+    -- the other one as it was before it moved over, its own shift goes to our left
+    local other = partner.driver ~= nil and partner.driver.encounter or nil
+    local need = partner.separation + partner.lateral + (other ~= nil and other.offset or 0)
+    if need <= 0 and self.role == nil then
         return
     end
-
-    if previous == nil or previous.vehicle ~= partner.vehicle then
-        local lastIndex = partner.index
-        local lastS = path.s[partner.index] + self.driver.profile.length
-        while lastIndex < path.numPoints and path.s[lastIndex] < lastS do
-            lastIndex = lastIndex + 1
-        end
-        self.room = self:measureRoom(path, index, lastIndex)
-    end
-
-    -- a vehicle on a drive takes half, less where it has no room; anyone else is not counted on
-    local share = need
-    if partner.driver ~= nil then
-        local otherRoom = math.huge
-        if partner.driver.encounter ~= nil then
-            otherRoom = partner.driver.encounter.room
-        end
-        share = need - math.min(otherRoom, need * 0.5)
-    end
-
     self.partner = partner
-    self.distance = partner.distance
-    self.targetOffset = math.min(share, self.room)
-    self.isTight = share > self.room
 
-    if LivingRoads.debug and (previous == nil or previous.vehicle ~= partner.vehicle) then
-        print(string.format("[LivingRoads] %s meets %s in %.0f m: needs %.1f m to the right, room %.1f m%s",
-            self.driver.vehicle:getName(), partner.vehicle:getName(), partner.distance, share, self.room, self.isTight and ", too tight" or ""))
+    -- room where the two will be side by side: round a vehicle that stands, else all the way to it
+    local partnerS = path.s[partner.index]
+    local fromS = s
+    if partner.speed < RoadEncounter.MOVING_SPEED then
+        fromS = math.max(s, partnerS - RoadYield.SPOT_MARGIN)
+    end
+    self.roadRoom, self.vergeRoom = self.yield:getRoom(fromS, partnerS + partner.length)
+
+    -- both waiting for each other: the one with the higher node goes
+    if self.role == RoadEncounter.ROLE_WAIT and other ~= nil and other.role == RoadEncounter.ROLE_WAIT
+        and self.driver.vehicle.rootNode > partner.vehicle.rootNode then
+        self:clearRole()
+    end
+    -- on the way to the waiting place only as far over as the road allows until there, backing
+    -- up straight and moving over once there
+    if self.role ~= nil then
+        self.targetOffset = self.roleOffset
+        self.speed = RoadEncounter.VERGE_SPEED
+        self.isTight = true
+        if self.role == RoadEncounter.ROLE_WAIT and s < self.stopS - 1 then
+            local _, verge = self.yield:getRoom(s, self.stopS)
+            self.targetOffset = math.min(self.roleOffset, verge)
+        elseif self.role == RoadEncounter.ROLE_BACK and s > self.backS + 1 then
+            self.targetOffset = 0
+        end
+        return
+    end
+
+    -- each takes half, more where the other has not got the room
+    local share = need
+    local otherMakesWay = other ~= nil and (other.role == RoadEncounter.ROLE_WAIT or other.role == RoadEncounter.ROLE_BACK)
+    if otherMakesWay then
+        share = math.max(0, need - other.roleOffset)
+    elseif other ~= nil then
+        share = math.max(need * 0.5, need - other.vergeRoom)
+    end
+
+    self.speed = RoadEncounter.PASS_SPEED
+    if share <= self.roadRoom then
+        self.targetOffset = share
+    elseif share <= self.vergeRoom then
+        self.targetOffset = share
+        self.usesVerge = true
+    else
+        self.targetOffset = self.vergeRoom
+        self.isTight = true
+        if not otherMakesWay then
+            self:chooseRole(s, partner, other)
+        end
+    end
+
+    if self.usesVerge or self.isTight or (other ~= nil and (other.usesVerge or other.isTight)) then
+        self.speed = RoadEncounter.VERGE_SPEED
+    end
+end
+
+
+-- too narrow to pass here: wait at a wider place ahead, back up to one, or give up
+function RoadEncounter:chooseRole(s, partner, other)
+    local path = self.driver.path
+    local profile = self.driver.profile
+    local ownNode, otherNode = self.driver.vehicle.rootNode, partner.vehicle.rootNode
+    local toS = path.s[partner.index] - 2 * RoadYield.SPOT_MARGIN
+
+    local spotS, spotVerge = self.yield:findSpot(s, toS, partner.width, false)
+    self.spotDistance = spotS ~= nil and spotS - s or math.huge
+
+    local isWaiting = false
+    if spotS ~= nil then
+        local otherDistance = other ~= nil and other.spotDistance or math.huge
+        isWaiting = self.spotDistance < otherDistance or (self.spotDistance == otherDistance and ownNode < otherNode)
+    end
+    if isWaiting then
+        self:setRole(RoadEncounter.ROLE_WAIT, partner, spotVerge)
+        self.stopS = spotS
+        return
+    end
+    if other ~= nil and other.spotDistance < math.huge then
+        return
+    end
+
+    -- nowhere to wait ahead: a tractor without trailer backs up, of two the lower node
+    local otherBacks = other ~= nil and not other.driver.profile.hasTrailer and other.driver.vehicle.rootNode < ownNode
+    if not profile.hasTrailer and not otherBacks then
+        local backS, backVerge = self.yield:findSpot(math.max(path.s[1] + profile.length, s - RoadYield.BACK_DISTANCE), s, partner.width, true)
+        if backS ~= nil then
+            self:setRole(RoadEncounter.ROLE_BACK, partner, backVerge)
+            self.backS = backS
+            return
+        end
+    end
+
+    if other == nil or (other.role ~= RoadEncounter.ROLE_BACK and not otherBacks) then
+        self:setRole(RoadEncounter.ROLE_BLOCKED, partner, self.vergeRoom)
+        local x, z = path.x[partner.index], path.z[partner.index]
+        print(string.format("[LivingRoads] %s and %s cannot pass each other at %.0f %.0f, no wider place near", self.driver.vehicle:getName(),
+            partner.vehicle:getName(), x, z))
+    end
+end
+
+
+function RoadEncounter:setRole(role, partner, offset)
+    self.role = role
+    self.roleVehicle = partner.vehicle
+    self.roleOffset = offset
+
+    if LivingRoads.debug then
+        local names = {"waits", "backs up", "is stuck"}
+        print(string.format("[LivingRoads] %s %s for %s, %.1f m to the right", self.driver.vehicle:getName(), names[role], partner.vehicle:getName(), offset))
     end
 end

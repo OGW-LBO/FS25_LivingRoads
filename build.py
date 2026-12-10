@@ -34,6 +34,7 @@ DATEIEN = [
     "scripts/vehicle/RoadVehicleChain.lua",
     "scripts/RoadVehicleProfile.lua",
     "scripts/ai/RoadObstacleScanner.lua",
+    "scripts/ai/RoadYield.lua",
     "scripts/ai/RoadEncounter.lua",
     "scripts/ai/RoadDriver.lua",
     "scripts/ai/RoadDriverDebug.lua",
