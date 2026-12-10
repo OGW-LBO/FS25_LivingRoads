@@ -14,6 +14,7 @@ function Class(base) return {__index = base} end
 MathUtil = {vector2Length = function(x, z) return math.sqrt(x * x + z * z) end}
 math.clamp = function(v, a, b) return math.max(a, math.min(b, v)) end
 """)
+lua.execute("getTerrainHeightAtWorldPos = function() return 0 end; getVehicleNavigationMapCostAtWorldPos = function() return 0, false end")
 lua.execute(io.open('scripts/RoadNetwork.lua', encoding='utf-8-sig').read())
 
 net = lua.eval('setmetatable({}, {__index = RoadNetwork})')

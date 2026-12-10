@@ -25,8 +25,10 @@ RoadNetwork.REVERSE_SPEED = 5
 RoadNetwork.JUNCTION_DISTANCE = 30
 RoadNetwork.JUNCTION_MAX_COS = 0.87
 RoadNetwork.JUNCTION_HEIGHT = 3
-RoadNetwork.JUNCTION_MAX_TANGENT = 25
+RoadNetwork.JUNCTION_TANGENTS = {25, 18, 12, 8, 5}
 RoadNetwork.JUNCTION_MIN_TANGENT = 4
+RoadNetwork.CLEAR_SIDE = 1.5
+RoadNetwork.CLEAR_STEP = 1
 RoadNetwork.JUNCTION_STEP = 2
 RoadNetwork.OPPOSITE_DOT = -0.3
 RoadNetwork.TWIN_DOT = -0.7
@@ -236,6 +238,7 @@ function RoadNetwork:build()
         table.insert(cell, index)
     end
 
+    self.navigationMap = g_currentMission.aiSystem:getNavigationMap()
     self:connectSplines(math.max(RoadNetwork.JOIN_DISTANCE, spacing * 0.6))
     self:connectJunctions()
     self:connectTurns()
@@ -244,8 +247,8 @@ function RoadNetwork:build()
 
     local stats = self.stats
     stats.totalLength = totalLength
-    print(string.format("[LivingRoads] Road network: %d splines, %.1f km, %d nodes every %d m, %d%% reachable both ways, %d turning places, %d bridged junctions",
-        #splines, totalLength / 1000, #self.nodes, spacing, math.floor(stats.mainNodes * 100 / #self.nodes + 0.5), stats.turns, stats.junctions))
+    print(string.format("[LivingRoads] Road network: %d splines, %.1f km, %d nodes every %d m, %d%% reachable both ways, %d turning places, %d bridged junctions, %d blocked",
+        #splines, totalLength / 1000, #self.nodes, spacing, math.floor(stats.mainNodes * 100 / #self.nodes + 0.5), stats.turns, stats.junctions, stats.blockedJunctions))
     print(string.format("[LivingRoads] Lanes: %d two-lane, %d single-lane, %d one-way, %d with maxWidth, %d segments tighter than 8 m",
         stats.doubleLane, stats.singleLane, stats.unknownLane, stats.withMaxWidth, stats.tightSegments))
 
@@ -477,9 +480,57 @@ end
 
 -- side roads often end some metres before the road they lead into, mostly where the road
 -- forks round an island, the lane bends off from its end into the other road
+-- the vehicle navigation map of the game knows fences, trees and buildings
+function RoadNetwork:getIsLineClear(x0, z0, x1, z1)
+    local map = self.navigationMap
+    if map == nil then
+        return true
+    end
+
+    local dx, dz = x1 - x0, z1 - z0
+    local length = MathUtil.vector2Length(dx, dz)
+    if length < 0.01 then
+        return true
+    end
+    local nx, nz = -dz / length, dx / length
+
+    local numSteps = math.max(1, math.ceil(length / RoadNetwork.CLEAR_STEP))
+    for k = 0, numSteps do
+        local f = k / numSteps
+        for side = -1, 1 do
+            local x = x0 + dx * f + nx * side * RoadNetwork.CLEAR_SIDE
+            local z = z0 + dz * f + nz * side * RoadNetwork.CLEAR_SIDE
+            local y = getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z)
+            local _, isBlocking = getVehicleNavigationMapCostAtWorldPos(map, x, y, z)
+            if isBlocking then
+                return false
+            end
+        end
+    end
+
+    return true
+end
+
+
+function RoadNetwork:getIsPolylineClear(x, z, points, endX, endZ)
+    for _, point in ipairs(points) do
+        if not self:getIsLineClear(x, z, point[1], point[2]) then
+            return false
+        end
+        x, z = point[1], point[2]
+    end
+
+    return endX == nil or self:getIsLineClear(x, z, endX, endZ)
+end
+
+
+-- side roads often end some metres before the road they lead into, mostly where the road
+-- forks round an island: the lane bends off into the other road, as wide as the
+-- navigation map allows
 function RoadNetwork:connectJunctions()
     local nodes = self.nodes
     self.stats.junctions = 0
+    self.stats.blockedJunctions = 0
 
     local hasIncoming = {}
     for _, list in pairs(self.edges) do
@@ -488,41 +539,80 @@ function RoadNetwork:connectJunctions()
         end
     end
 
+    local function bendOut(a, crossing, tangent)
+        local crossX, crossZ = self:getLanePoint(crossing.index, crossing.f)
+        local entryIndex, entryF = self:walkLane(crossing.index, crossing.f, math.max(tangent, RoadNetwork.JUNCTION_MIN_TANGENT))
+        local entryX, entryZ, entryT = self:getLanePoint(entryIndex, entryF)
+        local bendX, bendZ = crossX - a.dirX * tangent, crossZ - a.dirZ * tangent
+        local points = {}
+        local length = crossing.u - tangent
+        if length > 0.5 then
+            table.insert(points, {bendX, bendZ})
+        end
+        length = length + addCurve(points, bendX, bendZ, crossX, crossZ, entryX, entryZ)
+        if not self:getIsPolylineClear(a.x, a.z, points) then
+            return nil
+        end
+
+        return {to = nodes[entryIndex].nextNode, length = length,
+            junction = {points = points, entryT = entryT}}
+    end
+
+    local function bendIn(a, crossing, tangent)
+        local crossX, crossZ = self:getLanePoint(crossing.index, crossing.f)
+        local exitIndex, exitF = self:walkLane(crossing.index, crossing.f, -math.max(tangent, RoadNetwork.JUNCTION_MIN_TANGENT))
+        local exitX, exitZ, exitT = self:getLanePoint(exitIndex, exitF)
+        local points = {{exitX, exitZ}}
+        local length = addCurve(points, exitX, exitZ, crossX, crossZ, crossX + a.dirX * tangent, crossZ + a.dirZ * tangent)
+            + crossing.u - tangent
+        if not self:getIsPolylineClear(exitX, exitZ, points, a.x, a.z) then
+            return nil
+        end
+
+        return {from = exitIndex, length = length, junction = {exitT = exitT, points = points}}
+    end
+
+    local function findBend(bend, a, crossing)
+        local lastTangent
+        for _, maxTangent in ipairs(RoadNetwork.JUNCTION_TANGENTS) do
+            local tangent = math.min(crossing.u, maxTangent)
+            if tangent ~= lastTangent then
+                local result = bend(a, crossing, tangent)
+                if result ~= nil then
+                    return result
+                end
+                lastTangent = tangent
+            end
+        end
+
+        self.stats.blockedJunctions = self.stats.blockedJunctions + 1
+        print(string.format("[LivingRoads] Junction at %.0f %.0f blocked, spline %d to %d", a.x, a.z, a.splineIndex, nodes[crossing.index].splineIndex))
+        return nil
+    end
+
     local junctions = {}
     for i, a in ipairs(nodes) do
         local hasOutgoing = a.nextNode ~= nil or #(self.edges[i] or {}) > 0
 
         if not hasOutgoing then
             for _, crossing in pairs(self:findLaneCrossings(a.x, a.y, a.z, a.dirX, a.dirZ, a.splineIndex)) do
-                local tangent = math.min(crossing.u, RoadNetwork.JUNCTION_MAX_TANGENT)
-                local crossX, crossZ = self:getLanePoint(crossing.index, crossing.f)
-                local entryIndex, entryF = self:walkLane(crossing.index, crossing.f, math.max(tangent, RoadNetwork.JUNCTION_MIN_TANGENT))
-                local entryX, entryZ, entryT = self:getLanePoint(entryIndex, entryF)
-                local bendX, bendZ = crossX - a.dirX * tangent, crossZ - a.dirZ * tangent
-                local points = {}
-                local length = crossing.u - tangent
-                if length > 0.5 then
-                    table.insert(points, {bendX, bendZ})
+                local result = findBend(bendOut, a, crossing)
+                if result ~= nil then
+                    result.from = i
+                    result.dirX, result.dirZ, result.otherX, result.otherZ = a.dirX, a.dirZ, crossing.dirX, crossing.dirZ
+                    table.insert(junctions, result)
                 end
-                length = length + addCurve(points, bendX, bendZ, crossX, crossZ, entryX, entryZ)
-                table.insert(junctions, {from = i, to = nodes[entryIndex].nextNode, dirX = a.dirX, dirZ = a.dirZ,
-                    otherX = crossing.dirX, otherZ = crossing.dirZ, length = length,
-                    junction = {points = points, entryT = entryT}})
             end
         end
 
         if a.prevNode == nil and not hasIncoming[i] then
             for _, crossing in pairs(self:findLaneCrossings(a.x, a.y, a.z, -a.dirX, -a.dirZ, a.splineIndex)) do
-                local tangent = math.min(crossing.u, RoadNetwork.JUNCTION_MAX_TANGENT)
-                local crossX, crossZ = self:getLanePoint(crossing.index, crossing.f)
-                local exitIndex, exitF = self:walkLane(crossing.index, crossing.f, -math.max(tangent, RoadNetwork.JUNCTION_MIN_TANGENT))
-                local exitX, exitZ, exitT = self:getLanePoint(exitIndex, exitF)
-                local points = {{exitX, exitZ}}
-                local length = addCurve(points, exitX, exitZ, crossX, crossZ, crossX + a.dirX * tangent, crossZ + a.dirZ * tangent)
-                    + crossing.u - tangent
-                table.insert(junctions, {from = exitIndex, to = i, dirX = crossing.dirX, dirZ = crossing.dirZ,
-                    otherX = a.dirX, otherZ = a.dirZ, length = length,
-                    junction = {exitT = exitT, points = points}})
+                local result = findBend(bendIn, a, crossing)
+                if result ~= nil then
+                    result.to = i
+                    result.dirX, result.dirZ, result.otherX, result.otherZ = crossing.dirX, crossing.dirZ, a.dirX, a.dirZ
+                    table.insert(junctions, result)
+                end
             end
         end
     end
