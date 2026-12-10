@@ -395,9 +395,19 @@ function RoadNetwork:findMainNetwork()
             stack[top] = nil
             top = top - 1
 
-            local list = forward and self.edges[i] or reverse[i]
+            local list
+            if forward then
+                list = self.edges[i]
+            else
+                list = reverse[i]
+            end
+
             for _, entry in ipairs(list or {}) do
-                local j = forward and entry.to or entry
+                local j = entry
+                if forward then
+                    j = entry.to
+                end
+
                 if not seen[j] then
                     seen[j] = true
                     top = top + 1
