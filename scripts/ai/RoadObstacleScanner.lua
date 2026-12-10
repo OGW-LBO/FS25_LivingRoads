@@ -27,8 +27,9 @@ end
 
 
 -- lead is the distance from the path position to the leading end of the vehicle, the
--- front or in reverse the back. Boxes are not placed beyond maxS.
-function RoadObstacleScanner:update(dt, path, s, range, lead, maxS)
+-- front or in reverse the back. Boxes are not placed beyond maxS and follow the line moved
+-- by sideOffset to the right. The passing vehicle is left out, its way past is clear.
+function RoadObstacleScanner:update(dt, path, s, range, lead, maxS, sideOffset, passing)
     self.timer = self.timer - dt
     if self.timer > 0 then
         return self.distance
@@ -36,6 +37,8 @@ function RoadObstacleScanner:update(dt, path, s, range, lead, maxS)
     self.timer = RoadObstacleScanner.INTERVAL
 
     self.distance = math.huge
+    self.passing = passing
+    sideOffset = sideOffset or 0
     local boxLength = RoadObstacleScanner.BOX_LENGTH
     local halfWidth = self.profile.width * 0.5 + RoadObstacleScanner.SIDE_MARGIN
     local halfHeight = RoadObstacleScanner.BOX_HEIGHT * 0.5
@@ -50,6 +53,7 @@ function RoadObstacleScanner:update(dt, path, s, range, lead, maxS)
 
         local x, y, z, dirX, dirZ, index = RoadNetwork.getPathPoint(path, centerS, hint)
         hint = index
+        x, z = x - dirZ * sideOffset, z + dirX * sideOffset
         y = math.max(y, getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z))
 
         self.hasHit = false
@@ -79,8 +83,11 @@ function RoadObstacleScanner:onObstacleOverlap(nodeId)
 
     local object = mission.nodeToObject[nodeId]
     if object ~= nil then
-        if object.getRootVehicle ~= nil and object:getRootVehicle() == self.rootVehicle then
-            return true
+        if object.getRootVehicle ~= nil then
+            local rootVehicle = object:getRootVehicle()
+            if rootVehicle == self.rootVehicle or (self.passing ~= nil and rootVehicle == self.passing) then
+                return true
+            end
         end
         self.hasHit = true
         return false

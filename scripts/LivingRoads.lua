@@ -17,7 +17,9 @@ source(modDirectory .. "scripts/network/RoadNetworkDump.lua")
 source(modDirectory .. "scripts/vehicle/RoadVehicleChain.lua")
 source(modDirectory .. "scripts/RoadVehicleProfile.lua")
 source(modDirectory .. "scripts/ai/RoadObstacleScanner.lua")
+source(modDirectory .. "scripts/ai/RoadEncounter.lua")
 source(modDirectory .. "scripts/ai/RoadDriver.lua")
+source(modDirectory .. "scripts/ai/RoadDriverDebug.lua")
 source(modDirectory .. "scripts/events/LivingRoadsDriveEvent.lua")
 
 LivingRoads = {}

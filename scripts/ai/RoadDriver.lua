@@ -118,6 +118,7 @@ function RoadDriver:startDriving()
     local headingX, headingZ = self:getMovingDirection(leg)
     self.pathIndex, self.pathS = RoadNetwork.projectOnPath(path, x, z, 1, RoadDriver.SEARCH_WINDOW, leg.first, leg.last, headingX, headingZ)
     self.scanner = RoadObstacleScanner.new(vehicle, self.profile)
+    self.encounter = RoadEncounter.new(self)
     self.isWaiting = false
     self.isOnPath = false
     self.progressS = self.pathS
@@ -193,6 +194,14 @@ function RoadDriver:updateDriving(dt)
 
     local speed = vehicle:getLastSpeed() / 3.6
     local legEndS = path.s[leg.last]
+
+    -- oncoming traffic moves the line to the right, only while driving forwards
+    local sideOffset, passSpeed, passing = 0, nil, nil
+    if leg.isForward then
+        sideOffset, passSpeed, passing = self.encounter:update(dt, path, s, index, speed)
+    else
+        self.encounter.offset = 0
+    end
     local remaining = legEndS - s
 
     if isLastLeg then
@@ -220,15 +229,16 @@ function RoadDriver:updateDriving(dt)
 
     -- beyond the end of a leg the target runs on straight, so the steering stays calm
     -- while the vehicle comes to a stop
-    local tx, ty, tz = RoadNetwork.getPathPoint(path, math.min(s + lookAhead, legEndS), index)
+    local tx, ty, tz, targetDirX, targetDirZ = RoadNetwork.getPathPoint(path, math.min(s + lookAhead, legEndS), index)
 
     local overshoot = s + lookAhead - legEndS
     if overshoot > 0 then
         local _, _, _, endDirX, endDirZ = RoadNetwork.getPathPoint(path, legEndS - 0.1, leg.last - 1)
         tx, tz = tx + endDirX * overshoot, tz + endDirZ * overshoot
     end
+    tx, tz = tx - targetDirZ * sideOffset, tz + targetDirX * sideOffset
 
-    local maxSpeed = self:getAllowedSpeed(dt, s, index, remaining, leg)
+    local maxSpeed = self:getAllowedSpeed(dt, s, index, remaining, leg, sideOffset, passSpeed, passing)
     -- forwards the steering aims from the centre the tractor turns about, so the rear axle keeps
     -- to the line the way RoadSweep expects it
     local steerNode = vehicle:getAIRootNode()
@@ -287,10 +297,13 @@ function RoadDriver:startNextLeg()
 end
 
 
-function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg)
+function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg, sideOffset, passSpeed, passing)
     local path = self.path
     local deceleration = RoadDriver.DECELERATION
     local limit = self.profile:getMaxSpeed(self.vehicle) / 3.6
+    if passSpeed ~= nil then
+        limit = math.min(limit, passSpeed / 3.6)
+    end
     if not leg.isForward then
         limit = math.min(limit, RoadNetwork.REVERSE_SPEED / 3.6)
     end
@@ -318,7 +331,7 @@ function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg)
     end
     local scanRange = math.clamp(limit * limit / (2 * deceleration) + RoadDriver.STOP_GAP + RoadObstacleScanner.BOX_LENGTH,
         RoadDriver.SCAN_RANGE_MIN, RoadDriver.SCAN_RANGE_MAX)
-    local obstacle = self.scanner:update(dt, path, s, scanRange, lead, path.s[leg.last] + lead)
+    local obstacle = self.scanner:update(dt, path, s, scanRange, lead, path.s[leg.last] + lead, sideOffset, passing)
     local isWaiting = false
     if obstacle < math.huge then
         local free = obstacle - RoadDriver.STOP_GAP
@@ -405,39 +418,4 @@ function RoadDriver:release(result)
 
     self:printStats(result)
     self.state = RoadDriver.STATE_FINISHED
-end
-
-
-function RoadDriver:drawDebug(x, z, index, s, tx, ty, tz, leg)
-    local path = self.path
-
-    for i = math.max(1, index - 10), math.min(path.numPoints - 1, index + 60) do
-        local y1 = math.max(path.y[i], getTerrainHeightAtWorldPos(g_terrainNode, path.x[i], 0, path.z[i])) + 0.3
-        local y2 = math.max(path.y[i + 1], getTerrainHeightAtWorldPos(g_terrainNode, path.x[i + 1], 0, path.z[i + 1])) + 0.3
-        local r, g, b = 0, 1, 0
-        if path.isReverse[i + 1] then
-            r, g, b = 1, 0.5, 0
-        end
-        drawDebugLine(path.x[i], y1, path.z[i], r, g, b, path.x[i + 1], y2, path.z[i + 1], r, g, b, true)
-    end
-
-    local px, py, pz = RoadNetwork.getPathPoint(path, s, index)
-    local vy = getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z)
-    drawDebugLine(x, vy + 0.5, z, 1, 0, 0, px, math.max(py, vy) + 0.5, pz, 1, 0, 0, true)
-    drawDebugLine(tx, ty, tz, 0, 0, 1, tx, ty + 3, tz, 0, 0, 1, true)
-end
-
-
-function RoadDriver:printStats(result)
-    local stats = self.stats
-    if stats == nil then
-        return
-    end
-
-    local distance = math.max(0, self.pathS - stats.startS)
-    local seconds = math.max(0.001, (g_time - stats.startTime) / 1000)
-    print(string.format("[LivingRoads] Drive %s after %.0f of %.0f m in %.0f s (%.1f km/h), off path avg %.2f m, max %.2f m at %.0f %.0f, %d obstacle stops",
-        result, distance, self.path.length, seconds, distance / seconds * 3.6,
-        stats.deviationSum / math.max(1, stats.deviationSamples), stats.deviationMax, stats.deviationX, stats.deviationZ,
-        stats.obstacleStops))
 end

@@ -310,6 +310,6 @@ function RoadSweep.getMarginText(junction, worst, what)
     local point = junction.points[worst.k]
     local link = worst.unit == 1 and "tractor" or string.format("link %d", worst.unit)
 
-    return string.format("%s of the %s on the %s at %.0f %.0f needs %.1f m, room %.1f m", what, link, worst.isLeft and "left" or "right",
+    return string.format("%s of the %s on the %s at %.0f %.0f needs %.1f m, room %.1f m", what, link, worst.isLeft and "right" or "left",
         point[1], point[2], worst.need, worst.room)
 end

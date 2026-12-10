@@ -1,0 +1,35 @@
+-- What a drive shows with lrDebug and what it reports at its end.
+
+function RoadDriver:drawDebug(x, z, index, s, tx, ty, tz, leg)
+    local path = self.path
+
+    for i = math.max(1, index - 10), math.min(path.numPoints - 1, index + 60) do
+        local y1 = math.max(path.y[i], getTerrainHeightAtWorldPos(g_terrainNode, path.x[i], 0, path.z[i])) + 0.3
+        local y2 = math.max(path.y[i + 1], getTerrainHeightAtWorldPos(g_terrainNode, path.x[i + 1], 0, path.z[i + 1])) + 0.3
+        local r, g, b = 0, 1, 0
+        if path.isReverse[i + 1] then
+            r, g, b = 1, 0.5, 0
+        end
+        drawDebugLine(path.x[i], y1, path.z[i], r, g, b, path.x[i + 1], y2, path.z[i + 1], r, g, b, true)
+    end
+
+    local px, py, pz = RoadNetwork.getPathPoint(path, s, index)
+    local vy = getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z)
+    drawDebugLine(x, vy + 0.5, z, 1, 0, 0, px, math.max(py, vy) + 0.5, pz, 1, 0, 0, true)
+    drawDebugLine(tx, ty, tz, 0, 0, 1, tx, ty + 3, tz, 0, 0, 1, true)
+end
+
+
+function RoadDriver:printStats(result)
+    local stats = self.stats
+    if stats == nil then
+        return
+    end
+
+    local distance = math.max(0, self.pathS - stats.startS)
+    local seconds = math.max(0.001, (g_time - stats.startTime) / 1000)
+    print(string.format("[LivingRoads] Drive %s after %.0f of %.0f m in %.0f s (%.1f km/h), off path avg %.2f m, max %.2f m at %.0f %.0f, %d obstacle stops",
+        result, distance, self.path.length, seconds, distance / seconds * 3.6,
+        stats.deviationSum / math.max(1, stats.deviationSamples), stats.deviationMax, stats.deviationX, stats.deviationZ,
+        stats.obstacleStops))
+end
