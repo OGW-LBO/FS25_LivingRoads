@@ -128,6 +128,7 @@ function RoadNetwork:beginBuild()
     self.grid = {}
     self.mainNetwork = {}
     self.stats = {}
+    self.cornerJoins = {}
 
     local aiSystem = g_currentMission.aiSystem
     local splines = aiSystem ~= nil and aiSystem.roadSplines or nil

@@ -18,6 +18,7 @@ function RoadNetwork:getBuildStages()
         {name = "joins", start = function() joinDistance = math.max(RoadNetwork.JOIN_DISTANCE, self.spacing * 0.6) end,
             count = getNodeCount, unit = function(i) self:joinSplineNode(i, joinDistance) end},
         {name = "junction search", start = function() work = self:startJunctions() end, count = getNodeCount, unit = function(i) work.addNode(i) end},
+        {name = "junction detours", step = function() return work.detourNext() end},
         {name = "junction fitting", step = function() return work.fitNext() end, finish = function() work.finish() self.groundCache = nil end},
         {name = "turning places", start = function() self.stats.turns = 0 end, count = getNodeCount, unit = function(i) self:connectTurnNode(i) end},
         {name = "lanes", finish = function() self:detectLanes() self:findMainNetwork() self:printBuildStats() end}

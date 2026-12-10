@@ -8,6 +8,8 @@ RoadNetwork.GAP_DISTANCE = 30
 RoadNetwork.GAP_DOT = 0.95
 RoadNetwork.JOIN_MIN_REST = 5
 RoadNetwork.OPPOSITE_DOT = -0.3
+-- a join turning more than 45 degrees is a corner, its line is fitted like a bridged junction
+RoadNetwork.JOIN_MAX_TURN_DOT = math.cos(math.rad(45))
 
 
 -- extra cost in metres for the direction changes of a join: into the connecting line and
@@ -128,6 +130,19 @@ function RoadNetwork:sampleSpline(spline, splineIndex, spacing)
 end
 
 
+-- A sharp join at a lane end or onto a lane start is left to the junction fitting, which
+-- bends the line round the corner with room for the vehicle; the plain join is kept in case
+-- the fitting does not find the other lane there. laneStart: the start of the lane it leads
+-- into when the line is fitted from there, nil when it is fitted from the end of from.
+function RoadNetwork:addCornerJoin(from, to, cost, kind, laneStart, footX, footZ, footT)
+    self.cornerJoins = self.cornerJoins or {}
+    local isIn = laneStart ~= nil
+    local spline = isIn and self.nodes[from].splineIndex or self.nodes[to].splineIndex
+    table.insert(self.cornerJoins, {from = from, to = to, cost = cost, kind = kind, isIn = isIn, at = laneStart or from,
+        spline = spline, footX = footX, footZ = footZ, footT = footT})
+end
+
+
 -- AI splines are one-way lanes. Two splines are joined where one runs into the other,
 -- either at a node or anywhere along a segment. Junctions rarely sit exactly on a node,
 -- so testing segments keeps the join distance small and parallel roads stay apart.
@@ -165,7 +180,11 @@ function RoadNetwork:joinSplineNode(i, joinDistance)
             if (distance <= joinDistance or isGap) and b.nextNode ~= nil
                 and getIsJoinForward(a.dirX, a.dirZ, a.x, a.z, b.x, b.z, b.dirX, b.dirZ) then
                 local cost = distance + RoadNetwork.JOIN_COST + getTurnCost(a.dirX, a.dirZ, a.x, a.z, b.x, b.z, b.dirX, b.dirZ)
-                self:addEdge(i, j, cost, RoadNetwork.EDGE_JOIN)
+                if a.dirX * b.dirX + a.dirZ * b.dirZ < RoadNetwork.JOIN_MAX_TURN_DOT and (a.nextNode == nil or b.prevNode == nil) then
+                    self:addCornerJoin(i, j, cost, RoadNetwork.EDGE_JOIN, a.nextNode ~= nil and j or nil)
+                else
+                    self:addEdge(i, j, cost, RoadNetwork.EDGE_JOIN)
+                end
             end
 
             local n = b.nextNode
@@ -180,7 +199,12 @@ function RoadNetwork:joinSplineNode(i, joinDistance)
                     and getIsJoinForward(a.dirX, a.dirZ, a.x, a.z, footX, footZ, (c.x - b.x) / segmentLength, (c.z - b.z) / segmentLength) then
                     local cost = segmentDistance + rest + RoadNetwork.JOIN_COST
                         + getTurnCost(a.dirX, a.dirZ, a.x, a.z, footX, footZ, (c.x - b.x) / segmentLength, (c.z - b.z) / segmentLength)
-                    self:addEdge(i, n, cost, RoadNetwork.EDGE_SEGMENT, footX, footZ, b.t + (c.t - b.t) * f)
+                    if (a.nextNode == nil or b.prevNode == nil)
+                        and (a.dirX * (c.x - b.x) + a.dirZ * (c.z - b.z)) / segmentLength < RoadNetwork.JOIN_MAX_TURN_DOT then
+                        self:addCornerJoin(i, n, cost, RoadNetwork.EDGE_SEGMENT, a.nextNode ~= nil and j or nil, footX, footZ, b.t + (c.t - b.t) * f)
+                    else
+                        self:addEdge(i, n, cost, RoadNetwork.EDGE_SEGMENT, footX, footZ, b.t + (c.t - b.t) * f)
+                    end
                 end
             end
         end
