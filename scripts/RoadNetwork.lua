@@ -11,6 +11,7 @@ RoadNetwork.JOIN_DISTANCE = 10
 RoadNetwork.JOIN_SEGMENT_DISTANCE = 10
 RoadNetwork.JOIN_COST = 5
 RoadNetwork.UTURN_COST = 500
+RoadNetwork.TURN_COST = 20
 RoadNetwork.OPPOSITE_DOT = -0.3
 RoadNetwork.TWIN_DOT = -0.7
 RoadNetwork.TWIN_MAX_DISTANCE = 9
@@ -36,6 +37,12 @@ RoadNetwork.LANES_UNKNOWN = 0
 RoadNetwork.LANES_SINGLE = 1
 RoadNetwork.LANES_DOUBLE = 2
 
+RoadNetwork.LANE_MAX_SPEED = {
+    [RoadNetwork.LANES_UNKNOWN] = 40,
+    [RoadNetwork.LANES_SINGLE] = 30,
+    [RoadNetwork.LANES_DOUBLE] = math.huge
+}
+
 
 local function distanceToSegment(px, pz, ax, az, bx, bz)
     local vx, vz = bx - ax, bz - az
@@ -46,6 +53,13 @@ local function distanceToSegment(px, pz, ax, az, bx, bz)
 
     local t = math.clamp(((px - ax) * vx + (pz - az) * vz) / lengthSq, 0, 1)
     return MathUtil.vector2Length(px - ax - vx * t, pz - az - vz * t), t
+end
+
+
+-- extra cost in metres for changing direction from one spline to another, so a route
+-- does not cut through a piece of a branching road and back
+local function getTurnCost(dirX, dirZ, otherX, otherZ)
+    return RoadNetwork.TURN_COST * math.acos(math.clamp(dirX * otherX + dirZ * otherZ, -1, 1))
 end
 
 
@@ -296,7 +310,8 @@ function RoadNetwork:connectSplines(joinDistance)
                 self:addEdge(i, j, distance + RoadNetwork.UTURN_COST, RoadNetwork.EDGE_UTURN)
             elseif sameDirection then
                 if distance <= joinDistance then
-                    self:addEdge(i, j, distance + RoadNetwork.JOIN_COST, RoadNetwork.EDGE_JOIN)
+                    local cost = distance + RoadNetwork.JOIN_COST + getTurnCost(a.dirX, a.dirZ, b.dirX, b.dirZ)
+                    self:addEdge(i, j, cost, RoadNetwork.EDGE_JOIN)
                 end
 
                 local n = b.nextNode
@@ -305,9 +320,13 @@ function RoadNetwork:connectSplines(joinDistance)
                     local segmentDistance, f = distanceToSegment(a.x, a.z, b.x, b.z, c.x, c.z)
                     if segmentDistance <= RoadNetwork.JOIN_SEGMENT_DISTANCE then
                         local footX, footZ = b.x + (c.x - b.x) * f, b.z + (c.z - b.z) * f
-                        local rest = (1 - f) * MathUtil.vector2Length(c.x - b.x, c.z - b.z)
-                        self:addEdge(i, n, segmentDistance + rest + RoadNetwork.JOIN_COST, RoadNetwork.EDGE_SEGMENT,
-                            footX, footZ, b.t + (c.t - b.t) * f)
+                        local segmentLength = MathUtil.vector2Length(c.x - b.x, c.z - b.z)
+                        local rest = (1 - f) * segmentLength
+                        local cost = segmentDistance + rest + RoadNetwork.JOIN_COST
+                        if segmentLength > 0.01 then
+                            cost = cost + getTurnCost(a.dirX, a.dirZ, (c.x - b.x) / segmentLength, (c.z - b.z) / segmentLength)
+                        end
+                        self:addEdge(i, n, cost, RoadNetwork.EDGE_SEGMENT, footX, footZ, b.t + (c.t - b.t) * f)
                     end
                 end
             end
@@ -793,10 +812,10 @@ end
 
 function RoadNetwork:updatePathSpeeds(path, profile)
     path.speed = {}
-    local maxSpeed = profile.maxSpeed / 3.6
     for i = 1, path.numPoints do
+        local node = self.nodes[path.node[i]]
         local curvature = math.abs(RoadNetwork.getPathCurvature(path, i))
-        local speed = maxSpeed
+        local speed = math.min(profile.maxSpeed, RoadNetwork.LANE_MAX_SPEED[node.lanes]) / 3.6
         if curvature > 0.0001 then
             speed = math.min(speed, math.sqrt(profile.lateralAcceleration / curvature))
         end

@@ -82,6 +82,8 @@ function AITaskFollowRoad:stop(wasJobStopped)
 
         if self.state == AITaskFollowRoad.STATE_DRIVE then
             self:printStats(self.result or "stopped")
+        else
+            print("[LivingRoads] Drive ended before the vehicle was ready")
         end
     end
 end
