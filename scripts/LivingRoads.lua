@@ -120,6 +120,13 @@ function LivingRoads:startDrive(vehicle, x, z, ignoreProfile, connection)
 
     g_currentMission.aiSystem:startJob(job, farmId)
 
+    -- AISystem:startJob assigns the id first, another mod hooking startJob may skip it entirely
+    if job.jobId == nil then
+        local text = string.format("Job start for %s was refused by another mod", vehicle:getName())
+        print("[LivingRoads] " .. text)
+        return text
+    end
+
     local text = string.format("Drive started: %s (%s) from %.0f %.0f to %.0f %.0f, %.0f m over %d nodes, start node %.1f m away, %d joins, %d u-turns",
         vehicle:getName(), profile:toString(), vx, vz, x, z, path.length, path.numNodes, path.startDistance, path.numJoins, path.numUTurns)
     print("[LivingRoads] " .. text)
