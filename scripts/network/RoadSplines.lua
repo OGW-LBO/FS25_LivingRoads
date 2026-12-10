@@ -206,8 +206,11 @@ function RoadNetwork:joinSplineNode(i, joinDistance)
                 local segmentLength = MathUtil.vector2Length(c.x - b.x, c.z - b.z)
                 local rest = (1 - f) * segmentLength
                 local footX, footZ = b.x + (c.x - b.x) * f, b.z + (c.z - b.z) * f
+                -- a foot right before the next node counts with the way the lane runs on from
+                -- there, at a bend that is the opposite lane and the join a hairpin on the spot
+                local isHairpin = rest < RoadNetwork.JOIN_SEGMENT_DISTANCE and a.dirX * c.dirX + a.dirZ * c.dirZ <= RoadNetwork.OPPOSITE_DOT
                 if segmentDistance <= RoadNetwork.JOIN_SEGMENT_DISTANCE and (c.nextNode ~= nil or rest >= RoadNetwork.JOIN_MIN_REST)
-                    and segmentLength > 0.01
+                    and segmentLength > 0.01 and not isHairpin
                     and getIsJoinForward(a.dirX, a.dirZ, a.x, a.z, footX, footZ, (c.x - b.x) / segmentLength, (c.z - b.z) / segmentLength) then
                     local cost = segmentDistance + rest + RoadNetwork.JOIN_COST
                         + getTurnCost(a.dirX, a.dirZ, a.x, a.z, footX, footZ, (c.x - b.x) / segmentLength, (c.z - b.z) / segmentLength)
