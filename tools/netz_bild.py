@@ -29,6 +29,15 @@ for gz in range(int(z0 // 100) * 100, int(z1) + 1, 100):
     draw.line([px(x0, gz), px(x1, gz)], fill=(230, 230, 230))
     draw.text(px(x0 + 2, gz + 2), str(gz), fill=(150, 150, 150))
 
+for (bx, bz), cost in n.COST.items():
+    if x0 <= bx <= x1 and z0 <= bz <= z1:
+        a, b = px(bx - 0.5, bz - 0.5), px(bx + 0.5, bz + 0.5)
+        if (bx, bz) in n.BLOCKED:
+            color = (60, 60, 60)
+        else:
+            color = {0: (200, 200, 255), 4: (200, 240, 200), 6: (240, 240, 160), 8: (255, 220, 160), 16: (255, 170, 170)}.get(cost, (255, 255, 255))
+        draw.rectangle([a, b], fill=color)
+
 for si, pts in P.items():
     xs = [p[0] for p in pts]
     zs = [p[1] for p in pts]

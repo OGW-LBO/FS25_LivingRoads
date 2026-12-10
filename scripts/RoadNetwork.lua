@@ -30,6 +30,15 @@ RoadNetwork.JUNCTION_OVERLAP = 12
 RoadNetwork.JUNCTION_MIN_TANGENT = 4
 RoadNetwork.CLEAR_SIDE = 1.5
 RoadNetwork.CLEAR_STEP = 1
+RoadNetwork.DETOUR_LANE_DISTANCE = 15
+RoadNetwork.DETOUR_ENTRY_DISTANCE = 20
+RoadNetwork.DETOUR_LEAD = 6
+RoadNetwork.DETOUR_MARGIN = 12
+RoadNetwork.DETOUR_CLEARANCE = 2
+RoadNetwork.DETOUR_MAX_CELLS = 15000
+RoadNetwork.DETOUR_BAND_ITERATIONS = 400
+RoadNetwork.DETOUR_STEP = 2
+RoadNetwork.DETOUR_MIN_RADIUS = 6
 RoadNetwork.JUNCTION_STEP = 2
 RoadNetwork.OPPOSITE_DOT = -0.3
 RoadNetwork.TWIN_DOT = -0.7
@@ -248,8 +257,8 @@ function RoadNetwork:build()
 
     local stats = self.stats
     stats.totalLength = totalLength
-    print(string.format("[LivingRoads] Road network: %d splines, %.1f km, %d nodes every %d m, %d%% reachable both ways, %d turning places, %d bridged junctions, %d blocked",
-        #splines, totalLength / 1000, #self.nodes, spacing, math.floor(stats.mainNodes * 100 / #self.nodes + 0.5), stats.turns, stats.junctions, stats.blockedJunctions))
+    print(string.format("[LivingRoads] Road network: %d splines, %.1f km, %d nodes every %d m, %d%% reachable both ways, %d turning places, %d bridged junctions (%d round obstacles), %d blocked",
+        #splines, totalLength / 1000, #self.nodes, spacing, math.floor(stats.mainNodes * 100 / #self.nodes + 0.5), stats.turns, stats.junctions, stats.detours, stats.blockedJunctions))
     print(string.format("[LivingRoads] Lanes: %d two-lane, %d single-lane, %d one-way, %d with maxWidth, %d segments tighter than 8 m",
         stats.doubleLane, stats.singleLane, stats.unknownLane, stats.withMaxWidth, stats.tightSegments))
 
@@ -513,6 +522,225 @@ function RoadNetwork:getIsLineClear(x0, z0, x1, z1)
 end
 
 
+-- where the simple bends hit an island or a fence, a way is searched cell by cell over the
+-- navigation map, kept clear of anything blocking and bent as evenly as a flexible slat
+function RoadNetwork:findDetour(startX, startZ, startDirX, startDirZ, endX, endZ, endDirX, endDirZ)
+    local map = self.navigationMap
+    if map == nil then
+        return nil
+    end
+
+    local lead = RoadNetwork.DETOUR_LEAD
+    local ax, az = startX + startDirX * lead, startZ + startDirZ * lead
+    local bx, bz = endX - endDirX * lead, endZ - endDirZ * lead
+    local margin = RoadNetwork.DETOUR_MARGIN
+    local minX, minZ = math.floor(math.min(startX, endX) - margin), math.floor(math.min(startZ, endZ) - margin)
+    local width = math.floor(math.max(startX, endX) + margin) - minX + 1
+    local height = math.floor(math.max(startZ, endZ) + margin) - minZ + 1
+    if width * height > RoadNetwork.DETOUR_MAX_CELLS then
+        return nil
+    end
+
+    -- a cell covers one square metre from its corner on
+    local blocked = {}
+    for gx = 0, width - 1 do
+        for gz = 0, height - 1 do
+            local x, z = minX + gx + 0.5, minZ + gz + 0.5
+            local y = getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z)
+            local _, isBlocking = getVehicleNavigationMapCostAtWorldPos(map, x, y, z)
+            if isBlocking then
+                blocked[gx * height + gz] = true
+            end
+        end
+    end
+
+    local reach = math.ceil(RoadNetwork.DETOUR_CLEARANCE)
+    local clearanceSq = RoadNetwork.DETOUR_CLEARANCE * RoadNetwork.DETOUR_CLEARANCE
+    local free = {}
+    local function getIsCellFree(gx, gz)
+        if gx < reach or gz < reach or gx >= width - reach or gz >= height - reach then
+            return false
+        end
+        local key = gx * height + gz
+        if free[key] == nil then
+            local isFree = true
+            for ox = -reach, reach do
+                for oz = -reach, reach do
+                    if ox * ox + oz * oz <= clearanceSq and blocked[(gx + ox) * height + gz + oz] then
+                        isFree = false
+                    end
+                end
+            end
+            free[key] = isFree
+        end
+        return free[key]
+    end
+
+    local function getIsPointFree(x, z)
+        return getIsCellFree(math.floor(x) - minX, math.floor(z) - minZ)
+    end
+
+    local function getIsSegmentFree(x0, z0, x1, z1)
+        local length = MathUtil.vector2Length(x1 - x0, z1 - z0)
+        local numSteps = math.max(1, math.ceil(length * 2))
+        for k = 0, numSteps do
+            local f = k / numSteps
+            if not getIsPointFree(x0 + (x1 - x0) * f, z0 + (z1 - z0) * f) then
+                return false
+            end
+        end
+        return true
+    end
+
+    if not getIsSegmentFree(startX, startZ, ax, az) or not getIsSegmentFree(bx, bz, endX, endZ) then
+        return nil
+    end
+
+    local startGX, startGZ = math.floor(ax) - minX, math.floor(az) - minZ
+    local goalGX, goalGZ = math.floor(bx) - minX, math.floor(bz) - minZ
+    local startCell, goalCell = startGX * height + startGZ, goalGX * height + goalGZ
+
+    local open, openSize = {}, 0
+    local function push(cell, value)
+        openSize = openSize + 1
+        open[openSize] = {cell, value}
+        local pos = openSize
+        while pos > 1 do
+            local parent = math.floor(pos / 2)
+            if open[parent][2] <= open[pos][2] then
+                break
+            end
+            open[parent], open[pos] = open[pos], open[parent]
+            pos = parent
+        end
+    end
+    local function pop()
+        local top = open[1]
+        open[1] = open[openSize]
+        open[openSize] = nil
+        openSize = openSize - 1
+        local pos = 1
+        while true do
+            local l, r, smallest = pos * 2, pos * 2 + 1, pos
+            if l <= openSize and open[l][2] < open[smallest][2] then smallest = l end
+            if r <= openSize and open[r][2] < open[smallest][2] then smallest = r end
+            if smallest == pos then
+                break
+            end
+            open[smallest], open[pos] = open[pos], open[smallest]
+            pos = smallest
+        end
+        return top[1]
+    end
+
+    local cost, cameFrom, closed = {[startCell] = 0}, {}, {}
+    push(startCell, 0)
+    local found = false
+    while openSize > 0 do
+        local cell = pop()
+        if cell == goalCell then
+            found = true
+            break
+        end
+        if not closed[cell] then
+            closed[cell] = true
+            local gx, gz = math.floor(cell / height), cell % height
+            for ox = -1, 1 do
+                for oz = -1, 1 do
+                    -- diagonal steps only where they cut no blocked corner
+                    if (ox ~= 0 or oz ~= 0) and getIsCellFree(gx + ox, gz + oz)
+                        and (ox == 0 or oz == 0 or (getIsCellFree(gx + ox, gz) and getIsCellFree(gx, gz + oz))) then
+                        local nextCell = (gx + ox) * height + gz + oz
+                        local newCost = cost[cell] + ((ox ~= 0 and oz ~= 0) and 1.414 or 1)
+                        if cost[nextCell] == nil or newCost < cost[nextCell] then
+                            cost[nextCell] = newCost
+                            cameFrom[nextCell] = cell
+                            push(nextCell, newCost + MathUtil.vector2Length(gx + ox - goalGX, gz + oz - goalGZ))
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if not found then
+        return nil
+    end
+
+    -- the first and last two points hold the direction of the lanes, all others may move
+    local band = {}
+    for k = 0, lead do
+        table.insert(band, {startX + startDirX * k, startZ + startDirZ * k})
+    end
+    local cells = {}
+    local cell = cameFrom[goalCell]
+    while cell ~= nil and cell ~= startCell do
+        table.insert(cells, 1, {minX + math.floor(cell / height) + 0.5, minZ + cell % height + 0.5})
+        cell = cameFrom[cell]
+    end
+    for _, point in ipairs(cells) do
+        table.insert(band, point)
+    end
+    for k = lead, 0, -1 do
+        table.insert(band, {endX - endDirX * k, endZ - endDirZ * k})
+    end
+
+    for _ = 1, RoadNetwork.DETOUR_BAND_ITERATIONS do
+        for m = 3, #band - 2 do
+            local p0, p1, point, p3, p4 = band[m - 2], band[m - 1], band[m], band[m + 1], band[m + 2]
+            local tx = (4 * (p1[1] + p3[1]) - p0[1] - p4[1]) / 6
+            local tz = (4 * (p1[2] + p3[2]) - p0[2] - p4[2]) / 6
+            local nx, nz = point[1] + (tx - point[1]) * 0.5, point[2] + (tz - point[2]) * 0.5
+            if getIsSegmentFree(p1[1], p1[2], nx, nz) and getIsSegmentFree(nx, nz, p3[1], p3[2]) then
+                point[1], point[2] = nx, nz
+            end
+        end
+    end
+
+    -- evenly spaced again, every point must lie on drivable ground and bend no tighter than allowed
+    local points = {}
+    local step = RoadNetwork.DETOUR_STEP
+    local lastX, lastZ = startX, startZ
+    local rest = 0
+    for m = 2, #band do
+        local x0, z0 = band[m - 1][1], band[m - 1][2]
+        local x1, z1 = band[m][1], band[m][2]
+        local length = MathUtil.vector2Length(x1 - x0, z1 - z0)
+        local pos = step - rest
+        while pos <= length do
+            local f = pos / length
+            table.insert(points, {x0 + (x1 - x0) * f, z0 + (z1 - z0) * f})
+            pos = pos + step
+        end
+        rest = length - (pos - step)
+    end
+    table.insert(points, {endX, endZ})
+
+    local lastDirX, lastDirZ = startDirX, startDirZ
+    for m = 1, #points do
+        local nextX, nextZ = endX + endDirX * step, endZ + endDirZ * step
+        if m < #points then
+            nextX, nextZ = points[m + 1][1], points[m + 1][2]
+        end
+        if not getIsSegmentFree(lastX, lastZ, points[m][1], points[m][2]) then
+            return nil
+        end
+        local dx, dz = nextX - points[m][1], nextZ - points[m][2]
+        local length = MathUtil.vector2Length(dx, dz)
+        if length > 0.05 then
+            dx, dz = dx / length, dz / length
+            local angle = math.acos(math.clamp(lastDirX * dx + lastDirZ * dz, -1, 1))
+            if angle > 0.01 and step / angle < RoadNetwork.DETOUR_MIN_RADIUS then
+                return nil
+            end
+            lastDirX, lastDirZ = dx, dz
+        end
+        lastX, lastZ = points[m][1], points[m][2]
+    end
+
+    return points
+end
+
+
 function RoadNetwork:getIsPolylineClear(x, z, points, endX, endZ)
     for _, point in ipairs(points) do
         if not self:getIsLineClear(x, z, point[1], point[2]) then
@@ -533,6 +761,7 @@ function RoadNetwork:connectJunctions()
     self.stats.junctions = 0
     self.stats.blockedJunctions = 0
     self.blockedJunctionPositions = {}
+    self.stats.detours = 0
 
     local hasIncoming = {}
     for _, list in pairs(self.edges) do
@@ -618,6 +847,56 @@ function RoadNetwork:connectJunctions()
         return result
     end
 
+    -- the way round leaves and joins both lanes some metres away from the junction
+    local function findDetour(isOut, i, a, crossing)
+        local laneIndex, laneF, laneT, startX, startZ, startDirX, startDirZ, endX, endZ, endDirX, endDirZ
+        local result = {junction = {}}
+        if isOut then
+            if a.prevNode == nil then
+                return nil
+            end
+            local exitIndex, exitF = self:walkLane(a.prevNode, 1, -RoadNetwork.DETOUR_LANE_DISTANCE)
+            startX, startZ, result.junction.exitT = self:getLanePoint(exitIndex, exitF)
+            startDirX, startDirZ = a.dirX, a.dirZ
+            result.from = exitIndex
+
+            laneIndex, laneF = self:walkLane(crossing.index, crossing.f, RoadNetwork.DETOUR_ENTRY_DISTANCE)
+            endX, endZ, laneT = self:getLanePoint(laneIndex, laneF)
+            endDirX, endDirZ = crossing.dirX, crossing.dirZ
+            result.to = nodes[laneIndex].nextNode
+            result.junction.entryT = laneT
+        else
+            if a.nextNode == nil then
+                return nil
+            end
+            laneIndex, laneF = self:walkLane(crossing.index, crossing.f, -RoadNetwork.DETOUR_ENTRY_DISTANCE)
+            startX, startZ, result.junction.exitT = self:getLanePoint(laneIndex, laneF)
+            startDirX, startDirZ = crossing.dirX, crossing.dirZ
+            result.from = laneIndex
+
+            local entryIndex, entryF = self:walkLane(i, 0, RoadNetwork.DETOUR_LANE_DISTANCE)
+            endX, endZ, result.junction.entryT = self:getLanePoint(entryIndex, entryF)
+            endDirX, endDirZ = a.dirX, a.dirZ
+            result.to = nodes[entryIndex].nextNode
+        end
+
+        local points = self:findDetour(startX, startZ, startDirX, startDirZ, endX, endZ, endDirX, endDirZ)
+        if points == nil then
+            return nil
+        end
+
+        local length, lastX, lastZ = 0, startX, startZ
+        for _, point in ipairs(points) do
+            length = length + MathUtil.vector2Length(point[1] - lastX, point[2] - lastZ)
+            lastX, lastZ = point[1], point[2]
+        end
+        table.insert(points, 1, {startX, startZ})
+        result.junction.points = points
+        result.length = length
+
+        return result
+    end
+
     local function findBend(bend, i, a, crossing)
         local lastTangent
         for _, maxTangent in ipairs(RoadNetwork.JUNCTION_TANGENTS) do
@@ -629,6 +908,12 @@ function RoadNetwork:connectJunctions()
                 end
                 lastTangent = tangent
             end
+        end
+
+        local result = findDetour(bend == bendOut, i, a, crossing)
+        if result ~= nil then
+            self.stats.detours = self.stats.detours + 1
+            return result
         end
 
         self.stats.blockedJunctions = self.stats.blockedJunctions + 1
