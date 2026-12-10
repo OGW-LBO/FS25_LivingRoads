@@ -140,10 +140,38 @@ function TrafficConsole:consoleCommandTraffic()
     end
 
     local catalog = traffic.catalog
-    local text = traffic.pool:getText()
+    local text = TrafficConsole.getPoolText(traffic.pool)
     if catalog.isBuilt then
         text = text .. string.format("\nCatalog: %d vehicles, %d trailers, %d implements", #catalog.vehicles, #catalog.trailers, #catalog.implements)
     end
 
     return text .. "\nNeighbour farm: " .. tostring(traffic.farmId)
+end
+
+
+-- one line per combination for lrTraffic
+function TrafficConsole.getPoolText(pool)
+    local names = {
+        [TrafficSpawner.STATE_LOADING] = "loading", [TrafficSpawner.STATE_ATTACH] = "coupling",
+        [TrafficSpawner.STATE_READY] = "ready", [TrafficSpawner.STATE_FAILED] = "failed",
+        [TrafficPool.STATE_DRIVING] = "driving", [TrafficPool.STATE_PARKED] = "parked",
+    }
+
+    local lines = {string.format("%d combinations, %d parked, %d with and %d without implement sent so far",
+        #pool.rigs, pool:getNumParked(), pool.numWithImplement, pool.numSolo)}
+    for _, rig in ipairs(pool.rigs) do
+        local position = ""
+        if rig.tractor ~= nil and not rig.tractor.isDeleted then
+            local x, _, z = getWorldTranslation(rig.tractor.rootNode)
+            position = string.format(" at %.0f %.0f", x, z)
+        end
+        local implementName = ""
+        if rig.implementEntry ~= nil then
+            implementName = rig.implement ~= nil and (" + " .. rig.implement:getName()) or " + (implement)"
+        end
+        local tractorName = rig.tractor ~= nil and rig.tractor:getName() or rig.vehicleEntry.filename
+        table.insert(lines, string.format("%d: %s%s, %s%s", rig.id, tractorName, implementName, names[rig.state] or "?", position))
+    end
+
+    return table.concat(lines, "\n")
 end

@@ -8,6 +8,9 @@ TrafficPool.STATE_PARKED = 11
 TrafficPool.CHECK_INTERVAL = 1000
 TrafficPool.TIPPED_UP_Y = 0.5
 TrafficPool.TIPPED_TIME = 4000
+-- a drive that waits on purpose is not stuck for the driver, so the pool watches the distance
+TrafficPool.STUCK_TIME = 240000
+TrafficPool.STUCK_DISTANCE = 3
 TrafficPool.TARGET_MIN_DISTANCE = 150
 TrafficPool.ROAD_TARGET_MIN_DISTANCE = 300
 TrafficPool.ROAD_TARGET_MAX_DISTANCE = 1500
@@ -164,6 +167,7 @@ function TrafficPool:sendOff(rig)
         if driver ~= nil then
             rig.driver = driver
             rig.state = TrafficPool.STATE_DRIVING
+            rig.movedTime = nil
             return true
         end
     end
@@ -238,6 +242,17 @@ function TrafficPool:getIsTipped(rig)
 end
 
 
+function TrafficPool:getIsStuck(rig)
+    local x, _, z = getWorldTranslation(rig.tractor.rootNode)
+    if rig.movedTime == nil or MathUtil.vector2Length(x - rig.movedX, z - rig.movedZ) > TrafficPool.STUCK_DISTANCE then
+        rig.movedX, rig.movedZ, rig.movedTime = x, z, g_time
+        return false
+    end
+
+    return g_time - rig.movedTime > TrafficPool.STUCK_TIME
+end
+
+
 function TrafficPool:update(dt)
     local spawner = self.traffic.spawner
     local isCheckDue = g_time >= self.checkTime
@@ -260,6 +275,8 @@ function TrafficPool:update(dt)
                 self:removeRig(rig, "vehicle gone")
             elseif isCheckDue and self:getIsTipped(rig) then
                 self:removeRig(rig, "tipped over")
+            elseif isCheckDue and state == TrafficPool.STATE_DRIVING and self:getIsStuck(rig) then
+                self:removeRig(rig, "stuck for 4 minutes")
             elseif state == TrafficPool.STATE_DRIVING and rig.driver:getIsFinished() then
                 self:onDriveFinished(rig)
             end
@@ -308,31 +325,4 @@ function TrafficPool:onPeriodChanged()
             self:removeRig(rig, "month change")
         end
     end
-end
-
-
-function TrafficPool:getText()
-    local names = {
-        [TrafficSpawner.STATE_LOADING] = "loading", [TrafficSpawner.STATE_ATTACH] = "coupling",
-        [TrafficSpawner.STATE_READY] = "ready", [TrafficSpawner.STATE_FAILED] = "failed",
-        [TrafficPool.STATE_DRIVING] = "driving", [TrafficPool.STATE_PARKED] = "parked",
-    }
-
-    local lines = {string.format("%d combinations, %d parked, %d with and %d without implement sent so far",
-        #self.rigs, self:getNumParked(), self.numWithImplement, self.numSolo)}
-    for _, rig in ipairs(self.rigs) do
-        local position = ""
-        if rig.tractor ~= nil and not rig.tractor.isDeleted then
-            local x, _, z = getWorldTranslation(rig.tractor.rootNode)
-            position = string.format(" at %.0f %.0f", x, z)
-        end
-        local implementName = ""
-        if rig.implementEntry ~= nil then
-            implementName = rig.implement ~= nil and (" + " .. rig.implement:getName()) or " + (implement)"
-        end
-        local tractorName = rig.tractor ~= nil and rig.tractor:getName() or rig.vehicleEntry.filename
-        table.insert(lines, string.format("%d: %s%s, %s%s", rig.id, tractorName, implementName, names[rig.state] or "?", position))
-    end
-
-    return table.concat(lines, "\n")
 end
