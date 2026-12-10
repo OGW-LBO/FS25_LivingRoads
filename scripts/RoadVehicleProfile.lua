@@ -45,6 +45,14 @@ function RoadVehicleProfile.new(vehicle)
     self.back = back
     self.length = front - back
 
+    -- anything with own wheels behind the tractor rules out reversing
+    self.hasTrailer = false
+    for _, child in ipairs(rootVehicle.childVehicles or {}) do
+        if child ~= rootVehicle and child.spec_wheels ~= nil and #child.spec_wheels.wheels > 0 then
+            self.hasTrailer = true
+        end
+    end
+
     local tractorLength = rootVehicle.size ~= nil and rootVehicle.size.length or self.length
     self.trailerLength = math.max(0, self.length - tractorLength)
     self.turnRadius = rootVehicle.maxTurningRadius or RoadVehicleProfile.DEFAULT_TURN_RADIUS
@@ -75,6 +83,6 @@ end
 
 
 function RoadVehicleProfile:toString()
-    return string.format("%s %.1f x %.1f m, trailer %.1f m, radius %.1f m", self.className, self.width, self.length,
-        self.trailerLength, self.minRadius)
+    return string.format("%s %.1f x %.1f m, trailer %.1f m%s, radius %.1f m", self.className, self.width, self.length,
+        self.trailerLength, self.hasTrailer and " (no reversing)" or "", self.minRadius)
 end

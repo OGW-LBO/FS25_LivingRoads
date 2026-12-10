@@ -1,7 +1,7 @@
 -- Drives a vehicle along a path on the road network without a helper job, so there is no
--- helper, no wage, no fuel purchase and no notification. The vehicle runs in the manual
--- driving mode of AIDrivable: every frame the target point is moved ahead along the path
--- and AIDrivable steers towards it with AIVehicleUtil.driveToPoint.
+-- helper, no wage, no fuel purchase and no notification. Every frame a point ahead on the
+-- path is handed to AIVehicleUtil.driveToPoint, forwards or in reverse depending on the
+-- leg of the path. Legs end at the turning points of a manoeuvre.
 RoadDriver = {}
 local RoadDriver_mt = Class(RoadDriver)
 
@@ -13,15 +13,20 @@ RoadDriver.STATE_FINISHED = 4
 RoadDriver.LOOK_AHEAD_MIN = 5
 RoadDriver.LOOK_AHEAD_MAX = 20
 RoadDriver.LOOK_AHEAD_TIME = 1.0
+RoadDriver.LOOK_AHEAD_REVERSE = 4
 RoadDriver.DECELERATION = 1.5
 RoadDriver.STOP_GAP = 4
 RoadDriver.SCAN_RANGE_MIN = 8
 RoadDriver.SCAN_RANGE_MAX = 40
 RoadDriver.FINISH_DISTANCE = 2
+RoadDriver.LEG_END_DISTANCE = 0.6
+RoadDriver.LEG_END_TIMEOUT = 4000
 RoadDriver.SEARCH_WINDOW = 25
 RoadDriver.STUCK_TIMEOUT = 60000
 RoadDriver.STOPPING_TIMEOUT = 8000
 RoadDriver.STANDSTILL_SPEED = 0.5
+RoadDriver.PARK_TIME = 500
+RoadDriver.LEG_END_MARGIN = 0.3
 RoadDriver.MAX_DEVIATION = 15
 RoadDriver.ON_PATH_DISTANCE = 3
 RoadDriver.TRACE_INTERVAL = 1000
@@ -94,9 +99,6 @@ function RoadDriver:keepVehicleRunning()
     if motorSpec ~= nil and motorSpec.motorStopTimerDuration ~= nil then
         motorSpec.motorStopTimer = motorSpec.motorStopTimerDuration
     end
-
-    -- waiting is handled here, AIDrivable would otherwise report the vehicle as blocked after 5 s
-    vehicle.spec_aiDrivable.stuckTime = 0
 end
 
 
@@ -105,12 +107,15 @@ function RoadDriver:startDriving()
     local path = self.path
     local x, _, z = getWorldTranslation(vehicle:getAIRootNode())
 
-    self.pathIndex, self.pathS = RoadNetwork.projectOnPath(path, x, z, 1, path.numPoints)
+    self.legIndex = 1
+    local leg = path.legs[1]
+    self.pathIndex, self.pathS = RoadNetwork.projectOnPath(path, x, z, 1, leg.last, leg.first, leg.last)
     self.scanner = RoadObstacleScanner.new(vehicle, self.profile)
     self.isWaiting = false
     self.isOnPath = false
     self.progressS = self.pathS
     self.progressTime = g_time
+    self.legEndTime = nil
 
     self.stats = {
         startTime = g_time,
@@ -140,10 +145,6 @@ function RoadDriver:startDriving()
     end
     -- driveToPoint never exceeds the cruise control speed
     vehicle:setCruiseControlMaxSpeed(self.profile.maxSpeed, nil)
-    vehicle.spec_aiDrivable.cruiseControlLimit = math.huge
-
-    local tx, ty, tz, dirX, dirZ = RoadNetwork.getPathPoint(path, self.pathS + RoadDriver.LOOK_AHEAD_MIN, self.pathIndex)
-    vehicle:setAITarget(self, tx, ty, tz, dirX, 0, dirZ, RoadDriver.STOP_SPEED, true)
 
     self.state = RoadDriver.STATE_DRIVE
 end
@@ -151,11 +152,12 @@ end
 
 function RoadDriver:updateDriving(dt)
     local vehicle = self.vehicle
-    local spec = vehicle.spec_aiDrivable
     local path = self.path
+    local leg = path.legs[self.legIndex]
+    local isLastLeg = self.legIndex == #path.legs
 
     local x, _, z = getWorldTranslation(vehicle:getAIRootNode())
-    local index, s, deviation = RoadNetwork.projectOnPath(path, x, z, self.pathIndex, RoadDriver.SEARCH_WINDOW)
+    local index, s, deviation = RoadNetwork.projectOnPath(path, x, z, self.pathIndex, RoadDriver.SEARCH_WINDOW, leg.first, leg.last)
     self.pathIndex, self.pathS = index, s
 
     -- the start node may lie a bit away, deviation only counts once the vehicle has reached the path
@@ -177,33 +179,52 @@ function RoadDriver:updateDriving(dt)
         end
     end
 
-    local remaining = path.length - s
-    if remaining < RoadDriver.FINISH_DISTANCE then
-        self:stop("arrived")
+    local speed = vehicle:getLastSpeed() / 3.6
+    local legEndS = path.s[leg.last]
+    local remaining = legEndS - s
+
+    if isLastLeg then
+        if remaining < RoadDriver.FINISH_DISTANCE then
+            self:stop("arrived")
+            return
+        end
+    elseif self:getIsLegEndReached(remaining, speed) then
+        self:startNextLeg()
         return
     end
 
-    local speed = vehicle:getLastSpeed() / 3.6
-    local lookAhead = math.clamp(RoadDriver.LOOK_AHEAD_MIN + speed * RoadDriver.LOOK_AHEAD_TIME,
-        RoadDriver.LOOK_AHEAD_MIN, RoadDriver.LOOK_AHEAD_MAX)
-    local tx, ty, tz, dirX, dirZ = RoadNetwork.getPathPoint(path, math.min(s + lookAhead, path.length), index)
+    local lookAhead = RoadDriver.LOOK_AHEAD_REVERSE
+    if leg.isForward then
+        lookAhead = math.clamp(RoadDriver.LOOK_AHEAD_MIN + speed * RoadDriver.LOOK_AHEAD_TIME,
+            RoadDriver.LOOK_AHEAD_MIN, RoadDriver.LOOK_AHEAD_MAX)
+    end
+
+    -- beyond the end of a leg the target runs on straight, so the steering stays calm
+    -- while the vehicle comes to a stop
+    local tx, ty, tz, dirX, dirZ = RoadNetwork.getPathPoint(path, math.min(s + lookAhead, legEndS), index)
+    local overshoot = s + lookAhead - legEndS
+    if overshoot > 0 then
+        local _, _, _, endDirX, endDirZ = RoadNetwork.getPathPoint(path, legEndS - 0.1, leg.last - 1)
+        tx, tz = tx + endDirX * overshoot, tz + endDirZ * overshoot
+    end
 
     if self.sideOffset ~= 0 then
         tx = tx - dirZ * self.sideOffset
         tz = tz + dirX * self.sideOffset
     end
 
-    spec.targetX, spec.targetY, spec.targetZ = tx, ty, tz
-    spec.targetDirX, spec.targetDirZ = dirX, dirZ
-    spec.maxSpeed = self:getAllowedSpeed(dt, s, index, remaining)
+    local maxSpeed = self:getAllowedSpeed(dt, s, index, remaining, leg)
+    local lx, _, lz = worldToLocal(vehicle:getAIRootNode(), tx, ty, tz)
+    AIVehicleUtil.driveToPoint(vehicle, dt, 1, true, leg.isForward, lx, lz, maxSpeed, false)
 
     if LivingRoads.debug then
-        self:drawDebug(x, z, index, s, tx, ty, tz)
+        self:drawDebug(x, z, index, s, tx, ty, tz, leg)
 
         if g_time > self.nextTraceTime then
             self.nextTraceTime = g_time + RoadDriver.TRACE_INTERVAL
-            print(string.format("[LivingRoads] trace pos %.1f %.1f, s %.0f/%.0f, point %d, off path %.2f m, %.1f km/h, limit %.1f km/h, look ahead %.1f m",
-                x, z, s, path.length, index, deviation, speed * 3.6, spec.maxSpeed, lookAhead))
+            print(string.format("[LivingRoads] trace pos %.1f %.1f, s %.0f/%.0f, leg %d/%d %s, off path %.2f m, %.1f km/h, limit %.1f km/h, look ahead %.1f m",
+                x, z, s, path.length, self.legIndex, #path.legs, leg.isForward and "forward" or "reverse",
+                deviation, speed * 3.6, maxSpeed, lookAhead))
         end
     end
 
@@ -215,14 +236,44 @@ function RoadDriver:updateDriving(dt)
 end
 
 
-function RoadDriver:getAllowedSpeed(dt, s, index, remaining)
+-- a leg ends once the vehicle stands at its end, or has been crawling there for a while
+function RoadDriver:getIsLegEndReached(remaining, speed)
+    if remaining > RoadDriver.LEG_END_DISTANCE * 3 then
+        self.legEndTime = nil
+        return false
+    end
+
+    self.legEndTime = self.legEndTime or g_time
+    if remaining < RoadDriver.LEG_END_DISTANCE and speed * 3.6 < RoadDriver.STANDSTILL_SPEED then
+        return true
+    end
+
+    return g_time - self.legEndTime > RoadDriver.LEG_END_TIMEOUT
+end
+
+
+function RoadDriver:startNextLeg()
+    self.legIndex = self.legIndex + 1
+    self.legEndTime = nil
+    self.pathIndex = self.path.legs[self.legIndex].first
+    self.progressTime = g_time
+
+    if LivingRoads.debug then
+        local leg = self.path.legs[self.legIndex]
+        print(string.format("[LivingRoads] leg %d/%d %s from s %.0f", self.legIndex, #self.path.legs,
+            leg.isForward and "forward" or "reverse", self.path.s[leg.first]))
+    end
+end
+
+
+function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg)
     local path = self.path
     local deceleration = RoadDriver.DECELERATION
     local limit = self.profile:getMaxSpeed(self.vehicle) / 3.6
 
     -- slow down early enough for every curve within braking distance
     local range = limit * limit / (2 * deceleration) + 10
-    for i = index, path.numPoints do
+    for i = index, leg.last do
         local distance = path.s[i] - s
         if distance > range then
             break
@@ -230,11 +281,20 @@ function RoadDriver:getAllowedSpeed(dt, s, index, remaining)
         limit = math.min(limit, math.sqrt(path.speed[i] * path.speed[i] + 2 * deceleration * math.max(0, distance)))
     end
 
-    limit = math.min(limit, math.sqrt(2 * deceleration * remaining) + 0.5)
+    -- the end of the route and every turning point is a stop, a turning point exactly
+    if leg == path.legs[#path.legs] then
+        limit = math.min(limit, math.sqrt(2 * deceleration * math.max(0, remaining)) + 0.5)
+    else
+        limit = math.min(limit, math.sqrt(2 * deceleration * math.max(0, remaining - RoadDriver.LEG_END_MARGIN)))
+    end
 
+    local lead = self.profile.front
+    if not leg.isForward then
+        lead = -self.profile.back
+    end
     local scanRange = math.clamp(limit * limit / (2 * deceleration) + RoadDriver.STOP_GAP + RoadObstacleScanner.BOX_LENGTH,
         RoadDriver.SCAN_RANGE_MIN, RoadDriver.SCAN_RANGE_MAX)
-    local obstacle = self.scanner:update(dt, path, s, scanRange)
+    local obstacle = self.scanner:update(dt, path, s, scanRange, lead, path.s[leg.last] + lead)
     local isWaiting = false
     if obstacle < math.huge then
         local free = obstacle - RoadDriver.STOP_GAP
@@ -263,7 +323,7 @@ function RoadDriver:getAllowedSpeed(dt, s, index, remaining)
 end
 
 
--- brake to a standstill on the path before the vehicle is handed back
+-- brake to a standstill before the vehicle is handed back
 function RoadDriver:stop(result)
     if self.state == RoadDriver.STATE_WAIT_EXIT then
         self.result = result
@@ -277,17 +337,27 @@ function RoadDriver:stop(result)
 
     self.result = result
     self.stopTime = g_time
-    self.vehicle.spec_aiDrivable.maxSpeed = RoadDriver.STOP_SPEED
     self.state = RoadDriver.STATE_STOPPING
 end
 
 
+-- brakes down first and holds the handbrake for a moment once the vehicle stands, the
+-- wheel physics keeps the last brake state after the vehicle went inactive again
 function RoadDriver:updateStopping(dt)
     local vehicle = self.vehicle
-    vehicle.spec_aiDrivable.maxSpeed = RoadDriver.STOP_SPEED
+    local isStanding = vehicle:getLastSpeed() < RoadDriver.STANDSTILL_SPEED
 
-    if vehicle:getLastSpeed() < RoadDriver.STANDSTILL_SPEED or g_time - self.stopTime > RoadDriver.STOPPING_TIMEOUT then
-        self:release(self.result)
+    if isStanding or g_time - self.stopTime > RoadDriver.STOPPING_TIMEOUT then
+        self.parkTime = self.parkTime or g_time
+    end
+
+    if self.parkTime == nil then
+        AIVehicleUtil.driveToPoint(vehicle, dt, 1, true, true, 0, 5, RoadDriver.STOP_SPEED, true)
+    else
+        AIVehicleUtil.driveToPoint(vehicle, dt, 0, false, true, 0, 5, RoadDriver.STOP_SPEED, true)
+        if g_time - self.parkTime > RoadDriver.PARK_TIME then
+            self:release(self.result)
+        end
     end
 end
 
@@ -295,8 +365,10 @@ end
 function RoadDriver:release(result)
     local vehicle = self.vehicle
 
-    vehicle:unsetAITarget()
     vehicle.forceIsActive = self.previousForceIsActive == true
+    if vehicle.setCruiseControlState ~= nil then
+        vehicle:setCruiseControlState(Drivable.CRUISECONTROL_STATE_OFF)
+    end
     if self.previousGearShiftMode ~= nil then
         vehicle:getMotor():setGearShiftMode(self.previousGearShiftMode)
     end
@@ -309,20 +381,17 @@ function RoadDriver:release(result)
 end
 
 
-function RoadDriver:onTargetReached()
-    if self.state == RoadDriver.STATE_DRIVE and self.path.length - self.pathS < RoadDriver.LOOK_AHEAD_MIN then
-        self:stop("arrived")
-    end
-end
-
-
-function RoadDriver:drawDebug(x, z, index, s, tx, ty, tz)
+function RoadDriver:drawDebug(x, z, index, s, tx, ty, tz, leg)
     local path = self.path
 
     for i = math.max(1, index - 10), math.min(path.numPoints - 1, index + 60) do
         local y1 = math.max(path.y[i], getTerrainHeightAtWorldPos(g_terrainNode, path.x[i], 0, path.z[i])) + 0.3
         local y2 = math.max(path.y[i + 1], getTerrainHeightAtWorldPos(g_terrainNode, path.x[i + 1], 0, path.z[i + 1])) + 0.3
-        drawDebugLine(path.x[i], y1, path.z[i], 0, 1, 0, path.x[i + 1], y2, path.z[i + 1], 0, 1, 0, true)
+        local r, g, b = 0, 1, 0
+        if path.isReverse[i + 1] then
+            r, g, b = 1, 0.5, 0
+        end
+        drawDebugLine(path.x[i], y1, path.z[i], r, g, b, path.x[i + 1], y2, path.z[i + 1], r, g, b, true)
     end
 
     local px, py, pz = RoadNetwork.getPathPoint(path, s, index)

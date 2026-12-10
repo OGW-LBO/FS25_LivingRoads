@@ -14,6 +14,14 @@ RoadNetwork.GAP_DOT = 0.95
 RoadNetwork.JOIN_COST = 5
 RoadNetwork.UTURN_COST = 500
 RoadNetwork.TURN_COST = 20
+RoadNetwork.TURN_SEARCH_DISTANCE = 40
+RoadNetwork.TURN_MAX_COS = 0.71
+RoadNetwork.TURN_END_TOLERANCE = 8
+RoadNetwork.TURN_MANOEUVRE_COST = 80
+RoadNetwork.TURN_RADIUS_FACTOR = 1.15
+RoadNetwork.TURN_MARGIN = 2
+RoadNetwork.TURN_ARC_STEP = 1
+RoadNetwork.REVERSE_SPEED = 5
 RoadNetwork.OPPOSITE_DOT = -0.3
 RoadNetwork.TWIN_DOT = -0.7
 RoadNetwork.TWIN_MAX_DISTANCE = 9
@@ -34,6 +42,7 @@ RoadNetwork.EDGE_SPLINE = 1
 RoadNetwork.EDGE_JOIN = 2
 RoadNetwork.EDGE_SEGMENT = 3
 RoadNetwork.EDGE_UTURN = 4
+RoadNetwork.EDGE_TURN = 5
 
 RoadNetwork.LANES_UNKNOWN = 0
 RoadNetwork.LANES_SINGLE = 1
@@ -141,7 +150,7 @@ function RoadNetwork:addNode(x, y, z, dirX, dirZ, spline, t, splineIndex, maxWid
 end
 
 
-function RoadNetwork:addEdge(from, to, cost, kind, footX, footZ, footT)
+function RoadNetwork:addEdge(from, to, cost, kind, footX, footZ, footT, turn)
     local key = from * 1000000 + to
     if self.edgeKeys[key] then
         return
@@ -154,7 +163,7 @@ function RoadNetwork:addEdge(from, to, cost, kind, footX, footZ, footT)
         self.edges[from] = list
     end
 
-    table.insert(list, {to = to, cost = cost, kind = kind, footX = footX, footZ = footZ, footT = footT})
+    table.insert(list, {to = to, cost = cost, kind = kind, footX = footX, footZ = footZ, footT = footT, turn = turn})
 end
 
 
@@ -207,13 +216,14 @@ function RoadNetwork:build()
     end
 
     self:connectSplines(math.max(RoadNetwork.JOIN_DISTANCE, spacing * 0.6))
+    self:connectTurns()
     self:detectLanes()
     self:findMainNetwork()
 
     local stats = self.stats
     stats.totalLength = totalLength
-    print(string.format("[LivingRoads] Road network: %d splines, %.1f km, %d nodes every %d m, %d%% reachable both ways",
-        #splines, totalLength / 1000, #self.nodes, spacing, math.floor(stats.mainNodes * 100 / #self.nodes + 0.5)))
+    print(string.format("[LivingRoads] Road network: %d splines, %.1f km, %d nodes every %d m, %d%% reachable both ways, %d turning places",
+        #splines, totalLength / 1000, #self.nodes, spacing, math.floor(stats.mainNodes * 100 / #self.nodes + 0.5), stats.turns))
     print(string.format("[LivingRoads] Lanes: %d two-lane, %d single-lane, %d one-way, %d with maxWidth, %d segments tighter than 8 m",
         stats.doubleLane, stats.singleLane, stats.unknownLane, stats.withMaxWidth, stats.tightSegments))
 
@@ -357,6 +367,120 @@ end
 
 -- The opposite lane of a road is a separate spline. Its distance tells the road layout:
 -- a few metres apart is a two-lane road, on top of each other is a single-lane track.
+-- Turning places where a lane S meets a lane T at an angle, at a junction or crossing.
+-- The vehicle drives forward into S, reverses on an arc onto T and drives off along T.
+-- X is the intersection of both lane lines, the geometry depends on the vehicle and is
+-- worked out in getTurnGeometry.
+function RoadNetwork:connectTurns()
+    local nodes = self.nodes
+    local tolerance = RoadNetwork.TURN_END_TOLERANCE
+    self.stats.turns = 0
+
+    for i, s0 in ipairs(nodes) do
+        local s1 = s0.nextNode ~= nil and nodes[s0.nextNode] or nil
+        local lengthS = s1 ~= nil and MathUtil.vector2Length(s1.x - s0.x, s1.z - s0.z) or 0
+
+        if lengthS > 1 then
+            local sDirX, sDirZ = (s1.x - s0.x) / lengthS, (s1.z - s0.z) / lengthS
+
+            self:forEachNodeNear(s0.x, s0.z, RoadNetwork.TURN_SEARCH_DISTANCE, function(j, u)
+                if u.splineIndex == s0.splineIndex or u.prevNode == nil then
+                    return
+                end
+
+                local p = nodes[u.prevNode]
+                local lengthT = MathUtil.vector2Length(u.x - p.x, u.z - p.z)
+                if lengthT < 1 or math.abs(s0.y - p.y) > 3 then
+                    return
+                end
+
+                local tDirX, tDirZ = (u.x - p.x) / lengthT, (u.z - p.z) / lengthT
+                local cross = sDirX * tDirZ - sDirZ * tDirX
+                if math.abs(sDirX * tDirX + sDirZ * tDirZ) > RoadNetwork.TURN_MAX_COS or math.abs(cross) < 0.1 then
+                    return
+                end
+
+                local wx, wz = p.x - s0.x, p.z - s0.z
+                local a = (wx * tDirZ - wz * tDirX) / cross
+                local b = (wx * sDirZ - wz * sDirX) / cross
+
+                -- X has to lie on this segment of both lanes, beyond it only where a lane ends
+                local minA = s0.prevNode == nil and -tolerance or 0
+                local minB = p.prevNode == nil and -tolerance or 0
+                local maxB = u.nextNode == nil and lengthT + tolerance or lengthT
+                if a < minA or a > lengthS or b < minB or b > maxB then
+                    return
+                end
+
+                local turn = {
+                    x = s0.x + sDirX * a, z = s0.z + sDirZ * a,
+                    sDirX = sDirX, sDirZ = sDirZ, tDirX = tDirX, tDirZ = tDirZ,
+                    a = a, lengthS = lengthS,
+                    -- room on T behind X, a lane that goes on before p offers more
+                    backRoom = b + (p.prevNode ~= nil and self.spacing or 0)
+                }
+
+                local cost = RoadNetwork.TURN_MANOEUVRE_COST + MathUtil.vector2Length(u.x - s0.x, u.z - s0.z)
+                self:addEdge(i, j, cost, RoadNetwork.EDGE_TURN, nil, nil, nil, turn)
+                self.stats.turns = self.stats.turns + 1
+            end)
+        end
+    end
+end
+
+
+-- Fillet of radius r between the ray from X into S and the ray from X back along T.
+-- Returns nil if the vehicle cannot turn here.
+function RoadNetwork.getTurnGeometry(turn, profile)
+    if profile.hasTrailer then
+        return nil
+    end
+
+    local radius = profile.turnRadius * RoadNetwork.TURN_RADIUS_FACTOR
+    local r1x, r1z = turn.sDirX, turn.sDirZ
+    local r2x, r2z = -turn.tDirX, -turn.tDirZ
+    local alpha = math.acos(math.clamp(r1x * r2x + r1z * r2z, -1, 1))
+    local tangent = radius / math.tan(alpha * 0.5)
+
+    local forward = tangent + RoadNetwork.TURN_MARGIN
+    local back = tangent + RoadNetwork.TURN_MARGIN
+    if turn.a + forward > turn.lengthS or back > turn.backRoom then
+        return nil
+    end
+
+    local geometry = {
+        f = (turn.a + forward) / turn.lengthS,
+        startX = turn.x + r1x * forward, startZ = turn.z + r1z * forward,
+        endX = turn.x + r2x * back, endZ = turn.z + r2z * back,
+        points = {}
+    }
+
+    local ax, az = turn.x + r1x * tangent, turn.z + r1z * tangent
+    local bx, bz = turn.x + r2x * tangent, turn.z + r2z * tangent
+    local bisectorLength = MathUtil.vector2Length(r1x + r2x, r1z + r2z)
+    local bisectorX, bisectorZ = (r1x + r2x) / bisectorLength, (r1z + r2z) / bisectorLength
+    local centerDistance = radius / math.sin(alpha * 0.5)
+    local cx, cz = turn.x + bisectorX * centerDistance, turn.z + bisectorZ * centerDistance
+
+    local angleA = math.atan2(ax - cx, az - cz)
+    local angleB = math.atan2(bx - cx, bz - cz)
+    local sweep = angleB - angleA
+    if sweep > math.pi then
+        sweep = sweep - 2 * math.pi
+    elseif sweep < -math.pi then
+        sweep = sweep + 2 * math.pi
+    end
+
+    local numSteps = math.max(2, math.ceil(math.abs(sweep) * radius / RoadNetwork.TURN_ARC_STEP))
+    for k = 0, numSteps do
+        local angle = angleA + sweep * k / numSteps
+        table.insert(geometry.points, {cx + math.sin(angle) * radius, cz + math.cos(angle) * radius})
+    end
+
+    return geometry
+end
+
+
 function RoadNetwork:detectLanes()
     local nodes = self.nodes
     local stats = self.stats
@@ -522,7 +646,7 @@ function RoadNetwork:getStartSegment(x, z, dirX, dirZ)
 end
 
 
-function RoadNetwork:searchRoute(fromIndex, toIndex, profile)
+function RoadNetwork:searchRoute(fromIndex, toIndex, profile, vehicleProfile)
     local nodes = self.nodes
     local target = nodes[toIndex]
 
@@ -532,6 +656,9 @@ function RoadNetwork:searchRoute(fromIndex, toIndex, profile)
     end
 
     local function canUse(fromNode, edge)
+        if edge.kind == RoadNetwork.EDGE_TURN and (vehicleProfile == nil or RoadNetwork.getTurnGeometry(edge.turn, vehicleProfile) == nil) then
+            return false
+        end
         if profile == nil then
             return true
         end
@@ -649,9 +776,13 @@ function RoadNetwork:findPath(startX, startZ, dirX, dirZ, targetX, targetZ, prof
     if toIndex == nil then
         return nil, "no road near the target"
     end
-    local route, edges = self:searchRoute(fromIndex, toIndex, not ignoreProfile and profile or nil)
+    local filterProfile = profile
+    if ignoreProfile then
+        filterProfile = nil
+    end
+    local route, edges = self:searchRoute(fromIndex, toIndex, filterProfile, profile)
     if route == nil then
-        if not ignoreProfile and self:searchRoute(fromIndex, toIndex, nil) ~= nil then
+        if not ignoreProfile and self:searchRoute(fromIndex, toIndex, nil, profile) ~= nil then
             return nil, "roads on the way are too narrow or too tight for this vehicle"
         end
         return nil, "target not connected"
@@ -668,7 +799,9 @@ end
 
 function RoadNetwork:createPath(route, edges, profile, start)
     local nodes = self.nodes
-    local path = {x = {}, y = {}, z = {}, node = {}, numNodes = #route, numJoins = 0, numUTurns = 0}
+    local path = {x = {}, y = {}, z = {}, node = {}, isFixed = {}, isReverse = {}, legs = {{first = 1, isForward = true}},
+        numNodes = #route, numJoins = 0, numUTurns = 0, numTurns = 0}
+    local isFixed, isReverse = false, false
 
     local function add(x, y, z, nodeIndex)
         local n = #path.x
@@ -679,6 +812,26 @@ function RoadNetwork:createPath(route, edges, profile, start)
         table.insert(path.y, y)
         table.insert(path.z, z)
         table.insert(path.node, nodeIndex)
+        table.insert(path.isFixed, isFixed)
+        table.insert(path.isReverse, isReverse)
+    end
+
+    -- legs share their turning point, s keeps growing along the driven distance
+    local function startLeg(isForward)
+        local n = #path.x
+        path.legs[#path.legs].last = n
+        table.insert(path.legs, {first = n, isForward = isForward})
+        isReverse = not isForward
+    end
+
+    local function addLine(x0, z0, x1, z1, y, nodeIndex)
+        local length = MathUtil.vector2Length(x1 - x0, z1 - z0)
+        local numSteps = math.max(1, math.ceil(length / RoadNetwork.PATH_STEP))
+        for k = 1, numSteps do
+            local f = k / numSteps
+            local x, z = x0 + (x1 - x0) * f, z0 + (z1 - z0) * f
+            add(x, math.max(y, getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z)), z, nodeIndex)
+        end
     end
 
     local function addSpline(spline, t0, t1, nodeIndex)
@@ -714,6 +867,29 @@ function RoadNetwork:createPath(route, edges, profile, start)
             path.numJoins = path.numJoins + 1
         elseif edge and edge.kind == RoadNetwork.EDGE_UTURN then
             path.numUTurns = path.numUTurns + 1
+        elseif edge and edge.kind == RoadNetwork.EDGE_TURN then
+            local geometry = RoadNetwork.getTurnGeometry(edge.turn, profile)
+            if geometry == nil then
+                return nil, "turning place does not fit this vehicle"
+            end
+
+            local nodeS1 = nodes[nodeA.nextNode]
+            addSpline(nodeA.spline, nodeA.t, nodeA.t + (nodeS1.t - nodeA.t) * geometry.f, a)
+            isFixed = true
+            add(geometry.startX, nodeA.y, geometry.startZ, a)
+
+            startLeg(false)
+            local lastX, lastZ = geometry.startX, geometry.startZ
+            for _, point in ipairs(geometry.points) do
+                addLine(lastX, lastZ, point[1], point[2], nodeA.y, a)
+                lastX, lastZ = point[1], point[2]
+            end
+            addLine(lastX, lastZ, geometry.endX, geometry.endZ, nodeA.y, a)
+
+            startLeg(true)
+            addLine(geometry.endX, geometry.endZ, nodeB.x, nodeB.z, nodeB.y, b)
+            isFixed = false
+            path.numTurns = path.numTurns + 1
         else
             path.numJoins = path.numJoins + 1
         end
@@ -722,6 +898,7 @@ function RoadNetwork:createPath(route, edges, profile, start)
     end
 
     path.numPoints = #path.x
+    path.legs[#path.legs].last = path.numPoints
     if path.numPoints < 2 then
         return nil, "route too short"
     end
@@ -818,14 +995,18 @@ function RoadNetwork:applyOffsets(path, profile)
 
     local radius = RoadNetwork.OFFSET_SMOOTHING
     for i = 1, n do
-        local sum, count = 0, 0
-        for k = math.max(1, i - radius), math.min(n, i + radius) do
-            sum = sum + offsets[k]
-            count = count + 1
+        if not path.isFixed[i] then
+            local sum, count = 0, 0
+            for k = math.max(1, i - radius), math.min(n, i + radius) do
+                if not path.isFixed[k] then
+                    sum = sum + offsets[k]
+                    count = count + 1
+                end
+            end
+            local offset = sum / count
+            path.x[i] = path.x[i] + normalsX[i] * offset
+            path.z[i] = path.z[i] + normalsZ[i] * offset
         end
-        local offset = sum / count
-        path.x[i] = path.x[i] + normalsX[i] * offset
-        path.z[i] = path.z[i] + normalsZ[i] * offset
     end
 end
 
@@ -838,6 +1019,9 @@ function RoadNetwork:updatePathSpeeds(path, profile)
         local speed = math.min(profile.maxSpeed, RoadNetwork.LANE_MAX_SPEED[node.lanes]) / 3.6
         if curvature > 0.0001 then
             speed = math.min(speed, math.sqrt(profile.lateralAcceleration / curvature))
+        end
+        if path.isReverse[i] then
+            speed = math.min(speed, RoadNetwork.REVERSE_SPEED / 3.6)
         end
         path.speed[i] = speed
     end
@@ -872,9 +1056,11 @@ function RoadNetwork.getPathPoint(path, s, hint)
 end
 
 
-function RoadNetwork.projectOnPath(path, x, z, firstIndex, window)
+function RoadNetwork.projectOnPath(path, x, z, firstIndex, window, minIndex, maxIndex)
+    minIndex, maxIndex = minIndex or 1, maxIndex or path.numPoints
+    firstIndex = math.clamp(firstIndex, minIndex, math.max(minIndex, maxIndex - 1))
     local bestIndex, bestS, bestDistance = firstIndex, path.s[firstIndex], math.huge
-    for i = math.max(1, firstIndex - 2), math.min(path.numPoints - 1, firstIndex + window) do
+    for i = math.max(minIndex, firstIndex - 2), math.min(maxIndex - 1, firstIndex + window) do
         local distance, f = distanceToSegment(x, z, path.x[i], path.z[i], path.x[i + 1], path.z[i + 1])
         if distance < bestDistance then
             bestIndex, bestDistance = i, distance

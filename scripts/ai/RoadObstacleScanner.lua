@@ -26,7 +26,9 @@ function RoadObstacleScanner.new(vehicle, profile)
 end
 
 
-function RoadObstacleScanner:update(dt, path, s, range)
+-- lead is the distance from the path position to the leading end of the vehicle, the
+-- front or in reverse the back. Boxes are not placed beyond maxS.
+function RoadObstacleScanner:update(dt, path, s, range, lead, maxS)
     self.timer = self.timer - dt
     if self.timer > 0 then
         return self.distance
@@ -37,12 +39,12 @@ function RoadObstacleScanner:update(dt, path, s, range)
     local boxLength = RoadObstacleScanner.BOX_LENGTH
     local halfWidth = self.profile.width * 0.5 + RoadObstacleScanner.SIDE_MARGIN
     local halfHeight = RoadObstacleScanner.BOX_HEIGHT * 0.5
-    local startS = s + self.profile.front
+    local startS = s + lead
     local hint
 
     for k = 1, math.ceil(range / boxLength) do
         local centerS = startS + (k - 0.5) * boxLength
-        if centerS > path.length then
+        if centerS > math.min(path.length, maxS) then
             break
         end
 
