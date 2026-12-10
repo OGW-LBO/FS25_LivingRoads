@@ -5,8 +5,6 @@ local TrafficSpawnPlaces_mt = Class(TrafficSpawnPlaces)
 
 TrafficSpawnPlaces.RESERVE_TIME = 45000
 TrafficSpawnPlaces.RESERVE_DISTANCE = 30
-TrafficSpawnPlaces.ROAD_SNAP_DISTANCE = 8
-TrafficSpawnPlaces.ROAD_SNAP_DOT = 0.707
 TrafficSpawnPlaces.STRAIGHT_DOT = 0.97
 TrafficSpawnPlaces.MAX_ROAD_CHECKS = 80
 TrafficSpawnPlaces.PLAYER_DISTANCE = 30
@@ -17,12 +15,14 @@ TrafficSpawnPlaces.FREE_AHEAD = 3
 TrafficSpawnPlaces.FREE_BOTTOM = 0.3
 TrafficSpawnPlaces.FREE_HEIGHT = 2
 TrafficSpawnPlaces.HEIGHT_OFFSET = 0.1
+TrafficSpawnPlaces.SPAWN_ROAD_DISTANCE = 40
 
 
 function TrafficSpawnPlaces.new()
     local self = setmetatable({}, TrafficSpawnPlaces_mt)
 
     self.reservations = {}
+    self.warnedSpawnPoints = {}
     self.freeMask = CollisionFlag.VEHICLE + CollisionFlag.DYNAMIC_OBJECT + CollisionFlag.PLAYER + CollisionFlag.TREE
         + CollisionFlag.BUILDING + CollisionFlag.TRAFFIC_VEHICLE
 
@@ -117,40 +117,47 @@ local function shuffle(list)
 end
 
 
--- a spawn point close to a road takes the direction of the lane
-function TrafficSpawnPlaces.getRoadDirection(network, x, z, ry)
-    local index = network:getNearestNode(x, z, TrafficSpawnPlaces.ROAD_SNAP_DISTANCE)
-    if index == nil then
-        return ry
-    end
+-- the lane nodes near a spawn point that run the way it points, nearest first
+function TrafficSpawnPlaces.getSpawnPointNodes(network, waypoint)
+    local dirX, dirZ = math.sin(waypoint.ry), math.cos(waypoint.ry)
+    local nodes = {}
+    network:forEachNodeNear(waypoint.x, waypoint.z, TrafficSpawnPlaces.SPAWN_ROAD_DISTANCE, function(index, node)
+        local distance = MathUtil.vector2Length(node.x - waypoint.x, node.z - waypoint.z)
+        if distance <= TrafficSpawnPlaces.SPAWN_ROAD_DISTANCE and node.dirX * dirX + node.dirZ * dirZ >= 0 then
+            table.insert(nodes, {index = index, distance = distance})
+        end
+    end)
+    table.sort(nodes, function(a, b) return a.distance < b.distance end)
 
-    local node = network.nodes[index]
-    local dot = node.dirX * math.sin(ry) + node.dirZ * math.cos(ry)
-    if math.abs(dot) < TrafficSpawnPlaces.ROAD_SNAP_DOT then
-        return ry
-    end
-    if dot < 0 then
-        print(string.format("[LivingRoads] Spawn point at %.0f %.0f points against the lane, the lane direction is used", x, z))
-    end
-
-    return math.atan2(node.dirX, node.dirZ)
+    return nodes
 end
 
 
+-- the drive can only start on a lane, so a spawn point loads on the road next to it
 function TrafficSpawnPlaces:findSpawnPoint(network, waypoints)
     local candidates = {}
     for _, waypoint in ipairs(waypoints.waypoints) do
         if waypoint.category == TrafficWaypoints.CATEGORY_SPAWN then
-            table.insert(candidates, waypoint)
+            local nodes = TrafficSpawnPlaces.getSpawnPointNodes(network, waypoint)
+            if #nodes > 0 then
+                table.insert(candidates, {waypoint = waypoint, nodes = nodes})
+            elseif not self.warnedSpawnPoints[waypoint] then
+                self.warnedSpawnPoints[waypoint] = true
+                print(string.format("[LivingRoads] Spawn point at %.0f %.0f has no lane in its direction within %d m, it is not used",
+                    waypoint.x, waypoint.z, TrafficSpawnPlaces.SPAWN_ROAD_DISTANCE))
+            end
         end
     end
 
-    for _, waypoint in ipairs(shuffle(candidates)) do
-        if not self:getIsReserved(waypoint.x, waypoint.z) then
-            local ry = TrafficSpawnPlaces.getRoadDirection(network, waypoint.x, waypoint.z, waypoint.ry)
-            local y = self:getHeight(waypoint.x, waypoint.z)
-            if self:getIsFree(waypoint.x, y, waypoint.z, ry) then
-                return {x = waypoint.x, y = y, z = waypoint.z, ry = ry, isSpawnPoint = true}
+    for _, candidate in ipairs(shuffle(candidates)) do
+        if not self:getIsReserved(candidate.waypoint.x, candidate.waypoint.z) then
+            for _, entry in ipairs(candidate.nodes) do
+                local place = self:getRoadPlace(network, entry.index)
+                if place ~= nil then
+                    place.isSpawnPoint = true
+                    place.spawnPoint = candidate.waypoint
+                    return place
+                end
             end
         end
     end
@@ -215,15 +222,22 @@ function TrafficSpawnPlaces:findRoadPlace(network, centerX, centerZ, minDistance
 end
 
 
-function TrafficSpawnPlaces:find(network, waypoints, centerX, centerZ, minDistance, maxDistance)
-    local place, numSpawnPoints = self:findSpawnPoint(network, waypoints)
-    -- with spawn points set by an admin the traffic only starts there
-    if place == nil and numSpawnPoints == 0 then
+-- with usable spawn points set by an admin the traffic only starts there, unless the caller
+-- wants a place near the centre (the test command)
+function TrafficSpawnPlaces:find(network, waypoints, centerX, centerZ, minDistance, maxDistance, useSpawnPoints)
+    local place, numSpawnPoints
+    if useSpawnPoints then
+        place, numSpawnPoints = self:findSpawnPoint(network, waypoints)
+    end
+    if place == nil and (numSpawnPoints or 0) == 0 then
         place = self:findRoadPlace(network, centerX, centerZ, minDistance, maxDistance)
     end
 
     if place ~= nil then
         self:reserve(place.x, place.z)
+        if place.spawnPoint ~= nil then
+            self:reserve(place.spawnPoint.x, place.spawnPoint.z)
+        end
     end
 
     return place

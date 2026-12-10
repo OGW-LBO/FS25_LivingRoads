@@ -196,6 +196,7 @@ function TrafficSpawner:attach(rig)
     local jointIndex, inputIndex = TrafficSpawner.findJoints(tractor, implement)
     if jointIndex == nil then
         print(string.format("[LivingRoads] %s does not fit behind %s, the tractor drives alone", implement:getName(), tractor:getName()))
+        self.catalog:blockFile(rig.implementEntry.filename, "no fitting hitch")
         table.removeElement(rig.vehicles, implement)
         implement:delete()
         rig.implement = nil

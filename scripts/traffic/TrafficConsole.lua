@@ -99,7 +99,7 @@ TrafficConsole.SPAWN_MIN_DISTANCE = 60
 TrafficConsole.SPAWN_MAX_DISTANCE = 400
 
 
--- near the player if there is one, else anywhere on the road network
+-- on the road near the player if there is one, else at the spawn points or anywhere on the network
 function TrafficConsole:consoleCommandSpawn(countText)
     local traffic = TrafficData.instance
     if traffic == nil or traffic.pool == nil then
@@ -122,7 +122,7 @@ function TrafficConsole:consoleCommandSpawn(countText)
     local count = math.clamp(math.floor(tonumber(countText) or 1), 1, TrafficConsole.MAX_SPAWN)
     local lines = {}
     for _ = 1, count do
-        local isStarted, text = traffic.pool:spawn(centerX, centerZ, TrafficConsole.SPAWN_MIN_DISTANCE, TrafficConsole.SPAWN_MAX_DISTANCE)
+        local isStarted, text = traffic.pool:spawn(centerX, centerZ, TrafficConsole.SPAWN_MIN_DISTANCE, TrafficConsole.SPAWN_MAX_DISTANCE, centerX == nil)
         table.insert(lines, text)
         if not isStarted then
             break

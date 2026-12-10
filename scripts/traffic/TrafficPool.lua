@@ -66,7 +66,7 @@ function TrafficPool:getWantsImplement()
 end
 
 
-function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance)
+function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance, useSpawnPoints)
     local traffic = self.traffic
     local farmId = traffic:getFarmId()
     if farmId == nil then
@@ -84,7 +84,7 @@ function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance)
         implementEntry = catalog:pickImplement(vehicleEntry)
     end
 
-    local place = self.places:find(LivingRoads.roadNetwork, traffic.waypoints, centerX, centerZ, minDistance, maxDistance)
+    local place = self.places:find(LivingRoads.roadNetwork, traffic.waypoints, centerX, centerZ, minDistance, maxDistance, useSpawnPoints)
     if place == nil then
         return false, "no free place to load"
     end
@@ -157,8 +157,9 @@ function TrafficPool:sendOff(rig)
     local x, _, z = getWorldTranslation(tractor.rootNode)
 
     local targets = self:getTargets(x, z)
+    local reason = "no target"
     for i = 1, math.min(#targets, TrafficPool.MAX_TARGETS) do
-        LivingRoads:startDrive(tractor, targets[i].x, targets[i].z, false, nil)
+        reason = LivingRoads:startDrive(tractor, targets[i].x, targets[i].z, false, nil)
         local driver = LivingRoads.drivers[tractor]
         if driver ~= nil then
             rig.driver = driver
@@ -167,7 +168,7 @@ function TrafficPool:sendOff(rig)
         end
     end
 
-    self:removeRig(rig, "no route from here")
+    self:removeRig(rig, tostring(reason))
 
     return false
 end
