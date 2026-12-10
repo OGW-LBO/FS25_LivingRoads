@@ -19,7 +19,8 @@ getTerrainHeightAtWorldPos = function() return 0 end
 """)
 blocked = n.BLOCKED
 lua.globals().isBlockedPy = lambda x, z: (math.floor(x), math.floor(z)) in blocked
-lua.execute("getVehicleNavigationMapCostAtWorldPos = function(m, x, y, z) return 4, isBlockedPy(x, z) end")
+lua.globals().costPy = lambda x, z: n.COST.get((math.floor(x), math.floor(z)), 4)
+lua.execute("getVehicleNavigationMapCostAtWorldPos = function(m, x, y, z) return costPy(x, z), isBlockedPy(x, z) end")
 lua.execute(io.open('scripts/RoadNetwork.lua', encoding='utf-8-sig').read())
 
 net = lua.eval('setmetatable({}, {__index = RoadNetwork})')

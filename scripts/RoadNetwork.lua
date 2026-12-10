@@ -31,7 +31,7 @@ RoadNetwork.JUNCTION_MIN_TANGENT = 4
 RoadNetwork.CLEAR_SIDE = 2.0
 RoadNetwork.CLEAR_STEP = 1
 RoadNetwork.DETOUR_LANE_DISTANCE = 15
-RoadNetwork.DETOUR_ENTRY_DISTANCE = 20
+RoadNetwork.DETOUR_ENTRY_DISTANCES = {20, 30, 40}
 RoadNetwork.DETOUR_LEAD = 6
 RoadNetwork.DETOUR_MARGIN = 12
 RoadNetwork.DETOUR_CLEARANCE = 2
@@ -41,8 +41,7 @@ RoadNetwork.DETOUR_STEP = 2
 RoadNetwork.DETOUR_MIN_RADIUS = 6
 RoadNetwork.DETOUR_CENTER_RANGE = 6
 RoadNetwork.DETOUR_CENTER_COST = 0.15
-RoadNetwork.SIDE_MARGIN = 0.7
-RoadNetwork.JUNCTION_CURVE_OFFSET_FACTOR = 0.5
+RoadNetwork.DETOUR_ROUGH_COST = 1.5
 RoadNetwork.JUNCTION_STEP = 2
 RoadNetwork.OPPOSITE_DOT = -0.3
 RoadNetwork.TWIN_DOT = -0.7
@@ -546,16 +545,29 @@ function RoadNetwork:findDetour(startX, startZ, startDirX, startDirZ, endX, endZ
     end
 
     -- a cell covers one square metre from its corner on
-    local blocked = {}
+    -- roadside strips cost more than the road itself, the way keeps to the cheapest ground
+    local blocked, costs, baseCost = {}, {}, math.huge
     for gx = 0, width - 1 do
         for gz = 0, height - 1 do
             local x, z = minX + gx + 0.5, minZ + gz + 0.5
             local y = getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z)
-            local _, isBlocking = getVehicleNavigationMapCostAtWorldPos(map, x, y, z)
+            local cost, isBlocking = getVehicleNavigationMapCostAtWorldPos(map, x, y, z)
             if isBlocking then
                 blocked[gx * height + gz] = true
+            else
+                costs[gx * height + gz] = cost
+                if cost ~= nil and cost > 0 then
+                    baseCost = math.min(baseCost, cost)
+                end
             end
         end
+    end
+    local function getRoughness(key)
+        local cost = costs[key]
+        if cost == nil or baseCost == math.huge or cost <= baseCost then
+            return 1
+        end
+        return 1 + RoadNetwork.DETOUR_ROUGH_COST
     end
 
     local reach = math.ceil(RoadNetwork.DETOUR_CLEARANCE)
@@ -685,8 +697,8 @@ function RoadNetwork:findDetour(startX, startZ, startDirX, startDirZ, endX, endZ
                     if (ox ~= 0 or oz ~= 0) and getIsCellFree(gx + ox, gz + oz)
                         and (ox == 0 or oz == 0 or (getIsCellFree(gx + ox, gz) and getIsCellFree(gx, gz + oz))) then
                         local nextCell = (gx + ox) * height + gz + oz
-                        local newCost = cost[cell] + ((ox ~= 0 and oz ~= 0) and 1.414 or 1)
-                            * (1 + RoadNetwork.DETOUR_CENTER_COST * (range - math.min(distance[(gx + ox) * height + gz + oz] or range, range)))
+                        local newCost = cost[cell] + ((ox ~= 0 and oz ~= 0) and 1.414 or 1) * getRoughness(nextCell)
+                            * (1 + RoadNetwork.DETOUR_CENTER_COST * (range - math.min(distance[nextCell] or range, range)))
                         if cost[nextCell] == nil or newCost < cost[nextCell] then
                             cost[nextCell] = newCost
                             cameFrom[nextCell] = cell
@@ -751,6 +763,7 @@ function RoadNetwork:findDetour(startX, startZ, startDirX, startDirZ, endX, endZ
     table.insert(points, {endX, endZ})
 
     local lastDirX, lastDirZ = startDirX, startDirZ
+    local minRadius = math.huge
     for m = 1, #points do
         local nextX, nextZ = endX + endDirX * step, endZ + endDirZ * step
         if m < #points then
@@ -764,42 +777,18 @@ function RoadNetwork:findDetour(startX, startZ, startDirX, startDirZ, endX, endZ
         if length > 0.05 then
             dx, dz = dx / length, dz / length
             local angle = math.acos(math.clamp(lastDirX * dx + lastDirZ * dz, -1, 1))
-            if angle > 0.01 and step / angle < RoadNetwork.DETOUR_MIN_RADIUS then
-                return nil
+            if angle > 0.01 then
+                minRadius = math.min(minRadius, step / angle)
+                if minRadius < RoadNetwork.DETOUR_MIN_RADIUS then
+                    return nil
+                end
             end
             lastDirX, lastDirZ = dx, dz
         end
         lastX, lastZ = points[m][1], points[m][2]
     end
 
-    -- free room to both sides of every point, for swinging out with a trailer
-    lastX, lastZ = startX, startZ
-    for _, point in ipairs(points) do
-        local dx, dz = point[1] - lastX, point[2] - lastZ
-        local length = MathUtil.vector2Length(dx, dz)
-        if length > 0.05 then
-            local nx, nz = -dz / length, dx / length
-            for side = -1, 1, 2 do
-                local room = range
-                for d = 0.5, range, 0.5 do
-                    local gx = math.floor(point[1] + nx * side * d) - minX
-                    local gz = math.floor(point[2] + nz * side * d) - minZ
-                    if blocked[gx * height + gz] then
-                        room = d - 0.5
-                        break
-                    end
-                end
-                if side == 1 then
-                    point[3] = room
-                else
-                    point[4] = room
-                end
-            end
-        end
-        lastX, lastZ = point[1], point[2]
-    end
-
-    return points
+    return points, minRadius
 end
 
 
@@ -910,9 +899,9 @@ function RoadNetwork:connectJunctions()
     end
 
     -- the way round leaves and joins both lanes some metres away from the junction
-    local function findDetour(isOut, i, a, crossing)
+    local function findDetourWith(isOut, i, a, crossing, entryDistance)
         local laneIndex, laneF, laneT, startX, startZ, startDirX, startDirZ, endX, endZ, endDirX, endDirZ
-        local result = {junction = {}}
+        local result = {junction = {isDetour = true}}
         if isOut then
             if a.prevNode == nil then
                 return nil
@@ -922,7 +911,7 @@ function RoadNetwork:connectJunctions()
             startDirX, startDirZ = a.dirX, a.dirZ
             result.from = exitIndex
 
-            laneIndex, laneF = self:walkLane(crossing.index, crossing.f, RoadNetwork.DETOUR_ENTRY_DISTANCE)
+            laneIndex, laneF = self:walkLane(crossing.index, crossing.f, entryDistance)
             endX, endZ, laneT = self:getLanePoint(laneIndex, laneF)
             endDirX, endDirZ = crossing.dirX, crossing.dirZ
             result.to = nodes[laneIndex].nextNode
@@ -931,7 +920,7 @@ function RoadNetwork:connectJunctions()
             if a.nextNode == nil then
                 return nil
             end
-            laneIndex, laneF = self:walkLane(crossing.index, crossing.f, -RoadNetwork.DETOUR_ENTRY_DISTANCE)
+            laneIndex, laneF = self:walkLane(crossing.index, crossing.f, -entryDistance)
             startX, startZ, result.junction.exitT = self:getLanePoint(laneIndex, laneF)
             startDirX, startDirZ = crossing.dirX, crossing.dirZ
             result.from = laneIndex
@@ -942,7 +931,7 @@ function RoadNetwork:connectJunctions()
             result.to = nodes[entryIndex].nextNode
         end
 
-        local points = self:findDetour(startX, startZ, startDirX, startDirZ, endX, endZ, endDirX, endDirZ)
+        local points, minRadius = self:findDetour(startX, startZ, startDirX, startDirZ, endX, endZ, endDirX, endDirZ)
         if points == nil then
             return nil
         end
@@ -955,8 +944,21 @@ function RoadNetwork:connectJunctions()
         table.insert(points, 1, {startX, startZ})
         result.junction.points = points
         result.length = length
+        result.minRadius = minRadius
 
         return result
+    end
+
+    -- the main lane is joined a little further on or earlier where that gives the wider bend
+    local function findDetour(isOut, i, a, crossing)
+        local best
+        for _, entryDistance in ipairs(RoadNetwork.DETOUR_ENTRY_DISTANCES) do
+            local result = findDetourWith(isOut, i, a, crossing, entryDistance)
+            if result ~= nil and (best == nil or result.minRadius > best.minRadius) then
+                best = result
+            end
+        end
+        return best
     end
 
     local function findBend(bend, i, a, crossing)
@@ -1519,10 +1521,9 @@ end
 
 function RoadNetwork:createPath(route, edges, profile, start)
     local nodes = self.nodes
-    local path = {x = {}, y = {}, z = {}, node = {}, isFixed = {}, isReverse = {}, side = {}, legs = {{first = 1, isForward = true}},
+    local path = {x = {}, y = {}, z = {}, node = {}, isFixed = {}, isReverse = {}, legs = {{first = 1, isForward = true}},
         numNodes = #route, numJoins = 0, numTurns = 0}
     local isFixed, isReverse = false, false
-    local side = nil
 
     local function add(x, y, z, nodeIndex)
         local n = #path.x
@@ -1535,7 +1536,6 @@ function RoadNetwork:createPath(route, edges, profile, start)
         table.insert(path.node, nodeIndex)
         table.insert(path.isFixed, isFixed)
         table.insert(path.isReverse, isReverse)
-        path.side[#path.x] = side
     end
 
     -- legs share their turning point, s keeps growing along the driven distance
@@ -1594,15 +1594,13 @@ function RoadNetwork:createPath(route, edges, profile, start)
             end
             local n = #path.x
             local lastX, lastZ = path.x[n], path.z[n]
+            -- a way round an obstacle already keeps its distance, it is driven as it is
+            isFixed = junction.isDetour == true
             for _, point in ipairs(junction.points) do
-                side = nil
-                if point[3] ~= nil then
-                    side = {point[3], point[4]}
-                end
                 addLine(lastX, lastZ, point[1], point[2], nodeA.y, a)
                 lastX, lastZ = point[1], point[2]
             end
-            side = nil
+            isFixed = false
             if junction.entryT ~= nil then
                 addSpline(nodeB.spline, junction.entryT, nodeB.t, b)
             else
@@ -1731,24 +1729,7 @@ function RoadNetwork:applyOffsets(path, profile)
             -- the trailer cutting into a fence on the inside
             room = math.max(room, RoadNetwork.TRAILER_SWING_ROOM)
             local offTracking = profile.trailerLength * profile.trailerLength * math.abs(curvature) * 0.5
-            local need = offTracking * RoadNetwork.CURVE_OFFSET_FACTOR
-            if path.side[i] ~= nil then
-                -- round an obstacle the free room to both sides is known: swing out only as far as
-                -- the trailer lacks room on the inside, the offsets are smoothed afterwards, so the
-                -- narrowest spot nearby counts
-                local outer = curvature > 0 and 2 or 1
-                local inner = 3 - outer
-                local outerFree, innerFree = math.huge, math.huge
-                for k = math.max(1, i - RoadNetwork.OFFSET_SMOOTHING), math.min(n, i + RoadNetwork.OFFSET_SMOOTHING) do
-                    local side = path.side[k]
-                    outerFree = math.min(outerFree, side ~= nil and side[outer] or 0)
-                    innerFree = math.min(innerFree, side ~= nil and side[inner] or math.huge)
-                end
-                local margin = profile.width * 0.5 + RoadNetwork.SIDE_MARGIN
-                room = math.max(0, outerFree - margin)
-                need = math.max(offTracking * RoadNetwork.JUNCTION_CURVE_OFFSET_FACTOR, offTracking - math.max(0, innerFree - margin))
-            end
-            local outward = math.min(need, RoadNetwork.CURVE_OFFSET_MAX, room)
+            local outward = math.min(offTracking * RoadNetwork.CURVE_OFFSET_FACTOR, RoadNetwork.CURVE_OFFSET_MAX, room)
             offset = offset - outward * (curvature > 0 and 1 or -1)
         end
 
