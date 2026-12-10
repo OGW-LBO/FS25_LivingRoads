@@ -98,10 +98,19 @@ function TrafficData:onSettingsSynced(settings, farmId)
         end
     end
     TrafficSettingsPage.onDataChanged()
+
+    -- the settings come right after the waypoints, the first ones answer the request on joining
+    if not self.hasReceivedState then
+        self.hasReceivedState = true
+        print(string.format("[LivingRoads] State received from the server: %d waypoints, neighbour farm %s",
+            #self.waypoints.waypoints, tostring(farmId)))
+    end
 end
 
 
 function TrafficData:sendStateTo(connection)
     connection:sendEvent(LivingRoadsWaypointEvent.newSync(self.waypoints))
     connection:sendEvent(LivingRoadsSettingsEvent.newSync(self.settings, self.farmId))
+    print(string.format("[LivingRoads] State sent to a joining player: %d waypoints, neighbour farm %s",
+        #self.waypoints.waypoints, tostring(self.farmId)))
 end
