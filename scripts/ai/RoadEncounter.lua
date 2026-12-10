@@ -18,6 +18,7 @@ RoadEncounter.SHIFT_RATE = 0.8
 RoadEncounter.PASS_SPEED = 15
 RoadEncounter.VERGE_SPEED = 6
 RoadEncounter.MOVING_SPEED = 2
+RoadEncounter.RETURN_MARGIN = 2
 
 RoadEncounter.ROLE_WAIT = 1
 RoadEncounter.ROLE_BACK = 2
@@ -118,16 +119,18 @@ function RoadEncounter:getOthers()
 end
 
 
--- the nearest vehicle coming the other way on the path ahead that would touch this one
+-- the nearest vehicle coming the other way on the path ahead that would touch this one, or
+-- that is still beside it; a negative distance means its front is already behind ours
 function RoadEncounter:findOncoming(path, s, index, range)
     local profile = self.driver.profile
     local best
 
     for _, other in ipairs(self:getOthers()) do
-        if MathUtil.vector2Length(other.x - path.x[index], other.z - path.z[index]) < range + profile.length then
+        local behind = profile.length + other.length
+        if MathUtil.vector2Length(other.x - path.x[index], other.z - path.z[index]) < range + behind then
             local bestI, bestDistance = nil, math.huge
             local i = index
-            while i > 1 and path.s[i] > s - profile.length do
+            while i > 1 and path.s[i] > s - behind do
                 i = i - 1
             end
             while i <= path.numPoints and path.s[i] <= s + range do
@@ -144,7 +147,7 @@ function RoadEncounter:findOncoming(path, s, index, range)
                 local separation = (profile.width + other.width) * 0.5 + RoadEncounter.GAP
                 local distance = path.s[bestI] - s
                 if other.dirX * dirX + other.dirZ * dirZ < RoadEncounter.ONCOMING_DOT and math.abs(lateral) < separation + RoadEncounter.NEAR_PATH
-                    and (best == nil or distance < best.distance) then
+                    and distance > -behind and (best == nil or distance < best.distance) then
                     other.index, other.distance, other.lateral, other.separation = bestI, distance, lateral, separation
                     best = other
                 end
@@ -242,10 +245,19 @@ function RoadEncounter:plan(path, s, index, speed)
     if self.role == RoadEncounter.ROLE_PASS and partner.distance > RoadYield.SHIFT_LENGTH + RoadYield.SPOT_MARGIN + self.driver.profile.front then
         self.targetOffset = 0
     end
+    -- side by side no further over than we already are, back to the middle once our front is
+    -- past its end, the trailer follows later anyway
+    if partner.distance <= 0 then
+        self.targetOffset = math.min(self.targetOffset, self.offset)
+        self.isTight = false
+    end
+    if partner.distance < -partner.length - RoadEncounter.RETURN_MARGIN then
+        self.targetOffset = 0
+    end
     self.usesVerge = share > self.roadRoom
     self.isTight = share > self.vergeRoom
 
-    if self.isTight and self.role == nil then
+    if self.isTight and self.role == nil and partner.distance > 0 then
         self:decide(s, partner, other)
         if self.role ~= RoadEncounter.ROLE_PASS then
             self:planMakingWay(s)
