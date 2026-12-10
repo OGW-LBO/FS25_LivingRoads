@@ -120,10 +120,21 @@ function TrafficSpawner:onTractorLoaded(rig, vehicle, entry)
 end
 
 
+-- a regular keeps its implement only as long as it can pull it, else it goes alone from now on
+local function dropRegularImplement(rig, filename)
+    local regular = rig.regular
+    if regular ~= nil and regular.implement == filename then
+        regular.implement = nil
+        print(string.format("[LivingRoads] Combination %d drives without %s from now on", rig.id, filename))
+    end
+end
+
+
 function TrafficSpawner:onImplementLoaded(rig, vehicle, entry)
     if vehicle.getInputAttacherJoints == nil or vehicle.getMotor ~= nil then
         vehicle:delete()
         self.catalog:blockFile(entry.filename, "cannot be pulled")
+        dropRegularImplement(rig, entry.filename)
         rig.implementEntry = nil
         rig.state = TrafficSpawner.STATE_READY
         return
@@ -197,6 +208,7 @@ function TrafficSpawner:attach(rig)
     if jointIndex == nil then
         print(string.format("[LivingRoads] %s does not fit behind %s, the tractor drives alone", implement:getName(), tractor:getName()))
         self.catalog:blockFile(rig.implementEntry.filename, "no fitting hitch")
+        dropRegularImplement(rig, rig.implementEntry.filename)
         table.removeElement(rig.vehicles, implement)
         implement:delete()
         rig.implement = nil
