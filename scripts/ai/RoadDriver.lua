@@ -123,6 +123,17 @@ function RoadDriver:startDriving()
         obstacleStops = 0
     }
 
+    -- without a player or helper the vehicle counts as inactive and the wheel physics
+    -- (steering, brakes) is no longer updated on the server
+    self.previousForceIsActive = vehicle.forceIsActive
+    vehicle.forceIsActive = true
+
+    local motor = vehicle.getMotor ~= nil and vehicle:getMotor() or nil
+    if motor ~= nil then
+        self.previousGearShiftMode = motor.gearShiftMode
+        motor:setGearShiftMode(VehicleMotor.SHIFT_MODE_AUTOMATIC)
+    end
+
     local drivableSpec = vehicle.spec_drivable
     if drivableSpec ~= nil then
         self.previousCruiseSpeed = drivableSpec.cruiseControl.speed
@@ -285,6 +296,10 @@ function RoadDriver:release(result)
     local vehicle = self.vehicle
 
     vehicle:unsetAITarget()
+    vehicle.forceIsActive = self.previousForceIsActive == true
+    if self.previousGearShiftMode ~= nil then
+        vehicle:getMotor():setGearShiftMode(self.previousGearShiftMode)
+    end
     if self.previousCruiseSpeed ~= nil then
         vehicle:setCruiseControlMaxSpeed(self.previousCruiseSpeed, nil)
     end
