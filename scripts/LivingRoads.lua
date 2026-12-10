@@ -3,6 +3,14 @@ local modName = g_currentModName
 local modSettingsDirectory = g_currentModSettingsDirectory
 
 source(modDirectory .. "scripts/RoadNetwork.lua")
+source(modDirectory .. "scripts/network/RoadClearance.lua")
+source(modDirectory .. "scripts/network/RoadLanes.lua")
+source(modDirectory .. "scripts/network/RoadJunctions.lua")
+source(modDirectory .. "scripts/network/RoadDetour.lua")
+source(modDirectory .. "scripts/network/RoadTurns.lua")
+source(modDirectory .. "scripts/network/RoadRouting.lua")
+source(modDirectory .. "scripts/network/RoadPath.lua")
+source(modDirectory .. "scripts/network/RoadNetworkDump.lua")
 source(modDirectory .. "scripts/RoadVehicleProfile.lua")
 source(modDirectory .. "scripts/ai/RoadObstacleScanner.lua")
 source(modDirectory .. "scripts/ai/RoadDriver.lua")
