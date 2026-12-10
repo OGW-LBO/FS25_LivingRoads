@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Baut FS25_LivingRoads.zip.
 
-NachbarFelder.lua ist der einzige Eintrag in extraSourceFiles; alle weiteren
+scripts/LivingRoads.lua ist der einzige Eintrag in extraSourceFiles; alle weiteren
 Lua-Dateien laedt sie selbst per source(). Sie muessen trotzdem in die ZIP.
 
 Die ZIP wird NUR hier im Codex-Ordner erzeugt und nicht in den Mods-Ordner
@@ -15,28 +15,13 @@ NAME = "FS25_LivingRoads.zip"
 DATEIEN = [
     "modDesc.xml",
     "icon_LivingRoads.dds",
-    # Einstiegspunkt (extraSourceFiles) - laedt den Rest per source()
-    "NachbarFelder.lua",
-    "NachbarFelderManager.lua",
-    "NachbarFelderWorker.lua",
-    "NachbarFelderSettingsPage.lua",
-    "NachbarFelderUIHelper.lua",
-    "NachbarFelderWaypointPage.lua",
-    "NachbarFelderWaypointDialog.lua",
-    # GUI
-    "gui/NachbarFelderWaypointPage.xml",
-    "gui/NachbarFelderWaypointDialog.xml",
-    "gui/NachbarFelderGuiProfiles.xml",   # Build 135: Aktions-Buttons im Reiter Wegpunkte
-    # Ingame-Hilfe (Build 153)
-    "help/helpLine.xml",
-    "help/hilfe_ueberblick.dds",   # Build 170: Hilfe-Bilder
-    "help/hilfe_wegpunkte.dds",   # Build 170: Hilfe-Bilder
-    "help/hilfe_einstellungen.dds",   # Build 170: Hilfe-Bilder
-    "help/hilfe_tasten.dds",   # Build 170: Hilfe-Bilder
-    "help/hilfe_verkehr.dds",   # Build 170: Hilfe-Bilder
-    "help/hilfe_icons.dds",     # Build 171: Symbole der Hilfe-Seitenliste
-    "help/hilfe_icons.xml",
-    # Uebersetzungen stehen seit Build 169 inline in der modDesc (ModHub: ObsoleteFiles)
+    "scripts/LivingRoads.lua",
+    "scripts/RoadNetwork.lua",
+    "scripts/RoadVehicleProfile.lua",
+    "scripts/ai/RoadObstacleScanner.lua",
+    "scripts/ai/AITaskFollowRoad.lua",
+    "scripts/ai/AIJobLivingRoads.lua",
+    "scripts/events/LivingRoadsDriveEvent.lua",
 ]
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))

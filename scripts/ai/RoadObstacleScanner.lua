@@ -1,0 +1,93 @@
+-- Checks the road ahead for players and vehicles. Unlike the collision triggers of the
+-- field worker, the boxes follow the planned path through curves and reach as far as
+-- the vehicle needs to stop.
+RoadObstacleScanner = {}
+local RoadObstacleScanner_mt = Class(RoadObstacleScanner)
+
+RoadObstacleScanner.INTERVAL = 150
+RoadObstacleScanner.BOX_LENGTH = 4
+RoadObstacleScanner.BOX_HEIGHT = 2.6
+RoadObstacleScanner.GROUND_CLEARANCE = 0.4
+RoadObstacleScanner.SIDE_MARGIN = 0.3
+
+
+function RoadObstacleScanner.new(vehicle, profile)
+    local self = setmetatable({}, RoadObstacleScanner_mt)
+
+    self.rootVehicle = vehicle.rootVehicle or vehicle
+    self.profile = profile
+    self.timer = 0
+    self.distance = math.huge
+    self.hasHit = false
+
+    self.mask = CollisionFlag.VEHICLE + CollisionFlag.PLAYER + CollisionFlag.TRAFFIC_VEHICLE
+
+    return self
+end
+
+
+function RoadObstacleScanner:update(dt, path, s, range)
+    self.timer = self.timer - dt
+    if self.timer > 0 then
+        return self.distance
+    end
+    self.timer = RoadObstacleScanner.INTERVAL
+
+    self.distance = math.huge
+    local boxLength = RoadObstacleScanner.BOX_LENGTH
+    local halfWidth = self.profile.width * 0.5 + RoadObstacleScanner.SIDE_MARGIN
+    local halfHeight = RoadObstacleScanner.BOX_HEIGHT * 0.5
+    local startS = s + self.profile.front
+    local hint
+
+    for k = 1, math.ceil(range / boxLength) do
+        local centerS = startS + (k - 0.5) * boxLength
+        if centerS > path.length then
+            break
+        end
+
+        local x, y, z, dirX, dirZ, index = RoadNetwork.getPathPoint(path, centerS, hint)
+        hint = index
+        y = math.max(y, getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z))
+
+        self.hasHit = false
+        overlapBox(x, y + RoadObstacleScanner.GROUND_CLEARANCE + halfHeight, z, 0, math.atan2(dirX, dirZ), 0,
+            halfWidth, halfHeight, boxLength * 0.5, "onObstacleOverlap", self, self.mask, true, true, true, true)
+
+        if self.hasHit then
+            self.distance = (k - 1) * boxLength
+            break
+        end
+    end
+
+    return self.distance
+end
+
+
+function RoadObstacleScanner:onObstacleOverlap(nodeId)
+    if nodeId == nil or nodeId == 0 then
+        return true
+    end
+
+    local mission = g_currentMission
+    if mission.playerSystem ~= nil and mission.playerSystem:getPlayerByRootNode(nodeId) ~= nil then
+        self.hasHit = true
+        return false
+    end
+
+    local object = mission.nodeToObject[nodeId]
+    if object ~= nil then
+        if object.getRootVehicle ~= nil and object:getRootVehicle() == self.rootVehicle then
+            return true
+        end
+        self.hasHit = true
+        return false
+    end
+
+    if CollisionFlag.getHasGroupFlagSet(nodeId, CollisionFlag.TRAFFIC_VEHICLE) then
+        self.hasHit = true
+        return false
+    end
+
+    return true
+end
