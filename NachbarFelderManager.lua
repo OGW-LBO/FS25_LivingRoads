@@ -5,7 +5,7 @@ local print = NachbarFelderLog.print
 
 -- Steht beim loadMap im Log. Server und Clients werden getrennt bestückt,
 -- daran sieht man, ob beide denselben Stand fahren.
-NachbarFelderManager.BUILD = 238
+NachbarFelderManager.BUILD = 239
 -- Abstand zur Mitte der KI-Strasse, bis zu dem ein Punkt als Fahrbahn gilt
 NachbarFelderManager.NF_FAHRBAHN_ABSTAND = 3.5
 -- So weit darf ein Parkziel hoechstens vorgezogen werden, damit das Gespann
@@ -17,6 +17,12 @@ NachbarFelderManager.NF_WAECHTER_RETTEN_MS = 45000
 NachbarFelderManager.NF_WAECHTER_WEG_MS    = 90000
 -- Ab dieser Hoehe ueber dem Gelaende gilt eine Fahrbahn als Bruecke
 NachbarFelderManager.NF_BRUECKE_AB_M       = 1.5
+-- Gekippt ist, wessen Oben mehr als 60 Grad von der Senkrechten abweicht
+-- (cos 60 = 0.5). Eine so steile Strasse gibt es auf keiner Karte.
+NachbarFelderManager.NF_GEKIPPT_COS        = 0.5
+-- So lange muss es anhalten, damit ein kurzes Kippeln ueber eine Kante
+-- nicht gleich das Fahrzeug kostet
+NachbarFelderManager.NF_GEKIPPT_MS         = 4000
 
 local NachbarFelderManager_class = Class(NachbarFelderManager)
 
@@ -4477,15 +4483,94 @@ function NachbarFelderManager:pruefeFahrtFortsetzung()
     end
 end
 
+--- Liegt eines der Fahrzeuge gekippt? Gemessen wird, wohin bei jedem Fahrzeug
+--- "oben" zeigt: steht es auf der Schnauze, auf dem Heck, liegt auf der Seite
+--- oder auf dem Dach, weicht das weit von der Senkrechten ab. Das schlimmste
+--- Fahrzeug im Gespann zaehlt - ein umgekippter Anhaenger haelt alles auf.
+--- liefert boolean gekippt, Winkel in Grad
+function NachbarFelderManager:getIstGekippt(fahrzeuge)
+    local tiefste = nil
+    for _, v in ipairs(fahrzeuge or {}) do
+        if self:getIsVehicleAlive(v) and v.rootNode ~= nil and v.rootNode ~= 0 then
+            local _, oy, _ = localDirectionToWorld(v.rootNode, 0, 1, 0)
+            if oy ~= nil and (tiefste == nil or oy < tiefste) then
+                tiefste = oy
+            end
+        end
+    end
+    if tiefste == nil then return false, 0 end
+    local grad = math.deg(math.acos(math.max(-1, math.min(1, tiefste))))
+    return tiefste < NachbarFelderManager.NF_GEKIPPT_COS, grad
+end
+
+--- Gekippte Verkehrsfahrzeuge samt Gespann entfernen.
+--- Der Fahrbahn-Waechter raeumt nur ab, was auf der Fahrbahn steht. Ein Fahrzeug,
+--- das unter eine Bruecke ins Tal gesetzt wurde oder neben der Strasse umgekippt
+--- ist, findet er nie - es bliebe fuer immer liegen. Die Neigung haengt nicht
+--- davon ab, wo das Fahrzeug liegt.
+--- Geloescht wird, nicht in den Pool gelegt: ein verkantetes Fahrzeug kaeme
+--- beim naechsten Einsatz genauso verkantet wieder heraus.
+function NachbarFelderManager:pruefeGekippte(jetzt)
+    -- Schlaefer im Pool
+    for i = #(self.trafficPool or {}), 1, -1 do
+        local p = self.trafficPool[i]
+        local gekippt, grad = self:getIstGekippt(p.vehicles)
+        if not gekippt then
+            p.gekipptSeit = nil
+        elseif p.gekipptSeit == nil then
+            p.gekipptSeit = jetzt
+        elseif jetzt - p.gekipptSeit >= NachbarFelderManager.NF_GEKIPPT_MS then
+            for _, v in ipairs(p.vehicles or {}) do
+                if self:getIsVehicleAlive(v) then v:delete() end
+            end
+            table.remove(self.trafficPool, i)
+            print(string.format("LivingRoads: [WAECHTER] schlafendes Fahrzeug lag" ..
+                " %.0f Grad gekippt - entfernt", grad))
+        end
+    end
+
+    -- Fahrzeuge mit Auftrag. Erst ab Status 1: waehrend des Ladens haengen
+    -- Geraete noch nicht an der Kupplung und duerfen schief stehen.
+    self.gekipptSeit = self.gekipptSeit or {}
+    local gesehen = {}
+    for _, k in pairs(self.vehicleType or {}) do
+        local w = k ~= nil and k.NachbarFelderWorker or nil
+        if w ~= nil and w.isPatrol and w.fieldId ~= nil
+           and (w.status or 0) >= 1 and w.status ~= 100 and w.status ~= 9999 then
+            local id = w.fieldId
+            gesehen[id] = true
+            local gekippt, grad = self:getIstGekippt(w.vehiclesToLoad)
+            if not gekippt then
+                self.gekipptSeit[id] = nil
+            elseif self.gekipptSeit[id] == nil then
+                self.gekipptSeit[id] = jetzt
+            elseif jetzt - self.gekipptSeit[id] >= NachbarFelderManager.NF_GEKIPPT_MS then
+                self.gekipptSeit[id] = nil
+                w.noPool    = true
+                w.status    = 100
+                w.needTimer = true
+                print(string.format("LivingRoads: [WAECHTER] %s lag %.0f Grad gekippt" ..
+                    " - wird samt Gespann entfernt", self:getWorkerName(w), grad))
+            end
+        end
+    end
+    for id in pairs(self.gekipptSeit) do
+        if not gesehen[id] then self.gekipptSeit[id] = nil end
+    end
+end
+
 function NachbarFelderManager:pruefeFahrbahnWaechter()
     if self.isShuttingDown then return end
     if g_currentMission == nil or not g_currentMission:getIsServer() then return end
-    -- Ohne Strassendaten gibt es keine Fahrbahn, gegen die geprueft werden koennte
-    if self.roadSamples == nil then return end
-
     local jetzt = g_time
     if self.waechterNaechste ~= nil and jetzt < self.waechterNaechste then return end
     self.waechterNaechste = jetzt + NachbarFelderManager.NF_WAECHTER_TAKT_MS
+
+    -- 0. Gekippte Fahrzeuge, egal wo sie liegen - siehe pruefeGekippte
+    self:pruefeGekippte(jetzt)
+
+    -- Ohne Strassendaten gibt es keine Fahrbahn, gegen die geprueft werden koennte
+    if self.roadSamples == nil then return end
 
     -- 1. Schlaefer im Pool. Die haben keinen Auftrag mehr und fahren von selbst nie
     -- wieder los: hier zaehlt keine Wartezeit, auf der Fahrbahn muessen sie sofort weg.
