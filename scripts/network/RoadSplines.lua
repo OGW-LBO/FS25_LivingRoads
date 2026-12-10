@@ -62,8 +62,9 @@ function RoadNetwork:sampleSpline(spline, splineIndex, spacing)
     local current = self:addNode(x, y, z, dirX, dirZ, spline, 0, splineIndex, maxWidth)
 
     local headingsX, headingsZ, steps = {dirX}, {dirZ}, {}
-    local t, sinceNode, lastX, lastZ = 0, 0, x, z
+    local t, sinceNode, lastX, lastY, lastZ = 0, 0, x, y, z
     local guard = 0
+    local obstacle, obstacleX, obstacleZ
 
     while t < 1 and guard < 100000 do
         guard = guard + 1
@@ -99,18 +100,30 @@ function RoadNetwork:sampleSpline(spline, splineIndex, spacing)
             node.radius = math.min(node.radius, arc / angle)
         end
 
+        if obstacle == nil then
+            obstacle = self:getLaneObstacle(lastX, lastY, lastZ, nx, ny, nz)
+            obstacleX, obstacleZ = nx, nz
+        end
+
         sinceNode = sinceNode + step
         local isEnd = nt >= 1
         if sinceNode >= spacing or (isEnd and sinceNode >= 1) then
             local index = self:addNode(nx, ny, nz, hx, hz, spline, nt, splineIndex, maxWidth)
-            nodes[current].nextNode = index
-            nodes[index].prevNode = current
-            self:addEdge(current, index, sinceNode, RoadNetwork.EDGE_SPLINE)
+            -- a lane running into something solid ends before it
+            if obstacle == nil then
+                nodes[current].nextNode = index
+                nodes[index].prevNode = current
+                self:addEdge(current, index, sinceNode, RoadNetwork.EDGE_SPLINE)
+            else
+                self.stats.blockedLanes = (self.stats.blockedLanes or 0) + 1
+                print(string.format("[LivingRoads] Lane cut at %.0f %.0f, %s stands in the way", obstacleX, obstacleZ, RoadNetwork.getObstacleName(obstacle)))
+                obstacle = nil
+            end
             current = index
             sinceNode = 0
         end
 
-        t, lastX, lastZ = nt, nx, nz
+        t, lastX, lastY, lastZ = nt, nx, ny, nz
     end
 end
 

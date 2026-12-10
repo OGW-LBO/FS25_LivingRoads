@@ -5,6 +5,7 @@ local modSettingsDirectory = g_currentModSettingsDirectory
 source(modDirectory .. "scripts/RoadNetwork.lua")
 source(modDirectory .. "scripts/network/RoadSplines.lua")
 source(modDirectory .. "scripts/network/RoadClearance.lua")
+source(modDirectory .. "scripts/network/RoadObstacles.lua")
 source(modDirectory .. "scripts/network/RoadLanes.lua")
 source(modDirectory .. "scripts/network/RoadJunctions.lua")
 source(modDirectory .. "scripts/network/RoadDetour.lua")

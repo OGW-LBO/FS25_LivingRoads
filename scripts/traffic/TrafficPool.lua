@@ -14,6 +14,7 @@ TrafficPool.STUCK_TIME = 120000
 TrafficPool.STUCK_DISTANCE = 3
 -- with fewer waypoints than this every drive would end at the same few places
 TrafficPool.MIN_WAYPOINT_TARGETS = 5
+TrafficPool.WAYPOINT_ROAD_DISTANCE = 30
 TrafficPool.TARGET_MIN_DISTANCE = 150
 TrafficPool.ROAD_TARGET_MIN_DISTANCE = 300
 TrafficPool.ROAD_TARGET_MAX_DISTANCE = 1500
@@ -128,17 +129,21 @@ end
 
 
 function TrafficPool:getTargets(x, z)
+    -- waypoints only count where their road belongs to the main network
+    local network = LivingRoads.roadNetwork
     local targets = {}
     for _, waypoint in ipairs(self.traffic.waypoints.waypoints) do
         if waypoint.category ~= TrafficWaypoints.CATEGORY_SPAWN
             and MathUtil.vector2Length(waypoint.x - x, waypoint.z - z) >= TrafficPool.TARGET_MIN_DISTANCE then
-            table.insert(targets, waypoint)
+            local index = network:getNearestNode(waypoint.x, waypoint.z, TrafficPool.WAYPOINT_ROAD_DISTANCE)
+            if index ~= nil and network.mainNetwork[index] then
+                table.insert(targets, waypoint)
+            end
         end
     end
 
     -- with few waypoints places of the main network are mixed in
     if #targets < TrafficPool.MIN_WAYPOINT_TARGETS then
-        local network = LivingRoads.roadNetwork
         for _ = 1, TrafficPool.ROAD_TARGET_CHECKS do
             local index = math.random(#network.nodes)
             local node = network.nodes[index]

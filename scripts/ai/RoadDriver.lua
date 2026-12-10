@@ -24,7 +24,8 @@ RoadDriver.STOPPING_TIMEOUT = 8000
 RoadDriver.STANDSTILL_SPEED = 0.5
 RoadDriver.PARK_TIME = 500
 RoadDriver.LEG_END_MARGIN = 0.3
-RoadDriver.MAX_DEVIATION = 15
+-- further off the line than this, beside the shift for oncoming traffic, is off the road
+RoadDriver.MAX_DEVIATION = 6
 RoadDriver.ON_PATH_DISTANCE = 3
 RoadDriver.TRACE_INTERVAL = 1000
 -- driveToPoint divides by the speed limit, so a full stop is requested with a speed
@@ -193,7 +194,9 @@ function RoadDriver:updateDriving(dt)
             stats.deviationMax, stats.deviationX, stats.deviationZ = deviation, x, z
         end
 
-        if deviation > RoadDriver.MAX_DEVIATION then
+        -- measured from where the vehicle was sent to when it makes way
+        local offset = self.encounter ~= nil and math.abs(self.encounter.offset or 0) or 0
+        if deviation - offset > RoadDriver.MAX_DEVIATION then
             self:stop("left the road")
             return
         end

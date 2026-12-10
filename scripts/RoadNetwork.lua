@@ -107,7 +107,9 @@ end
 
 
 function RoadNetwork:build()
+    local startTime = getTimeSec()
     self.isBuilt = true
+    self.obstacleMask = RoadNetwork.getObstacleMask()
     self.nodes = {}
     self.edges = {}
     self.edgeKeys = {}
@@ -168,6 +170,8 @@ function RoadNetwork:build()
         #splines, totalLength / 1000, #self.nodes, spacing, math.floor(stats.mainNodes * 100 / #self.nodes + 0.5), stats.turns, stats.junctions, stats.detours, stats.blockedJunctions))
     print(string.format("[LivingRoads] Lanes: %d two-lane, %d single-lane, %d one-way, %d with maxWidth, %d segments tighter than 8 m",
         stats.doubleLane, stats.singleLane, stats.unknownLane, stats.withMaxWidth, stats.tightSegments))
+    print(string.format("[LivingRoads] Built in %.0f ms: %d lane probes, %d lanes cut, %d of %d ground cells with posts or walls",
+        (getTimeSec() - startTime) * 1000, stats.laneProbes or 0, stats.blockedLanes or 0, stats.obstructedCells or 0, stats.cellProbes or 0))
 
     return true
 end

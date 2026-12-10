@@ -8,6 +8,9 @@ RoadVehicleProfile.CLASSES = {
     {name = "oversize", maxWidth = math.huge, maxLength = math.huge, maxSpeed = 25, lateralAcceleration = 1.0}
 }
 RoadVehicleProfile.DEFAULT_TURN_RADIUS = 6
+-- the radius worked out from the steering angle is not what a tractor gets round with a load
+-- behind it: tyres push on and it cannot back up to try again, about 1.75 times was seen
+RoadVehicleProfile.TRAILER_RADIUS_FACTOR = 1.6
 
 
 function RoadVehicleProfile.new(vehicle)
@@ -62,6 +65,10 @@ function RoadVehicleProfile.newFromUnits(units, turnRadius, width, length)
 
     -- anything rolling behind the tractor rules out reversing
     self.hasTrailer = #units > 1
+    if self.hasTrailer then
+        turnRadius = turnRadius * RoadVehicleProfile.TRAILER_RADIUS_FACTOR
+        self.turnRadius = turnRadius
+    end
 
     -- on the tightest circle the tractor may drive, the last axle turns on the spot: going
     -- back link by link, the hitch lies one drawbar out and the axle before it inside that

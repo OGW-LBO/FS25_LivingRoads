@@ -200,6 +200,12 @@ function TrafficSpawnPlaces:getRoadPlace(network, index)
         return nil
     end
 
+    -- the drive has to start on the main network, as the routing will see it from there
+    local segmentIndex = network:getStartSegment(node.x, node.z, outX, outZ)
+    if segmentIndex == nil or not network.mainNetwork[segmentIndex] or not network.mainNetwork[nodes[segmentIndex].nextNode] then
+        return nil
+    end
+
     local ry = math.atan2(outX, outZ)
     local y = self:getHeight(node.x, node.z)
     if not self:getIsFree(node.x, y, node.z, ry) then
