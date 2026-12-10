@@ -9,6 +9,8 @@ RoadNetwork.CURVE_STEP = 4
 RoadNetwork.CURVE_WINDOW = 3
 RoadNetwork.JOIN_DISTANCE = 10
 RoadNetwork.JOIN_SEGMENT_DISTANCE = 10
+RoadNetwork.GAP_DISTANCE = 30
+RoadNetwork.GAP_DOT = 0.95
 RoadNetwork.JOIN_COST = 5
 RoadNetwork.UTURN_COST = 500
 RoadNetwork.TURN_COST = 20
@@ -56,10 +58,20 @@ local function distanceToSegment(px, pz, ax, az, bx, bz)
 end
 
 
--- extra cost in metres for changing direction from one spline to another, so a route
--- does not cut through a piece of a branching road and back
-local function getTurnCost(dirX, dirZ, otherX, otherZ)
-    return RoadNetwork.TURN_COST * math.acos(math.clamp(dirX * otherX + dirZ * otherZ, -1, 1))
+-- extra cost in metres for the direction changes of a join: into the connecting line and
+-- out of it again, so a route does not cut into a branching road and back
+local function getTurnCost(dirX, dirZ, fromX, fromZ, toX, toZ, otherX, otherZ)
+    local dx, dz = toX - fromX, toZ - fromZ
+    local length = MathUtil.vector2Length(dx, dz)
+    if length < 0.5 then
+        return RoadNetwork.TURN_COST * math.acos(math.clamp(dirX * otherX + dirZ * otherZ, -1, 1))
+    end
+
+    dx, dz = dx / length, dz / length
+    local angleIn = math.acos(math.clamp(dirX * dx + dirZ * dz, -1, 1))
+    local angleOut = math.acos(math.clamp(dx * otherX + dz * otherZ, -1, 1))
+
+    return RoadNetwork.TURN_COST * (angleIn + angleOut)
 end
 
 
@@ -296,7 +308,7 @@ function RoadNetwork:connectSplines(joinDistance)
     local nodes = self.nodes
 
     for i, a in ipairs(nodes) do
-        self:forEachNodeNear(a.x, a.z, self.cellSize, function(j, b)
+        self:forEachNodeNear(a.x, a.z, math.max(self.cellSize, RoadNetwork.GAP_DISTANCE), function(j, b)
             if j == i or b.splineIndex == a.splineIndex then
                 return
             end
@@ -309,8 +321,16 @@ function RoadNetwork:connectSplines(joinDistance)
             if isUTurn then
                 self:addEdge(i, j, distance + RoadNetwork.UTURN_COST, RoadNetwork.EDGE_UTURN)
             elseif sameDirection then
-                if distance <= joinDistance then
-                    local cost = distance + RoadNetwork.JOIN_COST + getTurnCost(a.dirX, a.dirZ, b.dirX, b.dirZ)
+                -- a road split into two splines often leaves a gap at a junction, the end of
+                -- one lane is bridged to a lane that continues in line with it
+                local isGap = false
+                if a.nextNode == nil and distance > joinDistance and distance <= RoadNetwork.GAP_DISTANCE then
+                    local dx, dz = (b.x - a.x) / distance, (b.z - a.z) / distance
+                    isGap = a.dirX * dx + a.dirZ * dz > RoadNetwork.GAP_DOT and dx * b.dirX + dz * b.dirZ > RoadNetwork.GAP_DOT
+                end
+
+                if distance <= joinDistance or isGap then
+                    local cost = distance + RoadNetwork.JOIN_COST + getTurnCost(a.dirX, a.dirZ, a.x, a.z, b.x, b.z, b.dirX, b.dirZ)
                     self:addEdge(i, j, cost, RoadNetwork.EDGE_JOIN)
                 end
 
@@ -324,7 +344,7 @@ function RoadNetwork:connectSplines(joinDistance)
                         local rest = (1 - f) * segmentLength
                         local cost = segmentDistance + rest + RoadNetwork.JOIN_COST
                         if segmentLength > 0.01 then
-                            cost = cost + getTurnCost(a.dirX, a.dirZ, (c.x - b.x) / segmentLength, (c.z - b.z) / segmentLength)
+                            cost = cost + getTurnCost(a.dirX, a.dirZ, a.x, a.z, footX, footZ, (c.x - b.x) / segmentLength, (c.z - b.z) / segmentLength)
                         end
                         self:addEdge(i, n, cost, RoadNetwork.EDGE_SEGMENT, footX, footZ, b.t + (c.t - b.t) * f)
                     end
