@@ -16,7 +16,8 @@ RoadNetwork.TWIN_DOT = -0.7
 RoadNetwork.TWIN_MAX_DISTANCE = 9
 RoadNetwork.TWIN_SAME_LINE = 1.5
 RoadNetwork.DEFAULT_WIDTH = 4
-RoadNetwork.START_DISTANCE = 30
+RoadNetwork.START_DISTANCE = 20
+RoadNetwork.START_DOT = 0.8
 RoadNetwork.TARGET_DISTANCE = 60
 RoadNetwork.SEARCH_LIMIT = 6000
 RoadNetwork.SEARCH_LIMIT_PER_NODE = 4
@@ -454,28 +455,31 @@ function RoadNetwork:getNearestNode(x, z, maxDistance)
 end
 
 
--- start on the lane the vehicle is facing, preferably not behind it
-function RoadNetwork:getStartNode(x, z, dirX, dirZ)
-    local bestIndex, bestScore = nil, math.huge
-    self:forEachNodeNear(x, z, RoadNetwork.START_DISTANCE, function(index, node)
-        if node.dirX * dirX + node.dirZ * dirZ < 0.5 then
+-- The path starts beside the vehicle on the segment it is facing, not at the nearest node:
+-- at a fork that node may well belong to the branching road.
+function RoadNetwork:getStartSegment(x, z, dirX, dirZ)
+    local nodes = self.nodes
+    local bestIndex, bestDistance, bestF = nil, RoadNetwork.START_DISTANCE, 0
+
+    self:forEachNodeNear(x, z, RoadNetwork.START_DISTANCE + self.spacing, function(index, a)
+        if a.nextNode == nil then
             return
         end
 
-        local dx, dz = node.x - x, node.z - z
-        local distance = MathUtil.vector2Length(dx, dz)
-        if distance > RoadNetwork.START_DISTANCE then
+        local b = nodes[a.nextNode]
+        local sx, sz = b.x - a.x, b.z - a.z
+        local length = MathUtil.vector2Length(sx, sz)
+        if length < 0.01 or (sx * dirX + sz * dirZ) / length < RoadNetwork.START_DOT then
             return
         end
 
-        local behind = math.max(0, -(dx * dirX + dz * dirZ))
-        local score = distance + behind * 2
-        if score < bestScore then
-            bestIndex, bestScore = index, score
+        local distance, f = distanceToSegment(x, z, a.x, a.z, b.x, b.z)
+        if distance < bestDistance then
+            bestIndex, bestDistance, bestF = index, distance, f
         end
     end)
 
-    return bestIndex
+    return bestIndex, bestF, bestDistance
 end
 
 
@@ -586,19 +590,26 @@ function RoadNetwork:findPath(startX, startZ, dirX, dirZ, targetX, targetZ, prof
         return nil, "no road network"
     end
 
-    local fromIndex = self:getStartNode(startX, startZ, dirX, dirZ)
-    if fromIndex == nil then
+    local segmentIndex, f, startDistance = self:getStartSegment(startX, startZ, dirX, dirZ)
+    if segmentIndex == nil then
         return nil, "no road ahead of the vehicle"
     end
+
+    local a = self.nodes[segmentIndex]
+    local fromIndex = a.nextNode
+    local b = self.nodes[fromIndex]
+    local start = {
+        spline = a.spline,
+        t = a.t + (b.t - a.t) * f,
+        x = a.x + (b.x - a.x) * f,
+        y = a.y + (b.y - a.y) * f,
+        z = a.z + (b.z - a.z) * f
+    }
 
     local toIndex = self:getNearestNode(targetX, targetZ, RoadNetwork.TARGET_DISTANCE)
     if toIndex == nil then
         return nil, "no road near the target"
     end
-    if toIndex == fromIndex then
-        return nil, "already at the target"
-    end
-
     local route, edges = self:searchRoute(fromIndex, toIndex, not ignoreProfile and profile or nil)
     if route == nil then
         if not ignoreProfile and self:searchRoute(fromIndex, toIndex, nil) ~= nil then
@@ -607,17 +618,16 @@ function RoadNetwork:findPath(startX, startZ, dirX, dirZ, targetX, targetZ, prof
         return nil, "target not connected"
     end
 
-    local path, reason = self:createPath(route, edges, profile)
+    local path, reason = self:createPath(route, edges, profile, start)
     if path ~= nil then
-        local first = self.nodes[fromIndex]
-        path.startDistance = MathUtil.vector2Length(first.x - startX, first.z - startZ)
+        path.startDistance = startDistance
     end
 
     return path, reason
 end
 
 
-function RoadNetwork:createPath(route, edges, profile)
+function RoadNetwork:createPath(route, edges, profile, start)
     local nodes = self.nodes
     local path = {x = {}, y = {}, z = {}, node = {}, numNodes = #route, numJoins = 0, numUTurns = 0}
 
@@ -646,6 +656,10 @@ function RoadNetwork:createPath(route, edges, profile)
     end
 
     local first = nodes[route[1]]
+    if start ~= nil then
+        add(start.x, start.y, start.z, route[1])
+        addSpline(start.spline, start.t, first.t, route[1])
+    end
     add(first.x, first.y, first.z, route[1])
 
     for k = 2, #route do
