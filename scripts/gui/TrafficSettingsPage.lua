@@ -5,6 +5,8 @@ TrafficSettingsPage = {}
 
 TrafficSettingsPage.NAME = "LivingRoadsSettingsPage"
 TrafficSettingsPage.XML_FILENAME = "gui/LivingRoadsSettingsPage.xml"
+TrafficSettingsPage.HELP_ICONS = "help/hilfe_icons.xml"
+TrafficSettingsPage.HELP_ICONS_NAME = "livingRoadsHelp"
 
 TrafficSettingsPage.instance = nil
 
@@ -45,7 +47,22 @@ end
 
 -- The menu can outlive a savegame, a page added before is still in it.
 -- Returns the page, nil if the settings page of the game is not there.
+-- The page list of ESC > Help takes its symbols by slice id (iconSliceId in the modDesc), so the
+-- atlas has to be known to the overlay manager before the help is opened.
+local function registerHelpIcons()
+    local manager = g_overlayManager
+    if manager == nil or manager.addTextureConfigFile == nil then
+        return
+    end
+    if manager.textureConfigs ~= nil and manager.textureConfigs[TrafficSettingsPage.HELP_ICONS_NAME] ~= nil then
+        return
+    end
+    manager:addTextureConfigFile(modDirectory .. TrafficSettingsPage.HELP_ICONS, TrafficSettingsPage.HELP_ICONS_NAME)
+end
+
+
 function TrafficSettingsPage.install()
+    registerHelpIcons()
     local frame = getSettingsFrame()
     if frame == nil or getClass() == nil then
         print("[LivingRoads] Settings page of the game not found, the settings stay in lrSettings")

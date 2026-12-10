@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="113">
     <author>OGW</author>
-    <version>2.0.0.27</version>
+    <version>2.0.0.28</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -55,7 +55,7 @@ github.com/OGW-LBO/FS25_LivingRoads
     </inputBinding>
     <helpLines>
         <category title="$l10n_NF_help_title">
-            <page id="livingRoads_overview" title="$l10n_NF_help_page_overview" iconFilename="help/symbol_ueberblick.dds">
+            <page id="livingRoads_overview" title="$l10n_NF_help_page_overview" iconSliceId="livingRoadsHelp.ueberblick">
                 <paragraph>
                     <title text="$l10n_NF_help_page_overview"/>
                     <image filename="help/hilfe_ueberblick.dds" size="512 512" uvs="0px 0px 512px 256px" aspectRatio="0.5"/>
@@ -68,7 +68,7 @@ github.com/OGW-LBO/FS25_LivingRoads
                     <text text="$l10n_NF_help_overview_text3"/>
                 </paragraph>
             </page>
-            <page id="livingRoads_traffic" title="$l10n_NF_help_page_traffic" iconFilename="help/symbol_verkehr.dds">
+            <page id="livingRoads_traffic" title="$l10n_NF_help_page_traffic" iconSliceId="livingRoadsHelp.verkehr">
                 <paragraph>
                     <title text="$l10n_NF_help_page_traffic"/>
                     <image filename="help/hilfe_verkehr.dds" size="512 512" uvs="0px 0px 512px 256px" aspectRatio="0.5"/>
@@ -81,7 +81,7 @@ github.com/OGW-LBO/FS25_LivingRoads
                     <text text="$l10n_NF_help_traffic_text3"/>
                 </paragraph>
             </page>
-            <page id="livingRoads_waypoints" title="$l10n_NF_help_page_waypoints" iconFilename="help/symbol_wegpunkte.dds">
+            <page id="livingRoads_waypoints" title="$l10n_NF_help_page_waypoints" iconSliceId="livingRoadsHelp.wegpunkte">
                 <paragraph>
                     <title text="$l10n_NF_help_page_waypoints"/>
                     <image filename="help/hilfe_wegpunkte.dds" size="512 512" uvs="0px 0px 512px 256px" aspectRatio="0.5"/>
@@ -97,7 +97,7 @@ github.com/OGW-LBO/FS25_LivingRoads
                     <text text="$l10n_NF_help_waypoints_text4"/>
                 </paragraph>
             </page>
-            <page id="livingRoads_settings" title="$l10n_NF_help_page_settings" iconFilename="help/symbol_einstellungen.dds">
+            <page id="livingRoads_settings" title="$l10n_NF_help_page_settings" iconSliceId="livingRoadsHelp.einstellungen">
                 <paragraph>
                     <title text="$l10n_NF_help_page_settings"/>
                     <image filename="help/hilfe_einstellungen.dds" size="512 512" uvs="0px 0px 512px 256px" aspectRatio="0.5"/>
@@ -110,7 +110,7 @@ github.com/OGW-LBO/FS25_LivingRoads
                     <text text="$l10n_NF_help_settings_text3"/>
                 </paragraph>
             </page>
-            <page id="livingRoads_keys" title="$l10n_NF_help_page_keys" iconFilename="help/symbol_tasten.dds">
+            <page id="livingRoads_keys" title="$l10n_NF_help_page_keys" iconSliceId="livingRoadsHelp.tasten">
                 <paragraph>
                     <title text="$l10n_NF_help_page_keys"/>
                     <image filename="help/hilfe_tasten.dds" size="512 512" uvs="0px 0px 512px 256px" aspectRatio="0.5"/>
