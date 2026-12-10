@@ -8,9 +8,12 @@ TrafficPool.STATE_PARKED = 11
 TrafficPool.CHECK_INTERVAL = 1000
 TrafficPool.TIPPED_UP_Y = 0.5
 TrafficPool.TIPPED_TIME = 4000
--- a drive that waits on purpose is not stuck for the driver, so the pool watches the distance
-TrafficPool.STUCK_TIME = 240000
+-- a drive that waits on purpose is not stuck for the driver, so the pool watches the progress
+-- along the path: going to and fro is no progress, a planned reverse leg still counts up
+TrafficPool.STUCK_TIME = 120000
 TrafficPool.STUCK_DISTANCE = 3
+-- with fewer waypoints than this every drive would end at the same few places
+TrafficPool.MIN_WAYPOINT_TARGETS = 5
 TrafficPool.TARGET_MIN_DISTANCE = 150
 TrafficPool.ROAD_TARGET_MIN_DISTANCE = 300
 TrafficPool.ROAD_TARGET_MAX_DISTANCE = 1500
@@ -133,8 +136,8 @@ function TrafficPool:getTargets(x, z)
         end
     end
 
-    -- without waypoints any place of the main network will do
-    if #targets == 0 then
+    -- with few waypoints places of the main network are mixed in
+    if #targets < TrafficPool.MIN_WAYPOINT_TARGETS then
         local network = LivingRoads.roadNetwork
         for _ = 1, TrafficPool.ROAD_TARGET_CHECKS do
             local index = math.random(#network.nodes)
@@ -243,9 +246,9 @@ end
 
 
 function TrafficPool:getIsStuck(rig)
-    local x, _, z = getWorldTranslation(rig.tractor.rootNode)
-    if rig.movedTime == nil or MathUtil.vector2Length(x - rig.movedX, z - rig.movedZ) > TrafficPool.STUCK_DISTANCE then
-        rig.movedX, rig.movedZ, rig.movedTime = x, z, g_time
+    local pathS = rig.driver.pathS or 0
+    if rig.movedTime == nil or pathS > rig.bestPathS + TrafficPool.STUCK_DISTANCE then
+        rig.bestPathS, rig.movedTime = pathS, g_time
         return false
     end
 
@@ -276,7 +279,7 @@ function TrafficPool:update(dt)
             elseif isCheckDue and self:getIsTipped(rig) then
                 self:removeRig(rig, "tipped over")
             elseif isCheckDue and state == TrafficPool.STATE_DRIVING and self:getIsStuck(rig) then
-                self:removeRig(rig, "stuck for 4 minutes")
+                self:removeRig(rig, "no progress for 2 minutes")
             elseif state == TrafficPool.STATE_DRIVING and rig.driver:getIsFinished() then
                 self:onDriveFinished(rig)
             end

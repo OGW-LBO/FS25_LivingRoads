@@ -205,8 +205,14 @@ function RoadEncounter:plan(path, s, index, speed)
     local partner = self:findOncoming(path, s, index, range)
     local other = partner ~= nil and partner.driver ~= nil and partner.driver.encounter or nil
     local ownVehicle = self.driver.vehicle
-    if partner == nil or (self.roleVehicle ~= nil and partner.vehicle ~= self.roleVehicle)
-        or (self.role ~= nil and other ~= nil and other.roleVehicle ~= ownVehicle) then
+    if self.role ~= nil and (partner == nil or partner.vehicle ~= self.roleVehicle) then
+        local agreed = self:getAgreedPartner()
+        if agreed ~= nil then
+            self:planAgreed(s, agreed)
+            return
+        end
+        self:clearRole()
+    elseif partner == nil or (self.role ~= nil and other ~= nil and other.roleVehicle ~= ownVehicle) then
         self:clearRole()
     end
 

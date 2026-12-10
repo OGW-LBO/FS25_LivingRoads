@@ -4,7 +4,8 @@ TrafficSpawnPlaces = {}
 local TrafficSpawnPlaces_mt = Class(TrafficSpawnPlaces)
 
 TrafficSpawnPlaces.RESERVE_TIME = 45000
-TrafficSpawnPlaces.RESERVE_DISTANCE = 30
+-- no new combination near one that drives or was just loaded, they would start head on
+TrafficSpawnPlaces.RESERVE_DISTANCE = 80
 TrafficSpawnPlaces.STRAIGHT_DOT = 0.97
 TrafficSpawnPlaces.MAX_ROAD_CHECKS = 80
 TrafficSpawnPlaces.PLAYER_DISTANCE = 30
@@ -117,6 +118,20 @@ local function shuffle(list)
 end
 
 
+function TrafficSpawnPlaces.getIsNearTraffic(x, z)
+    for vehicle in pairs(LivingRoads.drivers) do
+        if not vehicle.isDeleted then
+            local vehicleX, _, vehicleZ = getWorldTranslation(vehicle.rootNode)
+            if MathUtil.vector2Length(vehicleX - x, vehicleZ - z) < TrafficSpawnPlaces.RESERVE_DISTANCE then
+                return true
+            end
+        end
+    end
+
+    return false
+end
+
+
 -- the lane nodes near a spawn point that run the way it points, nearest first
 function TrafficSpawnPlaces.getSpawnPointNodes(network, waypoint)
     local dirX, dirZ = math.sin(waypoint.ry), math.cos(waypoint.ry)
@@ -180,7 +195,8 @@ function TrafficSpawnPlaces:getRoadPlace(network, index)
     if inX * outX + inZ * outZ < TrafficSpawnPlaces.STRAIGHT_DOT then
         return nil
     end
-    if self:getIsReserved(node.x, node.z) or TrafficSpawnPlaces.getIsNearPlayer(node.x, node.z) then
+    if self:getIsReserved(node.x, node.z) or TrafficSpawnPlaces.getIsNearPlayer(node.x, node.z)
+        or TrafficSpawnPlaces.getIsNearTraffic(node.x, node.z) then
         return nil
     end
 
