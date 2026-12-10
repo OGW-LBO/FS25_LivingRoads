@@ -207,7 +207,7 @@ function RoadDriver:updateDriving(dt)
     else
         self.encounter.offset = 0
     end
-    if self.encounter.role == RoadEncounter.ROLE_WAIT or self.encounter.role == RoadEncounter.ROLE_BACK then
+    if self.encounter.role ~= nil and self.encounter.role ~= RoadEncounter.ROLE_BLOCKED then
         self.progressTime = g_time
     end
     if pass.backS ~= nil then

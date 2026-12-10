@@ -8,6 +8,7 @@ local RoadYield_mt = Class(RoadYield)
 
 RoadYield.STATION_STEP = 2
 RoadYield.SPOT_MARGIN = 3
+RoadYield.SHIFT_LENGTH = 8
 RoadYield.BACK_DISTANCE = 30
 RoadYield.BACK_LOOK_AHEAD = 4
 RoadYield.BACK_SPEED = 5
@@ -103,13 +104,14 @@ end
 
 
 -- the first place between fromS and toS where the whole combination can stand with room for
--- a vehicle of otherWidth beside it; the front of the vehicle at the returned position
+-- a vehicle of otherWidth beside it, with a few metres before it to move over; the front of
+-- the vehicle at the returned position
 function RoadYield:findSpot(fromS, toS, otherWidth, isBackwards)
     local profile = self.driver.profile
     local needed = profile.width + otherWidth + RoadEncounter.GAP
-    local stations = self:getStations(fromS - profile.length, toS + RoadYield.SPOT_MARGIN)
+    local stations = self:getStations(fromS - profile.length - RoadYield.SHIFT_LENGTH, toS + RoadYield.SPOT_MARGIN)
     local step = RoadYield.STATION_STEP
-    local stationsBack = math.ceil(profile.length / step)
+    local stationsBack = math.ceil((profile.length + RoadYield.SHIFT_LENGTH) / step)
     local stationsAhead = math.ceil(RoadYield.SPOT_MARGIN / step)
 
     local first, last, direction = 1, #stations, 1

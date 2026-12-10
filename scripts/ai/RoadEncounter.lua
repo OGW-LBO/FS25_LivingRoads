@@ -22,6 +22,7 @@ RoadEncounter.MOVING_SPEED = 2
 RoadEncounter.ROLE_WAIT = 1
 RoadEncounter.ROLE_BACK = 2
 RoadEncounter.ROLE_BLOCKED = 3
+RoadEncounter.ROLE_PASS = 4
 
 
 function RoadEncounter.new(driver)
@@ -39,6 +40,7 @@ function RoadEncounter.new(driver)
     self.vergeRoom = math.huge
     self.sizes = {}
     self.result = {offset = 0}
+    self.holdS = nil
     self:clearRole()
 
     return self
@@ -51,7 +53,6 @@ function RoadEncounter:clearRole()
     self.roleOffset = 0
     self.stopS = nil
     self.backS = nil
-    self.spotDistance = math.huge
 end
 
 
@@ -154,7 +155,6 @@ function RoadEncounter:findOncoming(path, s, index, range)
     return best
 end
 
-
 -- how far to the right the vehicle should be, the speed it may pass with, where it has to
 -- stop or back up to, and the vehicle the obstacle scanner may leave out
 function RoadEncounter:update(dt, path, s, index, speed)
@@ -170,11 +170,17 @@ function RoadEncounter:update(dt, path, s, index, speed)
     local result = self.result
     result.offset = self.offset
     result.speed = self.speed
-    result.stopS = self.stopS
+    result.stopS = self.stopS or self.holdS
     result.backS = self.backS
     result.ignore = nil
-    if self.partner ~= nil and self.partner.driver ~= nil and not self.isTight then
-        result.ignore = self.partner.vehicle
+    local partner = self.partner
+    if partner ~= nil and partner.driver ~= nil then
+        -- the waiting one may ignore the other as long as that one holds back as agreed
+        local other = partner.driver.encounter
+        local isHeldBack = self.role == RoadEncounter.ROLE_WAIT and other.holdS ~= nil and partner.driver.pathS <= other.holdS + 0.5
+        if not self.isTight or isHeldBack then
+            result.ignore = partner.vehicle
+        end
     end
 
     return result
@@ -183,8 +189,14 @@ end
 
 function RoadEncounter:plan(path, s, index, speed)
     local range = math.clamp(RoadEncounter.RANGE_MIN + RoadEncounter.RANGE_TIME * 2 * speed, RoadEncounter.RANGE_MIN, RoadEncounter.RANGE_MAX)
+    if self.role ~= nil then
+        range = RoadEncounter.RANGE_MAX
+    end
     local partner = self:findOncoming(path, s, index, range)
-    if partner == nil or (self.roleVehicle ~= nil and partner.vehicle ~= self.roleVehicle) then
+    local other = partner ~= nil and partner.driver ~= nil and partner.driver.encounter or nil
+    local ownVehicle = self.driver.vehicle
+    if partner == nil or (self.roleVehicle ~= nil and partner.vehicle ~= self.roleVehicle)
+        or (self.role ~= nil and other ~= nil and other.roleVehicle ~= ownVehicle) then
         self:clearRole()
     end
 
@@ -192,6 +204,7 @@ function RoadEncounter:plan(path, s, index, speed)
     self.isTight = false
     self.usesVerge = false
     self.speed = nil
+    self.holdS = nil
     self.targetOffset = 0
     if partner == nil then
         self.roadRoom, self.vergeRoom = math.huge, math.huge
@@ -199,7 +212,6 @@ function RoadEncounter:plan(path, s, index, speed)
     end
 
     -- the other one as it was before it moved over, its own shift goes to our left
-    local other = partner.driver ~= nil and partner.driver.encounter or nil
     local need = partner.separation + partner.lateral + (other ~= nil and other.offset or 0)
     if need <= 0 and self.role == nil then
         return
@@ -214,106 +226,153 @@ function RoadEncounter:plan(path, s, index, speed)
     end
     self.roadRoom, self.vergeRoom = self.yield:getRoom(fromS, partnerS + partner.length)
 
-    -- both waiting for each other: the one with the higher node goes
-    if self.role == RoadEncounter.ROLE_WAIT and other ~= nil and other.role == RoadEncounter.ROLE_WAIT
-        and self.driver.vehicle.rootNode > partner.vehicle.rootNode then
-        self:clearRole()
-    end
-    -- on the way to the waiting place only as far over as the road allows until there, backing
-    -- up straight and moving over once there
-    if self.role ~= nil then
-        self.targetOffset = self.roleOffset
-        self.speed = RoadEncounter.VERGE_SPEED
-        self.isTight = true
-        if self.role == RoadEncounter.ROLE_WAIT and s < self.stopS - 1 then
-            local _, verge = self.yield:getRoom(s, self.stopS)
-            self.targetOffset = math.min(self.roleOffset, verge)
-        elseif self.role == RoadEncounter.ROLE_BACK and s > self.backS + 1 then
-            self.targetOffset = 0
-        end
+    if self.role ~= nil and self.role ~= RoadEncounter.ROLE_PASS then
+        self:planMakingWay(s)
         return
     end
 
     -- each takes half, more where the other has not got the room
     local share = need
-    local otherMakesWay = other ~= nil and (other.role == RoadEncounter.ROLE_WAIT or other.role == RoadEncounter.ROLE_BACK)
-    if otherMakesWay then
+    if self.role == RoadEncounter.ROLE_PASS then
         share = math.max(0, need - other.roleOffset)
     elseif other ~= nil then
         share = math.max(need * 0.5, need - other.vergeRoom)
     end
+    self.targetOffset = math.min(share, self.vergeRoom)
+    self.usesVerge = share > self.roadRoom
+    self.isTight = share > self.vergeRoom
 
-    self.speed = RoadEncounter.PASS_SPEED
-    if share <= self.roadRoom then
-        self.targetOffset = share
-    elseif share <= self.vergeRoom then
-        self.targetOffset = share
-        self.usesVerge = true
-    else
-        self.targetOffset = self.vergeRoom
-        self.isTight = true
-        if not otherMakesWay then
-            self:chooseRole(s, partner, other)
+    if self.isTight and self.role == nil then
+        self:decide(s, partner, other)
+        if self.role ~= RoadEncounter.ROLE_PASS then
+            self:planMakingWay(s)
+            return
         end
     end
 
-    if self.usesVerge or self.isTight or (other ~= nil and (other.usesVerge or other.isTight)) then
+    -- passing one that makes way: hold back until it stands where it was sent to
+    if self.role == RoadEncounter.ROLE_PASS and not other:getIsInPlace() then
+        self.isTight = true
+        if other.role == RoadEncounter.ROLE_WAIT then
+            local spotS = partnerS - (other.stopS - other.driver.pathS)
+            self.holdS = spotS - RoadDriver.STOP_GAP - RoadYield.SPOT_MARGIN
+        end
+    end
+
+    self.speed = RoadEncounter.PASS_SPEED
+    if self.usesVerge or self.isTight or self.role ~= nil or (other ~= nil and (other.usesVerge or other.isTight)) then
         self.speed = RoadEncounter.VERGE_SPEED
     end
 end
 
 
--- too narrow to pass here: wait at a wider place ahead, back up to one, or give up
-function RoadEncounter:chooseRole(s, partner, other)
-    local path = self.driver.path
-    local profile = self.driver.profile
-    local ownNode, otherNode = self.driver.vehicle.rootNode, partner.vehicle.rootNode
-    local toS = path.s[partner.index] - 2 * RoadYield.SPOT_MARGIN
-
-    local spotS, spotVerge = self.yield:findSpot(s, toS, partner.width, false)
-    self.spotDistance = spotS ~= nil and spotS - s or math.huge
-
-    local isWaiting = false
-    if spotS ~= nil then
-        local otherDistance = other ~= nil and other.spotDistance or math.huge
-        isWaiting = self.spotDistance < otherDistance or (self.spotDistance == otherDistance and ownNode < otherNode)
+-- waiting, backing up or stuck: over to the right as far as the place the vehicle is at allows,
+-- the waiting place itself was checked to be wide enough
+function RoadEncounter:planMakingWay(s)
+    local shift = RoadYield.SHIFT_LENGTH
+    local verge = self.vergeRoom
+    if self.role == RoadEncounter.ROLE_WAIT then
+        _, verge = self.yield:getRoom(s, math.min(s + shift, self.stopS))
+    elseif self.role == RoadEncounter.ROLE_BACK then
+        _, verge = self.yield:getRoom(math.max(s - shift, self.backS), s)
     end
-    if isWaiting then
-        self:setRole(RoadEncounter.ROLE_WAIT, partner, spotVerge)
-        self.stopS = spotS
-        return
-    end
-    if other ~= nil and other.spotDistance < math.huge then
-        return
-    end
-
-    -- nowhere to wait ahead: a tractor without trailer backs up, of two the lower node
-    local otherBacks = other ~= nil and not other.driver.profile.hasTrailer and other.driver.vehicle.rootNode < ownNode
-    if not profile.hasTrailer and not otherBacks then
-        local backS, backVerge = self.yield:findSpot(math.max(path.s[1] + profile.length, s - RoadYield.BACK_DISTANCE), s, partner.width, true)
-        if backS ~= nil then
-            self:setRole(RoadEncounter.ROLE_BACK, partner, backVerge)
-            self.backS = backS
-            return
-        end
-    end
-
-    if other == nil or (other.role ~= RoadEncounter.ROLE_BACK and not otherBacks) then
-        self:setRole(RoadEncounter.ROLE_BLOCKED, partner, self.vergeRoom)
-        local x, z = path.x[partner.index], path.z[partner.index]
-        print(string.format("[LivingRoads] %s and %s cannot pass each other at %.0f %.0f, no wider place near", self.driver.vehicle:getName(),
-            partner.vehicle:getName(), x, z))
-    end
+    self.targetOffset = math.min(self.roleOffset, verge)
+    self.speed = RoadEncounter.VERGE_SPEED
+    self.isTight = true
 end
 
 
-function RoadEncounter:setRole(role, partner, offset)
-    self.role = role
-    self.roleVehicle = partner.vehicle
-    self.roleOffset = offset
+function RoadEncounter:getIsInPlace()
+    local s = self.driver.pathS
+    local isShifted = self.offset >= self.roleOffset - 0.2
+    if self.role == RoadEncounter.ROLE_WAIT then
+        return isShifted and s >= self.stopS - 2
+    elseif self.role == RoadEncounter.ROLE_BACK then
+        return isShifted and s <= self.backS + 1
+    end
 
-    if LivingRoads.debug then
-        local names = {"waits", "backs up", "is stuck"}
-        print(string.format("[LivingRoads] %s %s for %s, %.1f m to the right", self.driver.vehicle:getName(), names[role], partner.vehicle:getName(), offset))
+    return false
+end
+
+
+-- too narrow to pass: one of the two decides for both. The one with the nearer wider place
+-- waits there, else a tractor without trailer backs up to one, else both stay where they are.
+function RoadEncounter:decide(s, partner, other)
+    local ownVehicle = self.driver.vehicle
+    local margin = RoadDriver.STOP_GAP + 2 * RoadYield.SPOT_MARGIN
+    local spotS, spotVerge = self.yield:findSpot(s, s + partner.distance - margin, partner.width, false)
+    local ownDistance = spotS ~= nil and spotS - s or math.huge
+
+    local otherS, otherSpot, otherVerge
+    local otherDistance = math.huge
+    if other ~= nil then
+        otherS = other.driver.pathS
+        otherSpot, otherVerge = other.yield:findSpot(otherS, otherS + partner.distance - margin, self.driver.profile.width, false)
+        otherDistance = otherSpot ~= nil and otherSpot - otherS or math.huge
+    end
+
+    if ownDistance < math.huge or otherDistance < math.huge then
+        if ownDistance < otherDistance or (ownDistance == otherDistance and ownVehicle.rootNode < partner.vehicle.rootNode) then
+            self:setRole(RoadEncounter.ROLE_WAIT, partner.vehicle, spotVerge, spotS)
+            if other ~= nil then
+                other:setRole(RoadEncounter.ROLE_PASS, ownVehicle, 0)
+            end
+        else
+            other:setRole(RoadEncounter.ROLE_WAIT, ownVehicle, otherVerge, otherSpot)
+            self:setRole(RoadEncounter.ROLE_PASS, partner.vehicle, 0)
+        end
+        return
+    end
+
+    if self:tryBackingUp(s, partner.width, partner.vehicle) then
+        if other ~= nil then
+            other:setRole(RoadEncounter.ROLE_PASS, ownVehicle, 0)
+        end
+        return
+    end
+    if other ~= nil and other:tryBackingUp(otherS, self.driver.profile.width, ownVehicle) then
+        self:setRole(RoadEncounter.ROLE_PASS, partner.vehicle, 0)
+        return
+    end
+
+    self:setRole(RoadEncounter.ROLE_BLOCKED, partner.vehicle, self.vergeRoom)
+    if other ~= nil then
+        local _, otherRoom = other.yield:getRoom(otherS, otherS + partner.distance)
+        other:setRole(RoadEncounter.ROLE_BLOCKED, ownVehicle, otherRoom)
+    end
+    local path = self.driver.path
+    print(string.format("[LivingRoads] %s and %s cannot pass each other at %.0f %.0f, no wider place near", ownVehicle:getName(),
+        partner.vehicle:getName(), path.x[partner.index], path.z[partner.index]))
+end
+
+
+-- only a tractor without trailer backs up, at most BACK_DISTANCE along its own path
+function RoadEncounter:tryBackingUp(s, otherWidth, otherVehicle)
+    local profile = self.driver.profile
+    if profile.hasTrailer then
+        return false
+    end
+
+    local backS, verge = self.yield:findSpot(math.max(profile.length, s - RoadYield.BACK_DISTANCE), s, otherWidth, true)
+    if backS == nil then
+        return false
+    end
+    self:setRole(RoadEncounter.ROLE_BACK, otherVehicle, verge, backS)
+
+    return true
+end
+
+
+function RoadEncounter:setRole(role, vehicle, offset, spotS)
+    local isNew = role ~= self.role or vehicle ~= self.roleVehicle
+    self.role = role
+    self.roleVehicle = vehicle
+    self.roleOffset = offset
+    self.stopS = role == RoadEncounter.ROLE_WAIT and spotS or nil
+    self.backS = role == RoadEncounter.ROLE_BACK and spotS or nil
+
+    if isNew and LivingRoads.debug then
+        local names = {"waits", "backs up", "is stuck", "passes"}
+        print(string.format("[LivingRoads] %s %s for %s, %.1f m to the right", self.driver.vehicle:getName(), names[role], vehicle:getName(), offset))
     end
 end
