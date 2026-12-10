@@ -95,8 +95,8 @@ function LivingRoads:startDrive(vehicle, x, z, ignoreProfile, connection)
 
     self.drivers[vehicle] = RoadDriver.new(vehicle, path, profile)
 
-    local text = string.format("Drive started: %s (%s) from %.0f %.0f to %.0f %.0f, %.0f m over %d nodes, start node %.1f m away, %d joins, %d turns, %d u-turns",
-        vehicle:getName(), profile:toString(), vx, vz, x, z, path.length, path.numNodes, path.startDistance, path.numJoins, path.numTurns, path.numUTurns)
+    local text = string.format("Drive started: %s (%s) from %.0f %.0f to %.0f %.0f, %.0f m over %d nodes, start node %.1f m away, %d joins, %d turns",
+        vehicle:getName(), profile:toString(), vx, vz, x, z, path.length, path.numNodes, path.startDistance, path.numJoins, path.numTurns)
     print("[LivingRoads] " .. text)
 
     return text

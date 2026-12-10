@@ -13,7 +13,6 @@ RoadNetwork.GAP_DISTANCE = 30
 RoadNetwork.GAP_DOT = 0.95
 RoadNetwork.JOIN_COST = 5
 RoadNetwork.JOIN_MIN_REST = 5
-RoadNetwork.UTURN_COST = 500
 RoadNetwork.TURN_COST = 20
 RoadNetwork.TURN_SEARCH_DISTANCE = 40
 RoadNetwork.TURN_MAX_COS = 0.71
@@ -35,15 +34,15 @@ RoadNetwork.SEARCH_LIMIT = 6000
 RoadNetwork.SEARCH_LIMIT_PER_NODE = 4
 RoadNetwork.PATH_STEP = 3
 RoadNetwork.CURVATURE_DISTANCE = 4
-RoadNetwork.CURVE_OFFSET_FACTOR = 0.5
-RoadNetwork.CURVE_OFFSET_MAX = 1.2
+RoadNetwork.CURVE_OFFSET_FACTOR = 1.0
+RoadNetwork.CURVE_OFFSET_MAX = 2.0
+RoadNetwork.TRAILER_CURVE_FACTOR = 0.7
 RoadNetwork.OFFSET_SMOOTHING = 3
 
 RoadNetwork.EDGE_SPLINE = 1
 RoadNetwork.EDGE_JOIN = 2
 RoadNetwork.EDGE_SEGMENT = 3
-RoadNetwork.EDGE_UTURN = 4
-RoadNetwork.EDGE_TURN = 5
+RoadNetwork.EDGE_TURN = 4
 
 RoadNetwork.LANES_UNKNOWN = 0
 RoadNetwork.LANES_SINGLE = 1
@@ -338,13 +337,10 @@ function RoadNetwork:connectSplines(joinDistance)
             end
 
             local distance = MathUtil.vector2Length(b.x - a.x, b.z - a.z)
-            local sameDirection = a.dirX * b.dirX + a.dirZ * b.dirZ > RoadNetwork.OPPOSITE_DOT
-            -- end of one spline on the start of an opposite one: the turning point of a dead end
-            local isUTurn = not sameDirection and a.nextNode == nil and b.prevNode == nil and distance <= joinDistance
 
-            if isUTurn then
-                self:addEdge(i, j, distance + RoadNetwork.UTURN_COST, RoadNetwork.EDGE_UTURN)
-            elseif sameDirection then
+            -- the end of one lane on the start of the opposite one is a hairpin on the spot,
+            -- turning there is left to the turning places
+            if a.dirX * b.dirX + a.dirZ * b.dirZ > RoadNetwork.OPPOSITE_DOT then
                 -- a road split into two splines often leaves a gap at a junction, the end of
                 -- one lane is bridged to a lane that continues in line with it
                 local isGap = false
@@ -817,7 +813,7 @@ end
 function RoadNetwork:createPath(route, edges, profile, start)
     local nodes = self.nodes
     local path = {x = {}, y = {}, z = {}, node = {}, isFixed = {}, isReverse = {}, legs = {{first = 1, isForward = true}},
-        numNodes = #route, numJoins = 0, numUTurns = 0, numTurns = 0}
+        numNodes = #route, numJoins = 0, numTurns = 0}
     local isFixed, isReverse = false, false
 
     local function add(x, y, z, nodeIndex)
@@ -882,8 +878,6 @@ function RoadNetwork:createPath(route, edges, profile, start)
             add(edge.footX, nodeB.y, edge.footZ, b)
             addSpline(nodeB.spline, edge.footT, nodeB.t, b)
             path.numJoins = path.numJoins + 1
-        elseif edge and edge.kind == RoadNetwork.EDGE_UTURN then
-            path.numUTurns = path.numUTurns + 1
         elseif edge and edge.kind == RoadNetwork.EDGE_TURN then
             local geometry = RoadNetwork.getTurnGeometry(edge.turn, profile)
             if geometry == nil then
@@ -1035,7 +1029,11 @@ function RoadNetwork:updatePathSpeeds(path, profile)
         local curvature = math.abs(RoadNetwork.getPathCurvature(path, i))
         local speed = math.min(profile.maxSpeed, RoadNetwork.LANE_MAX_SPEED[node.lanes]) / 3.6
         if curvature > 0.0001 then
-            speed = math.min(speed, math.sqrt(profile.lateralAcceleration / curvature))
+            local lateralAcceleration = profile.lateralAcceleration
+            if profile.hasTrailer then
+                lateralAcceleration = lateralAcceleration * RoadNetwork.TRAILER_CURVE_FACTOR
+            end
+            speed = math.min(speed, math.sqrt(lateralAcceleration / curvature))
         end
         if path.isReverse[i] then
             speed = math.min(speed, RoadNetwork.REVERSE_SPEED / 3.6)
