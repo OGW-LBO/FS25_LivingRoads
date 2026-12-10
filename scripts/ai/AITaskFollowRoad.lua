@@ -64,6 +64,7 @@ function AITaskFollowRoad:start()
         self.result = nil
 
         if self.vehicle == nil or self.path == nil then
+            print(string.format("[LivingRoads] Drive cancelled at start: vehicle %s, path %s", tostring(self.vehicle ~= nil), tostring(self.path ~= nil)))
             self.isFinished = true
             return
         end
@@ -93,6 +94,14 @@ function AITaskFollowRoad:update(dt)
 
     if self.state == AITaskFollowRoad.STATE_PREPARE then
         local isReady, blockingVehicle = self.vehicle:getIsAIReadyToDrive()
+
+        if LivingRoads.debug and g_time > (self.nextTraceTime or 0) then
+            self.nextTraceTime = g_time + AITaskFollowRoad.TRACE_INTERVAL
+            print(string.format("[LivingRoads] trace preparing: ready %s, still preparing %s, blocked by %s, waited %.0f s",
+                tostring(isReady), tostring(self.vehicle:getIsAIPreparingToDrive()),
+                blockingVehicle ~= nil and blockingVehicle:getName() or "-", self.prepareTimer / 1000))
+        end
+
         if isReady then
             self:startDriving()
         elseif not self.vehicle:getIsAIPreparingToDrive() then

@@ -45,6 +45,10 @@ end
 
 function AIJobLivingRoads:stop(aiMessage)
     local vehicle = self.vehicleParameter:getVehicle()
+
+    if self.isServer then
+        print(string.format("[LivingRoads] Job ended: %s", aiMessage ~= nil and ClassUtil.getClassNameByObject(aiMessage) or "no message"))
+    end
     if vehicle ~= nil then
         if self.isServer then
             vehicle:deleteAgent()
