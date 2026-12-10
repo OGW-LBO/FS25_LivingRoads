@@ -27,7 +27,9 @@ end
 
 
 function LivingRoadsDriveEvent:readStream(streamId, connection)
-    self.vehicle = NetworkUtil.readNodeObject(streamId)
+    if streamReadBool(streamId) then
+        self.vehicle = NetworkUtil.readNodeObject(streamId)
+    end
     self.action = streamReadUIntN(streamId, LivingRoadsDriveEvent.SEND_NUM_BITS)
     self.x = streamReadFloat32(streamId)
     self.z = streamReadFloat32(streamId)
@@ -38,7 +40,9 @@ end
 
 
 function LivingRoadsDriveEvent:writeStream(streamId, connection)
-    NetworkUtil.writeNodeObject(streamId, self.vehicle)
+    if streamWriteBool(streamId, self.vehicle ~= nil) then
+        NetworkUtil.writeNodeObject(streamId, self.vehicle)
+    end
     streamWriteUIntN(streamId, self.action, LivingRoadsDriveEvent.SEND_NUM_BITS)
     streamWriteFloat32(streamId, self.x)
     streamWriteFloat32(streamId, self.z)
@@ -47,12 +51,15 @@ end
 
 
 function LivingRoadsDriveEvent:run(connection)
-    if connection:getIsServer() or self.vehicle == nil then
+    if connection:getIsServer() then
         return
     end
 
     local text
     if self.action == LivingRoadsDriveEvent.ACTION_START then
+        if self.vehicle == nil then
+            return
+        end
         text = LivingRoads:startDrive(self.vehicle, self.x, self.z, self.ignoreProfile, connection)
     else
         text = LivingRoads:stopDrive(self.vehicle, connection)

@@ -4,19 +4,17 @@ local modName = g_currentModName
 source(modDirectory .. "scripts/RoadNetwork.lua")
 source(modDirectory .. "scripts/RoadVehicleProfile.lua")
 source(modDirectory .. "scripts/ai/RoadObstacleScanner.lua")
-source(modDirectory .. "scripts/ai/AITaskFollowRoad.lua")
-source(modDirectory .. "scripts/ai/AIJobLivingRoads.lua")
+source(modDirectory .. "scripts/ai/RoadDriver.lua")
 source(modDirectory .. "scripts/events/LivingRoadsDriveEvent.lua")
 
 LivingRoads = {}
 LivingRoads.MOD_NAME = modName
-LivingRoads.JOB_TYPE_NAME = "LIVINGROADS"
 LivingRoads.debug = false
 
 
 function LivingRoads:loadMap(filename)
     self.isServer = g_currentMission:getIsServer()
-    self:registerJobType()
+    self.drivers = {}
 
     if self.isServer then
         self.roadNetwork = RoadNetwork.new()
@@ -26,7 +24,7 @@ function LivingRoads:loadMap(filename)
 
     addConsoleCommand("lrDriveTo", "Drives the current vehicle over the road network to <x> <z> or the marked target [any]", "consoleCommandDriveTo", self)
     addConsoleCommand("lrSetTarget", "Marks the current position as target for lrDriveTo", "consoleCommandSetTarget", self)
-    addConsoleCommand("lrStop", "Stops the Living Roads drive of the current vehicle", "consoleCommandStop", self)
+    addConsoleCommand("lrStop", "Stops the Living Roads drive of the current vehicle, outside a vehicle all drives", "consoleCommandStop", self)
 end
 
 
@@ -40,33 +38,24 @@ function LivingRoads:deleteMap()
     end
 
     self.roadNetwork = nil
-end
-
-
--- The job type list is rebuilt with every map, so the registration is checked again
--- once the mission runs. Server and clients register in the same order and get the
--- same index, which AIJobStartEvent relies on.
-function LivingRoads:registerJobType()
-    local manager = g_currentMission.aiJobTypeManager
-    if manager == nil then
-        return
-    end
-
-    if manager:getJobTypeIndexByName(LivingRoads.JOB_TYPE_NAME) == nil then
-        manager:registerJobType(LivingRoads.JOB_TYPE_NAME, g_i18n:getText("lr_jobTitle"), AIJobLivingRoads)
-    end
-
-    self.jobTypeIndex = manager:getJobTypeIndexByName(LivingRoads.JOB_TYPE_NAME)
+    self.drivers = {}
 end
 
 
 function LivingRoads:update(dt)
-    if self.jobTypeIndex == nil or g_currentMission.aiJobTypeManager:getJobTypeByIndex(self.jobTypeIndex) == nil then
-        self:registerJobType()
+    if not self.isServer then
+        return
     end
 
-    if self.isServer and not self.roadNetwork.isBuilt then
+    if not self.roadNetwork.isBuilt then
         self.roadNetwork:build()
+    end
+
+    for vehicle, driver in pairs(self.drivers) do
+        driver:update(dt)
+        if driver:getIsFinished() then
+            self.drivers[vehicle] = nil
+        end
     end
 end
 
@@ -80,17 +69,14 @@ function LivingRoads:startDrive(vehicle, x, z, ignoreProfile, connection)
     end
 
     vehicle = vehicle.rootVehicle or vehicle
-    if vehicle.setAITarget == nil or vehicle.aiJobStarted == nil then
-        return "This vehicle cannot be driven by a helper"
+    if vehicle.setAITarget == nil or vehicle.spec_aiDrivable == nil or vehicle.startMotor == nil then
+        return "This vehicle cannot drive on its own"
     end
     if vehicle:getIsAIActive() then
-        return "A helper is already driving this vehicle"
+        return "A helper is driving this vehicle"
     end
-    if g_currentMission.aiSystem:getAILimitedReached() then
-        return "Helper limit reached"
-    end
-    if self.jobTypeIndex == nil then
-        return "Job type not registered"
+    if self.drivers[vehicle] ~= nil then
+        return "This vehicle is already on a drive"
     end
 
     if not self.roadNetwork.isBuilt then
@@ -107,25 +93,7 @@ function LivingRoads:startDrive(vehicle, x, z, ignoreProfile, connection)
         return string.format("No route for %s (%s): %s", vehicle:getName(), profile:toString(), reason)
     end
 
-    local job = g_currentMission.aiJobTypeManager:createJob(self.jobTypeIndex)
-    job.vehicleParameter:setVehicle(vehicle)
-    job:setRoute(path, profile)
-    job:setValues()
-
-    local farmId = vehicle:getOwnerFarmId()
-    local isValid, errorMessage = job:validate(farmId)
-    if not isValid then
-        return tostring(errorMessage)
-    end
-
-    g_currentMission.aiSystem:startJob(job, farmId)
-
-    -- AISystem:startJob assigns the id first, another mod hooking startJob may skip it entirely
-    if job.jobId == nil then
-        local text = string.format("Job start for %s was refused by another mod", vehicle:getName())
-        print("[LivingRoads] " .. text)
-        return text
-    end
+    self.drivers[vehicle] = RoadDriver.new(vehicle, path, profile)
 
     local text = string.format("Drive started: %s (%s) from %.0f %.0f to %.0f %.0f, %.0f m over %d nodes, start node %.1f m away, %d joins, %d u-turns",
         vehicle:getName(), profile:toString(), vx, vz, x, z, path.length, path.numNodes, path.startDistance, path.numJoins, path.numUTurns)
@@ -135,18 +103,31 @@ function LivingRoads:startDrive(vehicle, x, z, ignoreProfile, connection)
 end
 
 
+-- without a vehicle all drives are stopped
 function LivingRoads:stopDrive(vehicle, connection)
+    if not self.isServer then
+        return "Server only"
+    end
     if connection ~= nil and not LivingRoads.getIsAdminConnection(connection) then
         return "Admin rights required"
     end
 
-    vehicle = vehicle.rootVehicle or vehicle
-    local job = vehicle.getJob ~= nil and vehicle:getJob() or nil
-    if job == nil or job.followRoadTask == nil then
+    if vehicle == nil then
+        local numDrives = 0
+        for _, driver in pairs(self.drivers) do
+            driver:stop("stopped")
+            numDrives = numDrives + 1
+        end
+
+        return string.format("%d drives stopped", numDrives)
+    end
+
+    local driver = self.drivers[vehicle.rootVehicle or vehicle]
+    if driver == nil then
         return "No Living Roads drive on this vehicle"
     end
 
-    vehicle:stopCurrentAIJob(AIMessageSuccessStoppedByUser.new())
+    driver:stop("stopped")
 
     return "Drive stopped"
 end
@@ -211,20 +192,22 @@ function LivingRoads:consoleCommandDriveTo(xText, zText, mode)
 
     local ignoreProfile = mode == "any"
     if self.isServer then
-        return self:startDrive(vehicle, x, z, ignoreProfile, nil)
+        local text = self:startDrive(vehicle, x, z, ignoreProfile, nil)
+        if self.drivers[vehicle.rootVehicle or vehicle] ~= nil then
+            text = text .. "\nLeave the vehicle to start"
+        end
+
+        return text
     end
 
     g_client:getServerConnection():sendEvent(LivingRoadsDriveEvent.new(vehicle, LivingRoadsDriveEvent.ACTION_START, x, z, ignoreProfile))
 
-    return "Sent to server, see the server log"
+    return "Sent to server, leave the vehicle to start"
 end
 
 
 function LivingRoads:consoleCommandStop()
     local vehicle = LivingRoads.getControlledVehicle()
-    if vehicle == nil then
-        return "Enter a vehicle first"
-    end
 
     if self.isServer then
         return self:stopDrive(vehicle, nil)

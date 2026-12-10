@@ -28,11 +28,5 @@ github.com/OGW-LBO/FS25_LivingRoads
     <extraSourceFiles>
         <sourceFile filename="scripts/LivingRoads.lua" />
     </extraSourceFiles>
-    <l10n>
-        <text name="lr_jobTitle">
-            <en>Living Roads</en>
-            <de>Lebendige Straßen</de>
-            <fr>Routes Vivantes</fr>
-        </text>
-    </l10n>
+
 </modDesc>
