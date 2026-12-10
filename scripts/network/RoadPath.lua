@@ -3,9 +3,6 @@
 RoadNetwork.REVERSE_SPEED = 5
 RoadNetwork.PATH_STEP = 3
 RoadNetwork.CURVATURE_DISTANCE = 4
-RoadNetwork.CURVE_OFFSET_FACTOR = 0.5
-RoadNetwork.CURVE_OFFSET_MAX = 2.0
-RoadNetwork.TRAILER_SWING_ROOM = 1.2
 RoadNetwork.TRAILER_CURVE_FACTOR = 0.7
 RoadNetwork.OFFSET_SMOOTHING = 3
 
@@ -91,8 +88,8 @@ function RoadNetwork:createPath(route, edges, profile, start)
             end
             local n = #path.x
             local lastX, lastZ = path.x[n], path.z[n]
-            -- a way round an obstacle already keeps its distance, it is driven as it is
-            isFixed = junction.isDetour == true
+            -- the line was checked for this vehicle, it is driven as it is
+            isFixed = true
             for _, point in ipairs(junction.points) do
                 addLine(lastX, lastZ, point[1], point[2], nodeA.y, a)
                 lastX, lastZ = point[1], point[2]
@@ -196,8 +193,7 @@ end
 
 
 -- The spline is the centre of its lane. Vehicles wider than the lane move towards the
--- road centre, and trailers that cut inside a curve are balanced by pushing the tractor
--- outwards, as far as the road leaves room for it.
+-- road centre; in curves the line stays where it is, the driver follows it as it is.
 function RoadNetwork:applyOffsets(path, profile)
     local n = path.numPoints
     local offsets, normalsX, normalsZ = {}, {}, {}
@@ -206,28 +202,13 @@ function RoadNetwork:applyOffsets(path, profile)
         local node = self.nodes[path.node[i]]
         local dirX, dirZ = RoadNetwork.getPathHeading(path, i)
         local nx, nz = -dirZ, dirX
-        local curvature = RoadNetwork.getPathCurvature(path, i)
         normalsX[i], normalsZ[i] = nx, nz
 
         local offset = 0
-        local room = math.max(0, (node.width - profile.width) * 0.5)
-
-        if node.lanes == RoadNetwork.LANES_DOUBLE then
-            room = math.max(0, (node.laneWidth - profile.width) * 0.5)
-            if profile.width > node.laneWidth then
-                local shift = math.min((profile.width - node.laneWidth) * 0.5, node.laneWidth * 0.5)
-                local side = node.twinX * nx + node.twinZ * nz >= 0 and 1 or -1
-                offset = shift * side
-            end
-        end
-
-        if profile.trailerLength > 0 and curvature ~= 0 then
-            -- with a trailer the tractor swings out, the road edge is the lesser evil than
-            -- the trailer cutting into a fence on the inside
-            room = math.max(room, RoadNetwork.TRAILER_SWING_ROOM)
-            local offTracking = profile.trailerLength * profile.trailerLength * math.abs(curvature) * 0.5
-            local outward = math.min(offTracking * RoadNetwork.CURVE_OFFSET_FACTOR, RoadNetwork.CURVE_OFFSET_MAX, room)
-            offset = offset - outward * (curvature > 0 and 1 or -1)
+        if node.lanes == RoadNetwork.LANES_DOUBLE and profile.width > node.laneWidth then
+            local shift = math.min((profile.width - node.laneWidth) * 0.5, node.laneWidth * 0.5)
+            local side = node.twinX * nx + node.twinZ * nz >= 0 and 1 or -1
+            offset = shift * side
         end
 
         offsets[i] = offset

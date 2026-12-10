@@ -61,6 +61,13 @@ function RoadNetwork:searchRoute(fromIndex, toIndex, profile, vehicleProfile)
         if edge.kind == RoadNetwork.EDGE_TURN and (vehicleProfile == nil or RoadNetwork.getTurnGeometry(edge.turn, vehicleProfile) == nil) then
             return false
         end
+        -- of the lines at a junction only the one this vehicle takes, without a vehicle the best
+        if edge.kind == RoadNetwork.EDGE_JUNCTION then
+            if profile == nil then
+                return edge.junction.rank == 1
+            end
+            return RoadNetwork.getJunctionChoice(edge.junction.group, profile) == edge.junction
+        end
         if profile == nil then
             return true
         end

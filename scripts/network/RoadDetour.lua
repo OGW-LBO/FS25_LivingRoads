@@ -2,16 +2,18 @@
 
 RoadNetwork.DETOUR_LANE_DISTANCE = 15
 RoadNetwork.DETOUR_ENTRY_DISTANCES = {10, 15, 20, 30, 40}
-RoadNetwork.DETOUR_GOOD_RADIUS = 10
 RoadNetwork.DETOUR_LEAD = 6
 RoadNetwork.DETOUR_MARGIN = 12
 RoadNetwork.DETOUR_CLEARANCE = 2
 RoadNetwork.DETOUR_MAX_CELLS = 15000
 RoadNetwork.DETOUR_BAND_ITERATIONS = 400
+RoadNetwork.DETOUR_BAND_SETTLED = 0.01
 RoadNetwork.DETOUR_STEP = 2
-RoadNetwork.DETOUR_MIN_RADIUS = 6
 RoadNetwork.DETOUR_CENTER_RANGE = 6
 RoadNetwork.DETOUR_CENTER_COST = 0.15
+RoadNetwork.DETOUR_EDGE_RANGE = 2.5
+RoadNetwork.DETOUR_EDGE_KEEP = 1.5
+RoadNetwork.DETOUR_EDGE_COST = 0.3
 RoadNetwork.DETOUR_ROUGH_COST = 1.5
 RoadNetwork.DETOUR_OFF_ROAD_COST = 1.5
 
@@ -95,34 +97,54 @@ function RoadNetwork:findDetour(startX, startZ, startDirX, startDirZ, endX, endZ
         return getIsCellFree(math.floor(x) - minX, math.floor(z) - minZ)
     end
 
-    -- distance of every cell to the nearest blocked one, the way keeps to the middle of the gap
-    local range = RoadNetwork.DETOUR_CENTER_RANGE
-    local distance = {}
-    local queue, first = {}, 1
-    for key in pairs(blocked) do
-        distance[key] = 0
-        table.insert(queue, key)
-    end
-    while first <= #queue do
-        local key = queue[first]
-        first = first + 1
-        local gx, gz = math.floor(key / height), key % height
-        local d = distance[key]
-        if d < range then
-            for ox = -1, 1 do
-                for oz = -1, 1 do
-                    local x, z = gx + ox, gz + oz
-                    if (ox ~= 0 or oz ~= 0) and x >= 0 and z >= 0 and x < width and z < height then
-                        local nextKey = x * height + z
-                        local nd = d + ((ox ~= 0 and oz ~= 0) and 1.414 or 1)
-                        if distance[nextKey] == nil or nd < distance[nextKey] then
-                            distance[nextKey] = nd
-                            table.insert(queue, nextKey)
+    -- distance of every cell to the nearest source cell, up to range
+    local function getDistances(sources, range)
+        local distance = {}
+        local queue, first = {}, 1
+        for key in pairs(sources) do
+            distance[key] = 0
+            table.insert(queue, key)
+        end
+        while first <= #queue do
+            local key = queue[first]
+            first = first + 1
+            local gx, gz = math.floor(key / height), key % height
+            local d = distance[key]
+            if d < range then
+                for ox = -1, 1 do
+                    for oz = -1, 1 do
+                        local x, z = gx + ox, gz + oz
+                        if (ox ~= 0 or oz ~= 0) and x >= 0 and z >= 0 and x < width and z < height then
+                            local nextKey = x * height + z
+                            local nd = d + ((ox ~= 0 and oz ~= 0) and 1.414 or 1)
+                            if distance[nextKey] == nil or nd < distance[nextKey] then
+                                distance[nextKey] = nd
+                                table.insert(queue, nextKey)
+                            end
                         end
                     end
                 end
             end
         end
+        return distance
+    end
+
+    -- the way keeps to the middle of a gap and away from the edge of the tarmac
+    local range = RoadNetwork.DETOUR_CENTER_RANGE
+    local distance = getDistances(blocked, range)
+    local edgeRange = RoadNetwork.DETOUR_EDGE_RANGE
+    local edges = {}
+    if hasRoad then
+        for key in pairs(offRoad) do
+            edges[key] = true
+        end
+        for key in pairs(blocked) do
+            edges[key] = true
+        end
+    end
+    local edgeDistance = getDistances(edges, edgeRange)
+    local function getEdgeDistance(x, z)
+        return math.min(edgeDistance[(math.floor(x) - minX) * height + math.floor(z) - minZ] or edgeRange, edgeRange)
     end
 
     local function getIsSegmentFree(x0, z0, x1, z1)
@@ -197,7 +219,8 @@ function RoadNetwork:findDetour(startX, startZ, startDirX, startDirZ, endX, endZ
                         and (ox == 0 or oz == 0 or (getIsCellFree(gx + ox, gz) and getIsCellFree(gx, gz + oz))) then
                         local nextCell = (gx + ox) * height + gz + oz
                         local newCost = cost[cell] + ((ox ~= 0 and oz ~= 0) and 1.414 or 1) * getRoughness(nextCell)
-                            * (1 + RoadNetwork.DETOUR_CENTER_COST * (range - math.min(distance[nextCell] or range, range)))
+                            * (1 + RoadNetwork.DETOUR_CENTER_COST * (range - math.min(distance[nextCell] or range, range))
+                                + RoadNetwork.DETOUR_EDGE_COST * (edgeRange - math.min(edgeDistance[nextCell] or edgeRange, edgeRange)))
                         if cost[nextCell] == nil or newCost < cost[nextCell] then
                             cost[nextCell] = newCost
                             cameFrom[nextCell] = cell
@@ -235,20 +258,28 @@ function RoadNetwork:findDetour(startX, startZ, startDirX, startDirZ, endX, endZ
     end
 
     for _ = 1, RoadNetwork.DETOUR_BAND_ITERATIONS do
+        local moved = 0
         for m = 3, #band - 2 do
             local p0, p1, point, p3, p4 = band[m - 2], band[m - 1], band[m], band[m + 1], band[m + 2]
             local tx = (4 * (p1[1] + p3[1]) - p0[1] - p4[1]) / 6
             local tz = (4 * (p1[2] + p3[2]) - p0[2] - p4[2]) / 6
             local nx, nz = point[1] + (tx - point[1]) * 0.5, point[2] + (tz - point[2]) * 0.5
-            -- smoothing would cut every corner, a point on the road stays on it
+            -- smoothing would cut every corner: a point on the road stays on it and comes no
+            -- closer to its edge than it already is, unless it keeps well away from it
             if getIsSegmentFree(p1[1], p1[2], nx, nz) and getIsSegmentFree(nx, nz, p3[1], p3[2])
-                and (not getIsPointOffRoad(nx, nz) or getIsPointOffRoad(point[1], point[2])) then
+                and (not getIsPointOffRoad(nx, nz) or getIsPointOffRoad(point[1], point[2]))
+                and getEdgeDistance(nx, nz) >= math.min(getEdgeDistance(point[1], point[2]), RoadNetwork.DETOUR_EDGE_KEEP) then
+                moved = math.max(moved, MathUtil.vector2Length(nx - point[1], nz - point[2]))
                 point[1], point[2] = nx, nz
             end
         end
+        if moved < RoadNetwork.DETOUR_BAND_SETTLED then
+            break
+        end
     end
 
-    -- evenly spaced again, every point must lie on drivable ground and bend no tighter than allowed
+    -- evenly spaced again, every point must lie on drivable ground; whether a vehicle manages the
+    -- bends is up to RoadSweep
     local points = {}
     local step = RoadNetwork.DETOUR_STEP
     local lastX, lastZ = startX, startZ
@@ -284,9 +315,6 @@ function RoadNetwork:findDetour(startX, startZ, startDirX, startDirZ, endX, endZ
             local angle = math.acos(math.clamp(lastDirX * dx + lastDirZ * dz, -1, 1))
             if angle > 0.01 then
                 minRadius = math.min(minRadius, step / angle)
-                if minRadius < RoadNetwork.DETOUR_MIN_RADIUS then
-                    return nil
-                end
             end
             lastDirX, lastDirZ = dx, dz
         end

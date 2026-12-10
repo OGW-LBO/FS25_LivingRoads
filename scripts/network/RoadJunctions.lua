@@ -93,8 +93,8 @@ end
 
 
 -- side roads often end some metres before the road they lead into, mostly where the road
--- forks round an island: the lane bends off into the other road, as wide as the
--- navigation map allows
+-- forks round an island: the lane bends off into the other road or finds a way round what
+-- is in the way. All lines found are kept, RoadJunctionFit picks one per vehicle.
 function RoadNetwork:connectJunctions()
     local nodes = self.nodes
     self.stats.junctions = 0
@@ -146,6 +146,7 @@ function RoadNetwork:connectJunctions()
         end
         result.junction.points = points
         result.length = length
+        result.startX, result.startZ = startX, startZ
 
         return result
     end
@@ -182,6 +183,7 @@ function RoadNetwork:connectJunctions()
         if not self:getIsPolylineClear(exitX, exitZ, points, clearX, clearZ) then
             return nil
         end
+        result.startX, result.startZ = exitX, exitZ
 
         return result
     end
@@ -219,7 +221,7 @@ function RoadNetwork:connectJunctions()
             result.to = nodes[entryIndex].nextNode
         end
 
-        local points, minRadius, numOffRoad = self:findDetour(startX, startZ, startDirX, startDirZ, endX, endZ, endDirX, endDirZ)
+        local points = self:findDetour(startX, startZ, startDirX, startDirZ, endX, endZ, endDirX, endDirZ)
         if points == nil then
             return nil
         end
@@ -232,111 +234,111 @@ function RoadNetwork:connectJunctions()
         table.insert(points, 1, {startX, startZ})
         result.junction.points = points
         result.length = length
-        result.minRadius = minRadius
-        result.numOffRoad = numOffRoad
 
         return result
     end
 
-    -- the main lane is joined where the way stays on the road, then as close to the junction
-    -- as a comfortable bend allows
-    local function getIsBetter(result, best)
-        if best == nil then
-            return true
-        end
-        if result.numOffRoad ~= best.numOffRoad then
-            return result.numOffRoad < best.numOffRoad
-        end
-        local isGood = result.minRadius >= RoadNetwork.DETOUR_GOOD_RADIUS
-        local isBestGood = best.minRadius >= RoadNetwork.DETOUR_GOOD_RADIUS
-        if isGood ~= isBestGood then
-            return isGood
-        end
-        return not isGood and result.minRadius > best.minRadius
-    end
-
-    local function findDetour(isOut, i, a, crossing)
-        local best
-        for _, entryDistance in ipairs(RoadNetwork.DETOUR_ENTRY_DISTANCES) do
-            local result = findDetourWith(isOut, i, a, crossing, entryDistance)
-            if result ~= nil and getIsBetter(result, best) then
-                best = result
-            end
-        end
-        return best
-    end
-
-    local function findBend(bend, i, a, crossing)
+    -- every bend that is clear along its line and every way round, the vehicles pick from them
+    local function findCandidates(bend, i, a, crossing)
+        local candidates = {}
         local lastTangent
         for _, maxTangent in ipairs(RoadNetwork.JUNCTION_TANGENTS) do
             local tangent = math.min(crossing.u + RoadNetwork.JUNCTION_OVERLAP, maxTangent)
             if tangent ~= lastTangent then
                 local result = bend(i, a, crossing, tangent)
                 if result ~= nil then
-                    return result
+                    table.insert(candidates, result)
+                    for _, amount in ipairs(RoadNetwork.JUNCTION_SWINGS) do
+                        local points = RoadNetwork.getSwungPoints(result.junction.points, amount)
+                        if points ~= nil and self:getIsPolylineClear(result.startX, result.startZ, points) then
+                            local junction = {points = points, exitT = result.junction.exitT, entryT = result.junction.entryT, swing = amount}
+                            table.insert(candidates, {from = result.from, to = result.to, length = result.length, startX = result.startX,
+                                startZ = result.startZ, junction = junction})
+                        end
+                    end
                 end
                 lastTangent = tangent
             end
         end
 
-        local result = findDetour(bend == bendOut, i, a, crossing)
-        if result ~= nil then
-            self.stats.detours = self.stats.detours + 1
-            return result
+        for _, entryDistance in ipairs(RoadNetwork.DETOUR_ENTRY_DISTANCES) do
+            local result = findDetourWith(bend == bendOut, i, a, crossing, entryDistance)
+            if result ~= nil then
+                result.startX, result.startZ = result.junction.points[1][1], result.junction.points[1][2]
+                table.insert(candidates, result)
+            end
         end
 
-        self.stats.blockedJunctions = self.stats.blockedJunctions + 1
-        table.insert(self.blockedJunctionPositions, {a.x, a.z})
-        print(string.format("[LivingRoads] Junction at %.0f %.0f blocked, spline %d to %d", a.x, a.z, a.splineIndex, nodes[crossing.index].splineIndex))
-        return nil
+        if #candidates == 0 then
+            self.stats.blockedJunctions = self.stats.blockedJunctions + 1
+            table.insert(self.blockedJunctionPositions, {a.x, a.z})
+            print(string.format("[LivingRoads] Junction at %.0f %.0f blocked, spline %d to %d", a.x, a.z, a.splineIndex, nodes[crossing.index].splineIndex))
+        end
+
+        return candidates
     end
 
-    local junctions = {}
+    local groups = {}
+    local function addGroup(candidates, a, dirX, dirZ, otherX, otherZ)
+        if #candidates > 0 then
+            table.insert(groups, {x = a.x, z = a.z, candidates = candidates, choice = {}, dirX = dirX, dirZ = dirZ, otherX = otherX, otherZ = otherZ})
+        end
+    end
+
     for i, a in ipairs(nodes) do
         local hasOutgoing = a.nextNode ~= nil or #(self.edges[i] or {}) > 0
 
         if not hasOutgoing then
             for _, crossing in pairs(self:findLaneCrossings(a.x, a.y, a.z, a.dirX, a.dirZ, a.splineIndex)) do
-                local result = findBend(bendOut, i, a, crossing)
-                if result ~= nil then
-                    result.dirX, result.dirZ, result.otherX, result.otherZ = a.dirX, a.dirZ, crossing.dirX, crossing.dirZ
-                    table.insert(junctions, result)
-                end
+                addGroup(findCandidates(bendOut, i, a, crossing), a, a.dirX, a.dirZ, crossing.dirX, crossing.dirZ)
             end
         end
 
         if a.prevNode == nil and not hasIncoming[i] then
             for _, crossing in pairs(self:findLaneCrossings(a.x, a.y, a.z, -a.dirX, -a.dirZ, a.splineIndex)) do
-                local result = findBend(bendIn, i, a, crossing)
-                if result ~= nil then
-                    result.dirX, result.dirZ, result.otherX, result.otherZ = crossing.dirX, crossing.dirZ, a.dirX, a.dirZ
-                    table.insert(junctions, result)
-                end
+                addGroup(findCandidates(bendIn, i, a, crossing), a, crossing.dirX, crossing.dirZ, a.dirX, a.dirZ)
             end
         end
     end
 
     -- added afterwards, a bridged lane end must not count as connected for the next one
-    local narrowest, narrowestX, narrowestZ, numOffRoad = math.huge, 0, 0, 0
-    for _, entry in ipairs(junctions) do
-        local cost = entry.length + RoadNetwork.JOIN_COST + RoadNetwork.TURN_COST * math.acos(math.clamp(entry.dirX * entry.otherX + entry.dirZ * entry.otherZ, -1, 1))
-        self:addEdge(entry.from, entry.to, cost, RoadNetwork.EDGE_JUNCTION, nil, nil, nil, nil, entry.junction)
-        self.stats.junctions = self.stats.junctions + 1
+    local narrowest, narrowestX, narrowestZ, numOffRoad, numLines = math.huge, 0, 0, 0, 0
+    for _, group in ipairs(groups) do
+        local entries = group.candidates
+        group.candidates = {}
+        for _, entry in ipairs(entries) do
+            entry.junction.group = group
+            entry.junction.entry = entry
+            self:prepareJunction(entry.junction, entry.startX, entry.startZ)
+            table.insert(group.candidates, entry.junction)
+        end
+        RoadNetwork.rankJunctions(group)
 
-        local junction = entry.junction
-        junction.clearance = self:measureClearance(junction.points)
-        for k, point in ipairs(junction.points) do
-            local free = junction.clearance.freeLeft[k] + junction.clearance.freeRight[k]
+        local turnCost = RoadNetwork.TURN_COST * math.acos(math.clamp(group.dirX * group.otherX + group.dirZ * group.otherZ, -1, 1))
+        for _, junction in ipairs(group.candidates) do
+            local entry = junction.entry
+            junction.entry = nil
+            self:addEdge(entry.from, entry.to, entry.length + RoadNetwork.JOIN_COST + turnCost, RoadNetwork.EDGE_JUNCTION, nil, nil, nil, nil, junction)
+            numLines = numLines + 1
+        end
+
+        local best = group.candidates[1]
+        self.stats.junctions = self.stats.junctions + 1
+        if best.isDetour then
+            self.stats.detours = self.stats.detours + 1
+        end
+        for k, point in ipairs(best.points) do
+            local free = best.clearance.freeLeft[k] + best.clearance.freeRight[k]
             if free < narrowest then
                 narrowest, narrowestX, narrowestZ = free, point[1], point[2]
             end
         end
-        if junction.clearance.numOffRoad > 0 then
+        if best.numOffRoad > 0 then
             numOffRoad = numOffRoad + 1
         end
     end
-    if #junctions > 0 then
-        print(string.format("[LivingRoads] Junction room: narrowest gap %.1f m at %.0f %.0f, %d of %d junctions partly off the tarmac",
-            narrowest, narrowestX, narrowestZ, numOffRoad, #junctions))
+    if #groups > 0 then
+        print(string.format("[LivingRoads] Junction room: %d lines for %d junctions, narrowest gap %.1f m at %.0f %.0f, %d best lines partly off the tarmac",
+            numLines, #groups, narrowest, narrowestX, narrowestZ, numOffRoad))
     end
 end

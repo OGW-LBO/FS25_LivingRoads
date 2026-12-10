@@ -7,13 +7,10 @@ RoadVehicleProfile.CLASSES = {
     {name = "large",    maxWidth = 3.5,       maxLength = 20,        maxSpeed = 35, lateralAcceleration = 1.3},
     {name = "oversize", maxWidth = math.huge, maxLength = math.huge, maxSpeed = 25, lateralAcceleration = 1.0}
 }
-RoadVehicleProfile.TRAILER_RADIUS_FACTOR = 0.6
 RoadVehicleProfile.DEFAULT_TURN_RADIUS = 6
 
 
 function RoadVehicleProfile.new(vehicle)
-    local self = setmetatable({}, RoadVehicleProfile_mt)
-
     local rootVehicle = vehicle.rootVehicle or vehicle
     local refNode = rootVehicle:getAIRootNode()
 
@@ -40,32 +37,58 @@ function RoadVehicleProfile.new(vehicle)
         width, front, back = 2.5, 2, -2
     end
 
-    self.width = width
+    local units, steerNode, steerOffset = RoadVehicleChain.read(rootVehicle)
+    local self = RoadVehicleProfile.newFromUnits(units, rootVehicle.maxTurningRadius or RoadVehicleProfile.DEFAULT_TURN_RADIUS, width, front - back)
     self.front = front
     self.back = back
-    self.length = front - back
+    self.steerNode = steerNode
+    self.steerOffset = steerOffset
 
-    -- anything with own wheels behind the tractor rules out reversing
-    self.hasTrailer = false
-    for _, child in ipairs(rootVehicle.childVehicles or {}) do
-        if child ~= rootVehicle and child.spec_wheels ~= nil and #child.spec_wheels.wheels > 0 then
-            self.hasTrailer = true
-        end
+    return self
+end
+
+
+-- everything that follows from the links of the combination, also used by the tools on the PC
+function RoadVehicleProfile.newFromUnits(units, turnRadius, width, length)
+    local self = setmetatable({}, RoadVehicleProfile_mt)
+
+    self.units = units
+    self.width = width
+    self.length = length
+    self.front = length * 0.5
+    self.back = -length * 0.5
+    self.steerOffset = 0
+    self.turnRadius = turnRadius
+
+    -- anything rolling behind the tractor rules out reversing
+    self.hasTrailer = #units > 1
+
+    -- on the tightest circle the tractor may drive, the last axle turns on the spot: going
+    -- back link by link, the hitch lies one drawbar out and the axle before it inside that
+    local radius = 0
+    for j = #units, 2, -1 do
+        local unit = units[j]
+        local hitchRadius = math.sqrt(radius * radius + unit.length * unit.length)
+        radius = math.sqrt(math.max(0, hitchRadius * hitchRadius - unit.hitch * unit.hitch))
     end
-
-    local tractorLength = rootVehicle.size ~= nil and rootVehicle.size.length or self.length
-    self.trailerLength = math.max(0, self.length - tractorLength)
-    self.turnRadius = rootVehicle.maxTurningRadius or RoadVehicleProfile.DEFAULT_TURN_RADIUS
-    self.minRadius = math.max(self.turnRadius, self.trailerLength * RoadVehicleProfile.TRAILER_RADIUS_FACTOR)
+    self.minRadius = math.max(turnRadius, radius)
 
     for _, class in ipairs(RoadVehicleProfile.CLASSES) do
-        if width <= class.maxWidth and self.length <= class.maxLength then
+        if width <= class.maxWidth and length <= class.maxLength then
             self.className = class.name
             self.maxSpeed = class.maxSpeed
             self.lateralAcceleration = class.lateralAcceleration
             break
         end
     end
+
+    -- combinations of the same build share what was worked out for them
+    local parts = {self.className, string.format("%.1f", turnRadius)}
+    for _, unit in ipairs(units) do
+        table.insert(parts, string.format("%.1f/%.1f/%.1f/%.1f/%.1f/%.1f/%.1f/%.1f", unit.hitch, unit.length, unit.width, unit.front, unit.back,
+            unit.track or unit.width, unit.wheelFront or 0, unit.wheelBack or 0))
+    end
+    self.key = table.concat(parts, ";")
 
     return self
 end
@@ -83,6 +106,16 @@ end
 
 
 function RoadVehicleProfile:toString()
-    return string.format("%s %.1f x %.1f m, trailer %.1f m%s, radius %.1f m", self.className, self.width, self.length,
-        self.trailerLength, self.hasTrailer and " (no reversing)" or "", self.minRadius)
+    local links = {}
+    for j = 2, #self.units do
+        local unit = self.units[j]
+        table.insert(links, string.format("%.1f+%.1f m", unit.hitch, unit.length))
+    end
+    local trailers = "no trailer"
+    if #links > 0 then
+        trailers = "hitch+drawbar " .. table.concat(links, ", ") .. " (no reversing)"
+    end
+
+    return string.format("%s %.1f x %.1f m, %s, turning radius %.1f m, tightest curve %.1f m", self.className, self.width, self.length,
+        trailers, self.turnRadius, self.minRadius)
 end

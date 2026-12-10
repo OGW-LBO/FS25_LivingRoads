@@ -21,7 +21,7 @@ import netz_lesen as n
 def module_files():
     text = io.open('scripts/LivingRoads.lua', encoding='utf-8-sig').read()
     files = re.findall(r'source\(modDirectory \.\. "(scripts/[^"]+)"\)', text)
-    return [f for f in files if f == 'scripts/RoadNetwork.lua' or f.startswith('scripts/network/')]
+    return [f for f in files if f in ('scripts/RoadNetwork.lua', 'scripts/RoadVehicleProfile.lua') or f.startswith('scripts/network/')]
 
 
 def covered(x, z):
@@ -37,6 +37,7 @@ def make_network(path=None):
     MathUtil = {vector2Length = function(x, z) return math.sqrt(x * x + z * z) end}
     math.clamp = function(v, a, b) return math.max(a, math.min(b, v)) end
     math.atan2 = math.atan
+    math.rad = math.rad or function(d) return d * math.pi / 180 end
     getTerrainHeightAtWorldPos = function() return 0 end
     g_terrainNode = 1
     """)

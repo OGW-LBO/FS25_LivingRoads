@@ -10,13 +10,7 @@ RoadDriver.STATE_DRIVE = 2
 RoadDriver.STATE_STOPPING = 3
 RoadDriver.STATE_FINISHED = 4
 
-RoadDriver.LOOK_AHEAD_MIN = 5
-RoadDriver.LOOK_AHEAD_MAX = 20
-RoadDriver.LOOK_AHEAD_TIME = 1.0
 RoadDriver.LOOK_AHEAD_REVERSE = 4
-RoadDriver.LOOK_AHEAD_CURVE_MIN = 3
-RoadDriver.LOOK_AHEAD_CURVE_FACTOR = 0.6
-RoadDriver.CURVE_CORRECTION_MAX = 1
 RoadDriver.DECELERATION = 1.5
 RoadDriver.STOP_GAP = 4
 RoadDriver.SCAN_RANGE_MIN = 8
@@ -45,7 +39,6 @@ function RoadDriver.new(vehicle, path, profile)
     self.path = path
     self.profile = profile
     self.state = RoadDriver.STATE_WAIT_EXIT
-    self.sideOffset = 0
     self.nextTraceTime = 0
 
     return self
@@ -212,34 +205,22 @@ function RoadDriver:updateDriving(dt)
         return
     end
 
+    -- the same look ahead RoadSweep checked the junctions with
     local lookAhead = RoadDriver.LOOK_AHEAD_REVERSE
     if leg.isForward then
-        lookAhead = math.clamp(RoadDriver.LOOK_AHEAD_MIN + speed * RoadDriver.LOOK_AHEAD_TIME,
-            RoadDriver.LOOK_AHEAD_MIN, RoadDriver.LOOK_AHEAD_MAX)
-
-        -- a far target cuts tight bends, the look ahead shrinks with the radius ahead
+        local reach = RoadSweep.getLookAhead(speed, 0)
         local curvature = 0
         local i = index
-        while i <= path.numPoints and path.s[i] <= s + lookAhead do
+        while i <= path.numPoints and path.s[i] <= s + reach do
             curvature = math.max(curvature, math.abs(RoadNetwork.getPathCurvature(path, i)))
             i = i + 1
         end
-        if curvature > 0.001 then
-            lookAhead = math.max(RoadDriver.LOOK_AHEAD_CURVE_MIN, math.min(lookAhead, RoadDriver.LOOK_AHEAD_CURVE_FACTOR / curvature))
-        end
+        lookAhead = RoadSweep.getLookAhead(speed, curvature)
     end
 
     -- beyond the end of a leg the target runs on straight, so the steering stays calm
     -- while the vehicle comes to a stop
-    local tx, ty, tz, dirX, dirZ, targetIndex = RoadNetwork.getPathPoint(path, math.min(s + lookAhead, legEndS), index)
-
-    -- steering straight at a point on the bend runs inside of it, the target moves out by the sagitta
-    if leg.isForward then
-        local curvature = RoadNetwork.getPathCurvature(path, targetIndex)
-        local correction = math.clamp(-curvature * lookAhead * lookAhead * 0.5, -RoadDriver.CURVE_CORRECTION_MAX, RoadDriver.CURVE_CORRECTION_MAX)
-        tx = tx - dirZ * correction
-        tz = tz + dirX * correction
-    end
+    local tx, ty, tz = RoadNetwork.getPathPoint(path, math.min(s + lookAhead, legEndS), index)
 
     local overshoot = s + lookAhead - legEndS
     if overshoot > 0 then
@@ -247,13 +228,14 @@ function RoadDriver:updateDriving(dt)
         tx, tz = tx + endDirX * overshoot, tz + endDirZ * overshoot
     end
 
-    if self.sideOffset ~= 0 then
-        tx = tx - dirZ * self.sideOffset
-        tz = tz + dirX * self.sideOffset
-    end
-
     local maxSpeed = self:getAllowedSpeed(dt, s, index, remaining, leg)
-    local lx, _, lz = worldToLocal(vehicle:getAIRootNode(), tx, ty, tz)
+    -- forwards the steering aims from the centre the tractor turns about, so the rear axle keeps
+    -- to the line the way RoadSweep expects it
+    local steerNode = vehicle:getAIRootNode()
+    if leg.isForward and self.profile.steerNode ~= nil then
+        steerNode = self.profile.steerNode
+    end
+    local lx, _, lz = worldToLocal(steerNode, tx, ty, tz)
     AIVehicleUtil.driveToPoint(vehicle, dt, 1, true, leg.isForward, lx, lz, maxSpeed, false)
 
     if LivingRoads.debug then

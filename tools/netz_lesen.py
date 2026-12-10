@@ -33,7 +33,8 @@ def load(path=DEFAULT):
             if p[3] == '1':
                 BLOCKED.add(key)
         elif p[0] == 'J':
-            JUNCTIONS.append({'from': int(p[1]), 'to': int(p[2]), 'detour': p[3] == '1', 'points': []})
+            JUNCTIONS.append({'from': int(p[1]), 'to': int(p[2]), 'detour': p[3] == '1', 'points': [],
+                              'rank': int(p[5]) if len(p) > 5 else 1})
         elif p[0] == 'Q':
             JUNCTIONS[-1]['points'].append(tuple(float(v) for v in p[1:7]))
         elif p[0] == 'E':

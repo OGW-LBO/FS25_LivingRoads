@@ -45,7 +45,7 @@ function RoadNetwork:writeToFile(filename, areaX, areaZ)
         for _, edge in ipairs(list) do
             local junction = edge.junction
             if edge.kind == RoadNetwork.EDGE_JUNCTION and junction.clearance ~= nil then
-                file:write(string.format("J %d %d %d %d\n", i, edge.to, junction.isDetour and 1 or 0, #junction.points))
+                file:write(string.format("J %d %d %d %d %d\n", i, edge.to, junction.isDetour and 1 or 0, #junction.points, junction.rank or 0))
                 local clearance = junction.clearance
                 for k, point in ipairs(junction.points) do
                     file:write(string.format("Q %.2f %.2f %.2f %.2f %.2f %.2f\n", point[1], point[2],

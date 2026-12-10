@@ -5,16 +5,9 @@ RoadNetwork.NODE_SPACING = 20
 RoadNetwork.MAX_NODES = 12000
 RoadNetwork.MIN_SPLINE_LENGTH = 2
 RoadNetwork.CELL_SIZE = 32
-RoadNetwork.CURVE_STEP = 4
-RoadNetwork.CURVE_WINDOW = 3
 RoadNetwork.JOIN_DISTANCE = 10
-RoadNetwork.JOIN_SEGMENT_DISTANCE = 10
-RoadNetwork.GAP_DISTANCE = 30
-RoadNetwork.GAP_DOT = 0.95
 RoadNetwork.JOIN_COST = 5
-RoadNetwork.JOIN_MIN_REST = 5
 RoadNetwork.TURN_COST = 20
-RoadNetwork.OPPOSITE_DOT = -0.3
 RoadNetwork.DEFAULT_WIDTH = 4
 
 RoadNetwork.EDGE_SPLINE = 1
@@ -38,49 +31,6 @@ function RoadNetwork.getDistanceToSegment(px, pz, ax, az, bx, bz)
 
     local t = math.clamp(((px - ax) * vx + (pz - az) * vz) / lengthSq, 0, 1)
     return MathUtil.vector2Length(px - ax - vx * t, pz - az - vz * t), t
-end
-
-
--- extra cost in metres for the direction changes of a join: into the connecting line and
--- out of it again, so a route does not cut into a branching road and back
-local function getTurnCost(dirX, dirZ, fromX, fromZ, toX, toZ, otherX, otherZ)
-    local dx, dz = toX - fromX, toZ - fromZ
-    local length = MathUtil.vector2Length(dx, dz)
-    if length < 0.5 then
-        return RoadNetwork.TURN_COST * math.acos(math.clamp(dirX * otherX + dirZ * otherZ, -1, 1))
-    end
-
-    dx, dz = dx / length, dz / length
-    local angleIn = math.acos(math.clamp(dirX * dx + dirZ * dz, -1, 1))
-    local angleOut = math.acos(math.clamp(dx * otherX + dz * otherZ, -1, 1))
-
-    return RoadNetwork.TURN_COST * (angleIn + angleOut)
-end
-
-
--- the connecting line of a join must not point back against either lane
-local function getIsJoinForward(dirX, dirZ, fromX, fromZ, toX, toZ, otherX, otherZ)
-    local dx, dz = toX - fromX, toZ - fromZ
-    local length = MathUtil.vector2Length(dx, dz)
-    if length < 1 then
-        return true
-    end
-
-    dx, dz = dx / length, dz / length
-    return dirX * dx + dirZ * dz > RoadNetwork.OPPOSITE_DOT and dx * otherX + dz * otherZ > RoadNetwork.OPPOSITE_DOT
-end
-
-
-local function getSplineHeading(spline, t, fallbackX, fallbackZ)
-    local dx, _, dz = getSplineDirection(spline, t)
-    if dx ~= nil and dz ~= nil then
-        local length = MathUtil.vector2Length(dx, dz)
-        if length > 0.001 then
-            return dx / length, dz / length
-        end
-    end
-
-    return fallbackX or 0, fallbackZ or 1
 end
 
 
@@ -138,11 +88,13 @@ end
 
 
 function RoadNetwork:addEdge(from, to, cost, kind, footX, footZ, footT, turn, junction)
+    -- one edge per pair of nodes, only the lines of a junction may share their ends
     local key = from * 1000000 + to
-    if self.edgeKeys[key] then
+    local known = self.edgeKeys[key]
+    if known ~= nil and (junction == nil or known ~= RoadNetwork.EDGE_JUNCTION) then
         return
     end
-    self.edgeKeys[key] = true
+    self.edgeKeys[key] = kind
 
     local list = self.edges[from]
     if list == nil then
@@ -221,68 +173,6 @@ function RoadNetwork:build()
 end
 
 
-function RoadNetwork:sampleSpline(spline, splineIndex, spacing)
-    local nodes = self.nodes
-    local maxWidth = RoadNetwork.getSplineMaxWidth(spline)
-
-    local x, y, z = getSplinePosition(spline, 0)
-    local dirX, dirZ = getSplineHeading(spline, 0)
-    local current = self:addNode(x, y, z, dirX, dirZ, spline, 0, splineIndex, maxWidth)
-
-    local headingsX, headingsZ, steps = {dirX}, {dirZ}, {}
-    local t, sinceNode, lastX, lastZ = 0, 0, x, z
-    local guard = 0
-
-    while t < 1 and guard < 100000 do
-        guard = guard + 1
-
-        local nx, ny, nz, nt = getSplinePositionWithDistance(spline, t, RoadNetwork.CURVE_STEP, true, 0.01)
-        if nt == nil or nt <= t then
-            nt = 1
-            nx, ny, nz = getSplinePosition(spline, 1)
-        end
-        nt = math.min(nt, 1)
-
-        local step = MathUtil.vector2Length(nx - lastX, nz - lastZ)
-        local hx, hz = getSplineHeading(spline, nt, headingsX[#headingsX], headingsZ[#headingsZ])
-
-        table.insert(headingsX, hx)
-        table.insert(headingsZ, hz)
-        table.insert(steps, step)
-        if #steps > RoadNetwork.CURVE_WINDOW then
-            table.remove(headingsX, 1)
-            table.remove(headingsZ, 1)
-            table.remove(steps, 1)
-        end
-
-        -- radius over a few metres: a single kink in the spline must not count as a hairpin
-        local arc = 0
-        for i = 1, #steps do
-            arc = arc + steps[i]
-        end
-        local dot = math.clamp(headingsX[1] * hx + headingsZ[1] * hz, -1, 1)
-        local angle = math.acos(dot)
-        if angle > 0.001 and arc > 0.1 then
-            local node = nodes[current]
-            node.radius = math.min(node.radius, arc / angle)
-        end
-
-        sinceNode = sinceNode + step
-        local isEnd = nt >= 1
-        if sinceNode >= spacing or (isEnd and sinceNode >= 1) then
-            local index = self:addNode(nx, ny, nz, hx, hz, spline, nt, splineIndex, maxWidth)
-            nodes[current].nextNode = index
-            nodes[index].prevNode = current
-            self:addEdge(current, index, sinceNode, RoadNetwork.EDGE_SPLINE)
-            current = index
-            sinceNode = 0
-        end
-
-        t, lastX, lastZ = nt, nx, nz
-    end
-end
-
-
 function RoadNetwork:forEachNodeNear(x, z, range, callback)
     local cellSize = self.cellSize
     local cx, cz = math.floor(x / cellSize), math.floor(z / cellSize)
@@ -297,60 +187,6 @@ function RoadNetwork:forEachNodeNear(x, z, range, callback)
                 end
             end
         end
-    end
-end
-
-
--- AI splines are one-way lanes. Two splines are joined where one runs into the other,
--- either at a node or anywhere along a segment. Junctions rarely sit exactly on a node,
--- so testing segments keeps the join distance small and parallel roads stay apart.
-function RoadNetwork:connectSplines(joinDistance)
-    local nodes = self.nodes
-
-    for i, a in ipairs(nodes) do
-        self:forEachNodeNear(a.x, a.z, math.max(self.cellSize, RoadNetwork.GAP_DISTANCE), function(j, b)
-            if j == i or b.splineIndex == a.splineIndex then
-                return
-            end
-
-            local distance = MathUtil.vector2Length(b.x - a.x, b.z - a.z)
-
-            -- the end of one lane on the start of the opposite one is a hairpin on the spot,
-            -- turning there is left to the turning places
-            if a.dirX * b.dirX + a.dirZ * b.dirZ > RoadNetwork.OPPOSITE_DOT then
-                -- a road split into two splines often leaves a gap at a junction, the end of
-                -- one lane is bridged to a lane that continues in line with it
-                local isGap = false
-                if a.nextNode == nil and distance > joinDistance and distance <= RoadNetwork.GAP_DISTANCE then
-                    local dx, dz = (b.x - a.x) / distance, (b.z - a.z) / distance
-                    isGap = a.dirX * dx + a.dirZ * dz > RoadNetwork.GAP_DOT and dx * b.dirX + dz * b.dirZ > RoadNetwork.GAP_DOT
-                end
-
-                -- joining a lane at its very end leaves nothing to drive on it, chained with
-                -- the next join that is a hairpin on the spot instead of a turn
-                if (distance <= joinDistance or isGap) and b.nextNode ~= nil
-                    and getIsJoinForward(a.dirX, a.dirZ, a.x, a.z, b.x, b.z, b.dirX, b.dirZ) then
-                    local cost = distance + RoadNetwork.JOIN_COST + getTurnCost(a.dirX, a.dirZ, a.x, a.z, b.x, b.z, b.dirX, b.dirZ)
-                    self:addEdge(i, j, cost, RoadNetwork.EDGE_JOIN)
-                end
-
-                local n = b.nextNode
-                if n ~= nil and n ~= i then
-                    local c = nodes[n]
-                    local segmentDistance, f = RoadNetwork.getDistanceToSegment(a.x, a.z, b.x, b.z, c.x, c.z)
-                    local segmentLength = MathUtil.vector2Length(c.x - b.x, c.z - b.z)
-                    local rest = (1 - f) * segmentLength
-                    local footX, footZ = b.x + (c.x - b.x) * f, b.z + (c.z - b.z) * f
-                    if segmentDistance <= RoadNetwork.JOIN_SEGMENT_DISTANCE and (c.nextNode ~= nil or rest >= RoadNetwork.JOIN_MIN_REST)
-                        and segmentLength > 0.01
-                        and getIsJoinForward(a.dirX, a.dirZ, a.x, a.z, footX, footZ, (c.x - b.x) / segmentLength, (c.z - b.z) / segmentLength) then
-                        local cost = segmentDistance + rest + RoadNetwork.JOIN_COST
-                            + getTurnCost(a.dirX, a.dirZ, a.x, a.z, footX, footZ, (c.x - b.x) / segmentLength, (c.z - b.z) / segmentLength)
-                        self:addEdge(i, n, cost, RoadNetwork.EDGE_SEGMENT, footX, footZ, b.t + (c.t - b.t) * f)
-                    end
-                end
-            end
-        end)
     end
 end
 

@@ -1,14 +1,14 @@
 -- Ground along the road network: what the navigation map of the game blocks, where the
 -- tarmac is and how much room there is to both sides of a line.
 
-RoadNetwork.CLEAR_SIDE = 2.0
 RoadNetwork.CLEAR_STEP = 1
 RoadNetwork.ROAD_DEPTH = 0.1
 RoadNetwork.CLEARANCE_RANGE = 8
 RoadNetwork.CLEARANCE_STEP = 0.25
 
 
--- the vehicle navigation map of the game knows fences, trees and buildings
+-- the vehicle navigation map of the game knows fences, trees and buildings; only the line
+-- itself is checked here, whether a vehicle fits beside it is up to RoadSweep
 function RoadNetwork:getIsLineClear(x0, z0, x1, z1)
     local map = self.navigationMap
     if map == nil then
@@ -20,19 +20,15 @@ function RoadNetwork:getIsLineClear(x0, z0, x1, z1)
     if length < 0.01 then
         return true
     end
-    local nx, nz = -dz / length, dx / length
 
     local numSteps = math.max(1, math.ceil(length / RoadNetwork.CLEAR_STEP))
     for k = 0, numSteps do
         local f = k / numSteps
-        for side = -1, 1 do
-            local x = x0 + dx * f + nx * side * RoadNetwork.CLEAR_SIDE
-            local z = z0 + dz * f + nz * side * RoadNetwork.CLEAR_SIDE
-            local y = getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z)
-            local _, isBlocking = getVehicleNavigationMapCostAtWorldPos(map, x, y, z)
-            if isBlocking then
-                return false
-            end
+        local x, z = x0 + dx * f, z0 + dz * f
+        local y = getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z)
+        local _, isBlocking = getVehicleNavigationMapCostAtWorldPos(map, x, y, z)
+        if isBlocking then
+            return false
         end
     end
 
@@ -83,11 +79,25 @@ end
 
 
 -- room to the left and right of every point of a line, square to it: up to the next blocked
--- cell of the navigation map and up to the edge of the tarmac, never further than the range
+-- cell of the navigation map and up to the edge of the roadway, never further than the range.
+-- The roadway is tarmac and whatever the navigation map finds as easy to drive on as the
+-- cheapest ground under the line, gravel tracks and yards, but not verges and meadows.
 function RoadNetwork:measureClearance(points)
     local range, step = RoadNetwork.CLEARANCE_RANGE, RoadNetwork.CLEARANCE_STEP
-    local clearance = {freeLeft = {}, freeRight = {}, roadLeft = {}, roadRight = {}, numOffRoad = 0, hasRoad = false}
+    local clearance = {freeLeft = {}, freeRight = {}, roadLeft = {}, roadRight = {}, isOnRoad = {}, numOffRoad = 0, hasRoad = false}
     local n = #points
+
+    local baseCost = math.huge
+    for _, point in ipairs(points) do
+        local ground = self:getGroundCell(math.floor(point[1]), math.floor(point[2]))
+        if not ground.isBlocking and ground.cost ~= nil and ground.cost > 0 then
+            baseCost = math.min(baseCost, ground.cost)
+        end
+    end
+    local function getIsRoadway(ground)
+        return not ground.isBlocking and (ground.isRoad or (ground.cost ~= nil and ground.cost <= baseCost))
+    end
+
     for i = 1, n do
         local a, b = points[math.max(1, i - 1)], points[math.min(n, i + 1)]
         local dx, dz = b[1] - a[1], b[2] - a[2]
@@ -96,12 +106,14 @@ function RoadNetwork:measureClearance(points)
             dx, dz = dx / length, dz / length
         end
         local x, z = points[i][1], points[i][2]
-        local isOnRoad = self:getGroundCell(math.floor(x), math.floor(z)).isRoad
-        if isOnRoad then
+        local ground = self:getGroundCell(math.floor(x), math.floor(z))
+        if ground.isRoad then
             clearance.hasRoad = true
         else
             clearance.numOffRoad = clearance.numOffRoad + 1
         end
+        local isOnRoad = getIsRoadway(ground)
+        clearance.isOnRoad[i] = isOnRoad
 
         for side = 1, -1, -2 do
             local nx, nz = -dz * side, dx * side
@@ -111,12 +123,12 @@ function RoadNetwork:measureClearance(points)
             end
             local isRoadFound = not isOnRoad
             for d = step, range, step do
-                local ground = self:getGroundCell(math.floor(x + nx * d), math.floor(z + nz * d))
-                if not isRoadFound and not ground.isRoad then
+                local cell = self:getGroundCell(math.floor(x + nx * d), math.floor(z + nz * d))
+                if not isRoadFound and not getIsRoadway(cell) then
                     road = d - step
                     isRoadFound = true
                 end
-                if ground.isBlocking then
+                if cell.isBlocking then
                     free = d - step
                     break
                 end
