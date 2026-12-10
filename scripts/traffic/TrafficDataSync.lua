@@ -1,0 +1,107 @@
+-- Changes to the waypoints and settings and their sync. Part of TrafficData: the server applies
+-- the edits sent by the clients and hands the new state to everybody.
+
+-- server only. Returns the new index for an added point, the number of points left
+-- after a deletion, true for other changes and nil if nothing changed.
+function TrafficData:applyWaypointEdit(operation, a, b, c)
+    local waypoints = self.waypoints
+    local result = true
+
+    if operation == LivingRoadsWaypointEvent.OP_ADD or operation == LivingRoadsWaypointEvent.OP_ADD_SPAWN then
+        local category = TrafficWaypoints.CATEGORY_NORMAL
+        if operation == LivingRoadsWaypointEvent.OP_ADD_SPAWN then
+            category = TrafficWaypoints.CATEGORY_SPAWN
+        end
+        local nearestIndex, nearestDistance
+        result, nearestIndex, nearestDistance = waypoints:add(a, b, c, category)
+        if result == nil then
+            print(string.format("[LivingRoads] Waypoint not placed, %d is only %.0f m away", nearestIndex, nearestDistance))
+            return nil
+        end
+    elseif operation == LivingRoadsWaypointEvent.OP_REMOVE_LAST then
+        if not waypoints:delete(#waypoints.waypoints) then
+            return nil
+        end
+        result = #waypoints.waypoints
+    elseif operation == LivingRoadsWaypointEvent.OP_DELETE then
+        if not waypoints:delete(math.floor(a + 0.5)) then
+            return nil
+        end
+        result = #waypoints.waypoints
+    elseif operation == LivingRoadsWaypointEvent.OP_SET_CATEGORY then
+        if not waypoints:setCategory(math.floor(a + 0.5), math.floor(b + 0.5)) then
+            return nil
+        end
+    elseif operation == LivingRoadsWaypointEvent.OP_VEHICLE_CATEGORY then
+        if not waypoints:setVehicleCategory(math.floor(a + 0.5), b >= 0.5) then
+            return nil
+        end
+        self.catalog.isBuilt = false
+    else
+        return nil
+    end
+
+    waypoints:save(self.directory)
+    g_server:broadcastEvent(LivingRoadsWaypointEvent.newSync(waypoints))
+    if self.mapIcons ~= nil then
+        self.mapIcons:update(waypoints)
+    end
+    TrafficSettingsPage.onDataChanged()
+
+    return result
+end
+
+
+function TrafficData:onWaypointsSynced(waypoints)
+    self.waypoints.waypoints = waypoints.waypoints
+    self.waypoints.vehicleCategories = waypoints.vehicleCategories
+    if self.mapIcons ~= nil then
+        self.mapIcons:update(self.waypoints)
+    end
+    TrafficSettingsPage.onDataChanged()
+end
+
+
+-- server only, returns the stored value or nil
+function TrafficData:applySettingEdit(name, value)
+    local definition = self.settings.definitions[name]
+    if definition == nil or not definition.isSynced then
+        return nil
+    end
+
+    value = self.settings:set(name, value)
+    if value == nil then
+        return nil
+    end
+
+    if name == "debugLog" then
+        LivingRoads.debug = value
+    elseif name == "trafficTrailerSize" or name == "engeMap" then
+        self.catalog.isBuilt = false
+    end
+    if not self.isDedicated then
+        self.settings:saveFallbackFile(self.directory)
+    end
+    g_server:broadcastEvent(LivingRoadsSettingsEvent.newSync(self.settings, self.farmId))
+    TrafficSettingsPage.onDataChanged()
+    print(string.format("[LivingRoads] Setting %s = %s", name, tostring(value)))
+
+    return value
+end
+
+
+function TrafficData:onSettingsSynced(settings, farmId)
+    self.farmId = farmId
+    for _, definition in ipairs(TrafficSettings.DEFINITIONS) do
+        if definition.isSynced then
+            self.settings.values[definition.name] = settings.values[definition.name]
+        end
+    end
+    TrafficSettingsPage.onDataChanged()
+end
+
+
+function TrafficData:sendStateTo(connection)
+    connection:sendEvent(LivingRoadsWaypointEvent.newSync(self.waypoints))
+    connection:sendEvent(LivingRoadsSettingsEvent.newSync(self.settings, self.farmId))
+end
