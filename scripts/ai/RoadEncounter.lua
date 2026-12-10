@@ -253,14 +253,27 @@ function RoadEncounter:plan(path, s, index, speed)
         end
     end
 
-    -- passing one that makes way: hold back until it stands where it was sent to
-    if self.role == RoadEncounter.ROLE_PASS and not other:getIsInPlace() then
-        self.isTight = true
-        if other.role == RoadEncounter.ROLE_WAIT then
-            local spotS = partnerS - (other.stopS - other.driver.pathS)
-            self.holdS = spotS - RoadDriver.STOP_GAP - RoadYield.SPOT_MARGIN
+    -- passing one that makes way: hold back until it stands where it was sent to, far enough
+    -- off that it does not see us as obstacle and we can still move over once it is there
+    local passState
+    if self.role == RoadEncounter.ROLE_PASS then
+        passState = "passes"
+        if not other:getIsInPlace() then
+            self.isTight = true
+            passState = "holds back"
+            if other.role == RoadEncounter.ROLE_WAIT then
+                local spotS = partnerS - (other.stopS - other.driver.pathS)
+                self.holdS = spotS - RoadYield.SHIFT_LENGTH - RoadYield.SPOT_MARGIN - self.driver.profile.front - RoadDriver.STOP_GAP
+            end
+        elseif self.isTight then
+            passState = "too tight to pass"
         end
     end
+    if passState ~= self.passState and passState ~= nil and LivingRoads.debug then
+        print(string.format("[LivingRoads] %s %s %s, needs %.1f m to the right, room %.1f m", self.driver.vehicle:getName(), passState,
+            partner.vehicle:getName(), share, self.vergeRoom))
+    end
+    self.passState = passState
 
     self.speed = RoadEncounter.PASS_SPEED
     if self.usesVerge or self.isTight or self.role ~= nil or (other ~= nil and (other.usesVerge or other.isTight)) then
@@ -290,11 +303,14 @@ function RoadEncounter:planMakingWay(s)
 end
 
 
+-- standing where it was sent to and really moved over; stopped a little short counts as well
 function RoadEncounter:getIsInPlace()
-    local s = self.driver.pathS
-    local isShifted = self.offset >= self.roleOffset - 0.2
+    local driver = self.driver
+    local s = driver.pathS
+    local isShifted = self.offset >= self.roleOffset - 0.2 and (driver.deviation or 0) >= self.roleOffset - 0.5
     if self.role == RoadEncounter.ROLE_WAIT then
-        return isShifted and s >= self.stopS - 2
+        local isStanding = driver.vehicle:getLastSpeed() < RoadEncounter.MOVING_SPEED * 0.5
+        return isShifted and (s >= self.stopS - 2 or isStanding)
     elseif self.role == RoadEncounter.ROLE_BACK then
         return isShifted and s <= self.backS + 1
     end

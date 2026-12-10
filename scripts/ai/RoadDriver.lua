@@ -178,7 +178,7 @@ function RoadDriver:updateDriving(dt)
     local x, _, z = getWorldTranslation(vehicle:getAIRootNode())
     local headingX, headingZ = self:getMovingDirection(leg)
     local index, s, deviation = RoadNetwork.projectOnPath(path, x, z, self.pathIndex, RoadDriver.SEARCH_WINDOW, leg.first, leg.last, headingX, headingZ)
-    self.pathIndex, self.pathS = index, s
+    self.pathIndex, self.pathS, self.deviation = index, s, deviation
 
     -- the start node may lie a bit away, deviation only counts once the vehicle has reached the path
     if not self.isOnPath and deviation < RoadDriver.ON_PATH_DISTANCE then
