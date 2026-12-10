@@ -105,6 +105,16 @@ function RoadDriver:keepVehicleRunning()
 end
 
 
+function RoadDriver:getMovingDirection(leg)
+    local dirX, _, dirZ = localDirectionToWorld(self.vehicle:getAIRootNode(), 0, 0, 1)
+    if not leg.isForward then
+        dirX, dirZ = -dirX, -dirZ
+    end
+
+    return dirX, dirZ
+end
+
+
 function RoadDriver:startDriving()
     local vehicle = self.vehicle
     local path = self.path
@@ -112,7 +122,8 @@ function RoadDriver:startDriving()
 
     self.legIndex = 1
     local leg = path.legs[1]
-    self.pathIndex, self.pathS = RoadNetwork.projectOnPath(path, x, z, 1, leg.last, leg.first, leg.last)
+    local headingX, headingZ = self:getMovingDirection(leg)
+    self.pathIndex, self.pathS = RoadNetwork.projectOnPath(path, x, z, 1, RoadDriver.SEARCH_WINDOW, leg.first, leg.last, headingX, headingZ)
     self.scanner = RoadObstacleScanner.new(vehicle, self.profile)
     self.isWaiting = false
     self.isOnPath = false
@@ -164,7 +175,8 @@ function RoadDriver:updateDriving(dt)
     local isLastLeg = self.legIndex == #path.legs
 
     local x, _, z = getWorldTranslation(vehicle:getAIRootNode())
-    local index, s, deviation = RoadNetwork.projectOnPath(path, x, z, self.pathIndex, RoadDriver.SEARCH_WINDOW, leg.first, leg.last)
+    local headingX, headingZ = self:getMovingDirection(leg)
+    local index, s, deviation = RoadNetwork.projectOnPath(path, x, z, self.pathIndex, RoadDriver.SEARCH_WINDOW, leg.first, leg.last, headingX, headingZ)
     self.pathIndex, self.pathS = index, s
 
     -- the start node may lie a bit away, deviation only counts once the vehicle has reached the path

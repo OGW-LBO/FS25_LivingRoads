@@ -21,7 +21,7 @@ function LivingRoads:loadMap(filename)
         self.roadNetwork = RoadNetwork.new()
         addConsoleCommand("lrNetworkInfo", "Shows the Living Roads road network", "consoleCommandNetworkInfo", self)
         addConsoleCommand("lrDebug", "Toggles path drawing and drive trace of Living Roads", "consoleCommandDebug", self)
-        addConsoleCommand("lrDumpNetwork", "Writes the Living Roads road network to the mod settings folder", "consoleCommandDumpNetwork", self)
+        addConsoleCommand("lrDumpNetwork", "Writes the Living Roads road network to the mod settings folder, with the navigation map round [x z]", "consoleCommandDumpNetwork", self)
     end
 
     addConsoleCommand("lrDriveTo", "Drives the current vehicle over the road network to <x> <z> or the marked target [any]", "consoleCommandDriveTo", self)
@@ -229,7 +229,7 @@ function LivingRoads:consoleCommandDebug()
 end
 
 
-function LivingRoads:consoleCommandDumpNetwork()
+function LivingRoads:consoleCommandDumpNetwork(x, z)
     if not self.roadNetwork.isBuilt then
         self.roadNetwork:build()
     end
@@ -239,7 +239,7 @@ function LivingRoads:consoleCommandDumpNetwork()
 
     createFolder(modSettingsDirectory)
     local filename = modSettingsDirectory .. "roadNetwork.txt"
-    if not self.roadNetwork:writeToFile(filename) then
+    if not self.roadNetwork:writeToFile(filename, tonumber(x), tonumber(z)) then
         return "Could not write " .. filename
     end
 
