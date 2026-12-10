@@ -1,13 +1,10 @@
--- Sub tab "Living Roads" in ESC > Settings, next to General, Display, Controls. The tab and its
--- page come from gui/LivingRoadsSettingsPage.xml and are moved into the settings page of the
--- game; the rows are filled in TrafficSettingsRows.lua, what they do is in
--- TrafficWaypointActions.lua. Not built on a dedicated server.
+-- Sub tab "Living Roads" in ESC > Settings. Tab and page come from gui/LivingRoadsSettingsPage.xml
+-- and are moved into the settings page of the game; rows in TrafficSettingsRows.lua, what they
+-- do in TrafficWaypointActions.lua. Not built on a dedicated server.
 TrafficSettingsPage = {}
 
 TrafficSettingsPage.NAME = "LivingRoadsSettingsPage"
 TrafficSettingsPage.XML_FILENAME = "gui/LivingRoadsSettingsPage.xml"
--- the icon in the header line while the tab is open, a slice of the game
-TrafficSettingsPage.HEADER_SLICE = "gui.icon_position"
 
 TrafficSettingsPage.instance = nil
 
@@ -118,9 +115,10 @@ function TrafficSettingsPage:addToFrame(frame)
         self:selectTab()
     end
 
-    -- The frame reads its header title with the l10n of the game, which knows no text of a mod.
-    -- A title of the game stands in, the update hook writes ours while the tab is open.
-    table.insert(InGameMenuSettingsFrame.HEADER_SLICES, position, TrafficSettingsPage.HEADER_SLICE)
+    -- Header icon and title as the first sub tab has them: icons of other atlases come out
+    -- distorted in the square of the header. The frame reads the title with the l10n of the
+    -- game, which knows no text of a mod; the update hook writes ours while the tab is open.
+    table.insert(InGameMenuSettingsFrame.HEADER_SLICES, position, InGameMenuSettingsFrame.HEADER_SLICES[1])
     table.insert(InGameMenuSettingsFrame.HEADER_TITLES, position, InGameMenuSettingsFrame.HEADER_TITLES[1])
     frame:updateAbsolutePosition()
 
@@ -173,7 +171,8 @@ function TrafficSettingsPage:selectTab()
 end
 
 
--- STRG+ALT+C: ESC > Settings > Living Roads
+-- STRG+ALT+C: ESC > Settings > Living Roads. The settings are opened the way a click on their
+-- icon does it; goToPage counts the pages differently and can land on a page a mod put in.
 function TrafficSettingsPage.open()
     local page = TrafficSettingsPage.instance
     if page == nil or g_gui == nil then
@@ -181,8 +180,14 @@ function TrafficSettingsPage.open()
     end
 
     g_gui:showGui("InGameMenu")
-    g_inGameMenu:goToPage(page.frame)
-    page:selectTab()
+    local menu = g_inGameMenu
+    local tab = menu.pageTabs ~= nil and menu.pageTabs[page.frame] or nil
+    if menu.currentPage ~= page.frame and tab ~= nil then
+        tab.onClickCallback()
+    end
+    if menu.currentPage == page.frame then
+        page:selectTab()
+    end
 end
 
 
@@ -242,8 +247,7 @@ local function getHasCustomButtons(frame, superFunc)
 end
 
 
--- BetterContracts takes the last sub tab as its own when the settings open, with ours behind it
--- that would be ours. Its state is set back to the tab it has.
+-- BetterContracts takes the last sub tab as its own when the settings open, it gets its own back
 local function keepBetterContractsTab(frame)
     local subCategory = InGameMenuSettingsFrame.SUB_CATEGORY.BCONTRACTS
     local modEnvironment = _G["FS25_BetterContracts"]
