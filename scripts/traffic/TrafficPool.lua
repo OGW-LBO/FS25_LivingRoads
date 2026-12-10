@@ -240,13 +240,16 @@ function TrafficPool:onDriveFinished(rig)
         return
     end
 
-    -- after its round the combination drives home, that is it goes where nobody sees it
+    -- After its round, or with more on the road than the hour allows, the combination goes
+    -- home: it vanishes where nobody sees it. In sight it parks or drives on instead.
     rig.hopsLeft = (rig.hopsLeft or 1) - 1
     local x, _, z = getWorldTranslation(rig.tractor.rootNode)
-    if rig.hopsLeft > 0 and self:getCanPark(x, z) then
+    local isRoundDone = rig.hopsLeft <= 0
+    local isSurplus = self.traffic.scheduler ~= nil and self.traffic.scheduler:getIsSurplus()
+    if (isRoundDone or isSurplus) and not TrafficScheduler.getIsSeen(x, z) then
+        self:removeRig(rig, isRoundDone and "round done" or "more on the road than the hour allows")
+    elseif not isRoundDone and self:getCanPark(x, z) then
         self:park(rig, x, z)
-    elseif not TrafficScheduler.getIsSeen(x, z) then
-        self:removeRig(rig, rig.hopsLeft > 0 and "nowhere to park" or "round done")
     else
         self:sendOff(rig)
     end
