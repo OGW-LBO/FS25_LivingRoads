@@ -22,6 +22,10 @@ RoadNetwork.TURN_RADIUS_FACTOR = 1.15
 RoadNetwork.TURN_MARGIN = 2
 RoadNetwork.TURN_ARC_STEP = 1
 RoadNetwork.REVERSE_SPEED = 5
+RoadNetwork.JUNCTION_DISTANCE = 30
+RoadNetwork.JUNCTION_MAX_COS = 0.87
+RoadNetwork.JUNCTION_HEIGHT = 3
+RoadNetwork.JUNCTION_CORNER = 8
 RoadNetwork.OPPOSITE_DOT = -0.3
 RoadNetwork.TWIN_DOT = -0.7
 RoadNetwork.TWIN_MAX_DISTANCE = 9
@@ -43,6 +47,7 @@ RoadNetwork.EDGE_SPLINE = 1
 RoadNetwork.EDGE_JOIN = 2
 RoadNetwork.EDGE_SEGMENT = 3
 RoadNetwork.EDGE_TURN = 4
+RoadNetwork.EDGE_JUNCTION = 5
 
 RoadNetwork.LANES_UNKNOWN = 0
 RoadNetwork.LANES_SINGLE = 1
@@ -163,7 +168,7 @@ function RoadNetwork:addNode(x, y, z, dirX, dirZ, spline, t, splineIndex, maxWid
 end
 
 
-function RoadNetwork:addEdge(from, to, cost, kind, footX, footZ, footT, turn)
+function RoadNetwork:addEdge(from, to, cost, kind, footX, footZ, footT, turn, junction)
     local key = from * 1000000 + to
     if self.edgeKeys[key] then
         return
@@ -176,7 +181,7 @@ function RoadNetwork:addEdge(from, to, cost, kind, footX, footZ, footT, turn)
         self.edges[from] = list
     end
 
-    table.insert(list, {to = to, cost = cost, kind = kind, footX = footX, footZ = footZ, footT = footT, turn = turn})
+    table.insert(list, {to = to, cost = cost, kind = kind, footX = footX, footZ = footZ, footT = footT, turn = turn, junction = junction})
 end
 
 
@@ -229,14 +234,15 @@ function RoadNetwork:build()
     end
 
     self:connectSplines(math.max(RoadNetwork.JOIN_DISTANCE, spacing * 0.6))
+    self:connectJunctions()
     self:connectTurns()
     self:detectLanes()
     self:findMainNetwork()
 
     local stats = self.stats
     stats.totalLength = totalLength
-    print(string.format("[LivingRoads] Road network: %d splines, %.1f km, %d nodes every %d m, %d%% reachable both ways, %d turning places",
-        #splines, totalLength / 1000, #self.nodes, spacing, math.floor(stats.mainNodes * 100 / #self.nodes + 0.5), stats.turns))
+    print(string.format("[LivingRoads] Road network: %d splines, %.1f km, %d nodes every %d m, %d%% reachable both ways, %d turning places, %d bridged junctions",
+        #splines, totalLength / 1000, #self.nodes, spacing, math.floor(stats.mainNodes * 100 / #self.nodes + 0.5), stats.turns, stats.junctions))
     print(string.format("[LivingRoads] Lanes: %d two-lane, %d single-lane, %d one-way, %d with maxWidth, %d segments tighter than 8 m",
         stats.doubleLane, stats.singleLane, stats.unknownLane, stats.withMaxWidth, stats.tightSegments))
 
@@ -384,6 +390,135 @@ end
 -- The vehicle drives forward into S, reverses on an arc onto T and drives off along T.
 -- X is the intersection of both lane lines, the geometry depends on the vehicle and is
 -- worked out in getTurnGeometry.
+-- moves along the lane from fraction f of the segment index -> nextNode, negative distances go back
+function RoadNetwork:walkLane(index, f, distance)
+    local nodes = self.nodes
+    for _ = 1, 100 do
+        local b = nodes[index]
+        local c = nodes[b.nextNode]
+        local length = math.max(MathUtil.vector2Length(c.x - b.x, c.z - b.z), 0.01)
+        local pos = f * length + distance
+        if pos > length then
+            if c.nextNode == nil then
+                return index, 1
+            end
+            distance = pos - length
+            index, f = b.nextNode, 0
+        elseif pos < 0 then
+            if b.prevNode == nil then
+                return index, 0
+            end
+            distance = pos
+            index, f = b.prevNode, 1
+        else
+            return index, pos / length
+        end
+    end
+
+    return index, f
+end
+
+
+function RoadNetwork:getLanePoint(index, f)
+    local b = self.nodes[index]
+    local c = self.nodes[b.nextNode]
+    return b.x + (c.x - b.x) * f, b.z + (c.z - b.z) * f, b.t + (c.t - b.t) * f
+end
+
+
+-- first crossing per other spline of the ray from x, z along dirX, dirZ with a lane
+function RoadNetwork:findLaneCrossings(x, y, z, dirX, dirZ, splineIndex)
+    local nodes = self.nodes
+    local crossings = {}
+
+    self:forEachNodeNear(x, z, RoadNetwork.JUNCTION_DISTANCE + self.spacing, function(i, b)
+        local c = nodes[b.nextNode or 0]
+        if c == nil or b.splineIndex == splineIndex or math.abs(b.y - y) > RoadNetwork.JUNCTION_HEIGHT then
+            return
+        end
+
+        local ex, ez = c.x - b.x, c.z - b.z
+        local length = MathUtil.vector2Length(ex, ez)
+        local denominator = dirX * ez - dirZ * ex
+        if length < 0.01 or math.abs(denominator) < 0.000001 or math.abs((dirX * ex + dirZ * ez) / length) > RoadNetwork.JUNCTION_MAX_COS then
+            return
+        end
+
+        local wx, wz = b.x - x, b.z - z
+        local u = (wx * ez - wz * ex) / denominator
+        local f = (wx * dirZ - wz * dirX) / denominator
+        if u >= 0 and u <= RoadNetwork.JUNCTION_DISTANCE and f >= 0 and f <= 1 then
+            local crossing = crossings[b.splineIndex]
+            if crossing == nil or u < crossing.u then
+                crossings[b.splineIndex] = {u = u, index = i, f = f, dirX = ex / length, dirZ = ez / length}
+            end
+        end
+    end)
+
+    return crossings
+end
+
+
+-- side roads often end some metres before the road they lead into, the lane is extended
+-- to the crossing with the other road and cut round the corner
+function RoadNetwork:connectJunctions()
+    local nodes = self.nodes
+    self.stats.junctions = 0
+
+    local hasIncoming = {}
+    for _, list in pairs(self.edges) do
+        for _, edge in ipairs(list) do
+            hasIncoming[edge.to] = true
+        end
+    end
+
+    local junctions = {}
+    for i, a in ipairs(nodes) do
+        local hasOutgoing = a.nextNode ~= nil or #(self.edges[i] or {}) > 0
+
+        if not hasOutgoing then
+            for _, crossing in pairs(self:findLaneCrossings(a.x, a.y, a.z, a.dirX, a.dirZ, a.splineIndex)) do
+                local corner = math.min(RoadNetwork.JUNCTION_CORNER, crossing.u)
+                local crossX, crossZ = self:getLanePoint(crossing.index, crossing.f)
+                local entryIndex, entryF = self:walkLane(crossing.index, crossing.f, RoadNetwork.JUNCTION_CORNER)
+                local entryX, entryZ, entryT = self:getLanePoint(entryIndex, entryF)
+                local points = {}
+                if crossing.u - corner > 0.5 then
+                    table.insert(points, {crossX - a.dirX * corner, crossZ - a.dirZ * corner})
+                end
+                table.insert(points, {entryX, entryZ})
+                table.insert(junctions, {from = i, to = nodes[entryIndex].nextNode, dirX = a.dirX, dirZ = a.dirZ,
+                    otherX = crossing.dirX, otherZ = crossing.dirZ, length = crossing.u + RoadNetwork.JUNCTION_CORNER,
+                    junction = {points = points, entryT = entryT}})
+            end
+        end
+
+        if a.prevNode == nil and not hasIncoming[i] then
+            for _, crossing in pairs(self:findLaneCrossings(a.x, a.y, a.z, -a.dirX, -a.dirZ, a.splineIndex)) do
+                local corner = math.min(RoadNetwork.JUNCTION_CORNER, crossing.u)
+                local crossX, crossZ = self:getLanePoint(crossing.index, crossing.f)
+                local exitIndex, exitF = self:walkLane(crossing.index, crossing.f, -RoadNetwork.JUNCTION_CORNER)
+                local exitX, exitZ, exitT = self:getLanePoint(exitIndex, exitF)
+                local points = {{exitX, exitZ}}
+                if crossing.u - corner > 0.5 then
+                    table.insert(points, {crossX + a.dirX * corner, crossZ + a.dirZ * corner})
+                end
+                table.insert(junctions, {from = exitIndex, to = i, dirX = crossing.dirX, dirZ = crossing.dirZ,
+                    otherX = a.dirX, otherZ = a.dirZ, length = crossing.u + RoadNetwork.JUNCTION_CORNER,
+                    junction = {exitT = exitT, points = points}})
+            end
+        end
+    end
+
+    -- added afterwards, a bridged lane end must not count as connected for the next one
+    for _, entry in ipairs(junctions) do
+        local cost = entry.length + RoadNetwork.JOIN_COST + RoadNetwork.TURN_COST * math.acos(math.clamp(entry.dirX * entry.otherX + entry.dirZ * entry.otherZ, -1, 1))
+        self:addEdge(entry.from, entry.to, cost, RoadNetwork.EDGE_JUNCTION, nil, nil, nil, nil, entry.junction)
+        self.stats.junctions = self.stats.junctions + 1
+    end
+end
+
+
 function RoadNetwork:connectTurns()
     local nodes = self.nodes
     local tolerance = RoadNetwork.TURN_END_TOLERANCE
@@ -922,6 +1057,23 @@ function RoadNetwork:createPath(route, edges, profile, start)
         elseif edge and edge.kind == RoadNetwork.EDGE_SEGMENT then
             add(edge.footX, nodeB.y, edge.footZ, b)
             addSpline(nodeB.spline, edge.footT, nodeB.t, b)
+            path.numJoins = path.numJoins + 1
+        elseif edge and edge.kind == RoadNetwork.EDGE_JUNCTION then
+            local junction = edge.junction
+            if junction.exitT ~= nil then
+                addSpline(nodeA.spline, nodeA.t, junction.exitT, a)
+            end
+            local n = #path.x
+            local lastX, lastZ = path.x[n], path.z[n]
+            for _, point in ipairs(junction.points) do
+                addLine(lastX, lastZ, point[1], point[2], nodeA.y, a)
+                lastX, lastZ = point[1], point[2]
+            end
+            if junction.entryT ~= nil then
+                addSpline(nodeB.spline, junction.entryT, nodeB.t, b)
+            else
+                addLine(lastX, lastZ, nodeB.x, nodeB.z, nodeB.y, b)
+            end
             path.numJoins = path.numJoins + 1
         elseif edge and edge.kind == RoadNetwork.EDGE_TURN then
             local geometry = RoadNetwork.getTurnGeometry(edge.turn, profile)
