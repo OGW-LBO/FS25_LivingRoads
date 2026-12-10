@@ -150,34 +150,38 @@ function TrafficSettingsPage:onClickAdd(category)
 end
 
 
--- STRG+ALT+C: ESC > Settings > Living Roads. The page is looked up after the menu is open, among
--- the pages it shows (pageMapping): a page switched off keeps a stale number, mostly 1.
+local function findShownPage(menu, frame)
+    local paging = menu.pagingElement
+    for mappingIndex, pageIndex in ipairs(paging.pageMapping or {}) do
+        if paging.pages[pageIndex] ~= nil and paging.pages[pageIndex].element == frame then
+            return mappingIndex
+        end
+    end
+
+    return nil
+end
+
+
+-- STRG+ALT+C: ESC > Settings > Living Roads. The settings are no tab of the menu, they open from
+-- the button "Game settings" of the save page; the key takes the same way a player does.
 function TrafficSettingsPage.open()
     local page = TrafficSettingsPage.instance
     local menu = g_inGameMenu
-    if page == nil or g_gui == nil or menu == nil then
+    if page == nil or g_gui == nil or menu == nil or menu.pageSave == nil or menu.pageSave.gameSettingsButton == nil then
         return
     end
 
     g_gui:showGui("InGameMenu")
-    local paging = menu.pagingElement
-    local state = nil
-    local names = {}
-    for mappingIndex, pageIndex in ipairs(paging.pageMapping or {}) do
-        local element = paging.pages[pageIndex] ~= nil and paging.pages[pageIndex].element or nil
-        table.insert(names, element ~= nil and tostring(element.name) or "?")
-        if state == nil and element == page.frame then
-            state = mappingIndex
-        end
-    end
-    if state ~= nil and menu.currentPage ~= page.frame then
+    local state = findShownPage(menu, menu.pageSave)
+    if menu.currentPage ~= page.frame and menu.currentPage ~= menu.pageSave and state ~= nil then
         menu.pageSelector:setState(state, true)
     end
-    if menu.currentPage == page.frame then
-        page:selectTab()
+    if menu.currentPage == menu.pageSave then
+        menu.pageSave.gameSettingsButton:onFocusActivate()
     end
+    page:selectTab()
 
     local current = menu.currentPage ~= nil and menu.currentPage.name or "none"
-    print(string.format("[LivingRoads] Key for the settings: page %s, menu now on %s; pages %s", tostring(state), current,
-        table.concat(names, ", ")))
+    print(string.format("[LivingRoads] Key for the settings: save page %s, menu now on %s, sub tab open %s", tostring(state), current,
+        tostring(page:getIsTabOpen(page.frame))))
 end

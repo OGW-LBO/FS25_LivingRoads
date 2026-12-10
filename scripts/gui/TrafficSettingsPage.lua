@@ -99,7 +99,6 @@ function TrafficSettingsPage:addToFrame(frame)
     moveInto(tab, frame.subCategoryBox, position)
     table.insert(frame.subCategoryPages, position, self.lrPage)
     table.insert(frame.subCategoryTabs, position, tab)
-    self.subCategory = position
     InGameMenuSettingsFrame.SUB_CATEGORY.LIVING_ROADS = position
 
     -- the button is empty after loading, it takes the width of its text only after a new layout
@@ -142,10 +141,11 @@ function TrafficSettingsPage:addToFrame(frame)
 end
 
 
--- the paging counts the visible sub tabs only, its state is not the number of the sub tab
+-- The paging counts the visible sub tabs only, its state is not the number of the sub tab. The
+-- number is read anew: a mod inserting a sub tab in front of ours shifts SUB_CATEGORY.
 function TrafficSettingsPage:getPagingState(frame)
-    for state, text in ipairs(frame.subCategoryPaging.texts) do
-        if tonumber(text) == self.subCategory then
+    for state, text in ipairs(frame.subCategoryPaging.texts or {}) do
+        if tonumber(text) == InGameMenuSettingsFrame.SUB_CATEGORY.LIVING_ROADS then
             return state
         end
     end
@@ -158,7 +158,7 @@ function TrafficSettingsPage:getIsTabOpen(frame)
     local paging = frame.subCategoryPaging
     local text = paging.texts ~= nil and paging.texts[paging:getState()] or nil
 
-    return text ~= nil and tonumber(text) == self.subCategory
+    return text ~= nil and tonumber(text) == InGameMenuSettingsFrame.SUB_CATEGORY.LIVING_ROADS
 end
 
 
