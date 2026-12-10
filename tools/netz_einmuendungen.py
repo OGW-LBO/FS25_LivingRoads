@@ -4,7 +4,9 @@ Aufruf im Mod-Ordner:  py -I tools/netz_einmuendungen.py [bild.png]
 
 Liest roadNetwork.txt (lrDumpNetwork) und rechnet die Einmuendungen mit dem Code der Mod nach:
 alle Linien je Einmuendung (Boegen, ausholende Boegen, Umfahrungen), ihre Rangfolge und fuer
-drei Testgespanne die Linie, die die Mod waehlen wuerde. Dabei faehrt RoadSweep die Linie ab
+drei Testgespanne die Linie, die die Mod waehlen wuerde. Enthaelt der Export ein Gespann
+(lrDumpNetwork im Fahrzeug oder nach lrDriveTo), kommt es als viertes dazu, ins Bild und als
+Skizze nach gespann.png. Dabei faehrt RoadSweep die Linie ab
 wie der Fahrer und zieht die Anhaenger hinterher:
 - Hindernis: Abstand der Aufbauten zu allem, was die Navigationskarte sperrt (kleiner 0 = gesperrt)
 - Fahrbahn: Abstand der Reifen zum Rand der Fahrbahn (kleiner 0 = Rad auf dem Bankett)
@@ -73,6 +75,50 @@ function getTrace(junction, profile)
 end
 """)
 vehicles = [(v[1], v[2]) for v in lua.globals().makeTestVehicles().values()]
+show = 1
+if n.VEHICLE is not None:
+    V = n.VEHICLE
+    units = lua.table_from([lua.table_from(u) for u in V['units']])
+    real = lua.globals().RoadVehicleProfile.newFromUnits(units, V['turnRadius'], V['width'], V['length'])
+    real.steerOffset = V['steerOffset']
+    vehicles.append(('Eigenes', real))
+    show = len(vehicles) - 1
+    print('Gespann aus dem Export:', V['name'], '-', real.toString(real))
+    print('  Lenkversatz %.2f m, Lenkmittelpunkt %s' % (V['steerOffset'], V['steer']))
+    for j, u in enumerate(V['units'], 1):
+        print('  Glied %d: Zugpunkt %.2f Deichsel %.2f Breite %.2f vorn %.2f hinten %.2f Spur %.2f Raeder %.2f..%.2f' % (
+            j, u['hitch'], u['length'], u['width'], u['front'], u['back'], u['track'], u['wheelBack'], u['wheelFront']))
+    for i, (corners, name) in sorted(V['boxes'].items()):
+        zs = [c[1] for c in corners]
+        print('  Fahrzeug %d %s: Kasten %.2f..%.2f' % (i, name, min(zs), max(zs)), 'Kupplung %.2f %.2f' % V['hitches'][i] if i in V['hitches'] else '')
+    for w in V['wheels']:
+        print('    Rad Fahrzeug %d %s x %.2f z %.2f lenkt %s' % (w[0], 'Hauptteil' if w[1] else 'Bauteil  ', w[2], w[3], 'ja' if w[4] else 'nein'))
+
+    # sketch from above, front up
+    scale = 25
+    xs = [c[0] for corners, _ in V['boxes'].values() for c in corners] + [w[2] for w in V['wheels']]
+    zs = [c[1] for corners, _ in V['boxes'].values() for c in corners] + [w[3] for w in V['wheels']]
+    x0, x1, z0, z1 = min(xs) - 1, max(xs) + 1, min(zs) - 1, max(zs) + 1
+    img = Image.new('RGB', (int((x1 - x0) * scale), int((z1 - z0) * scale)), 'white')
+    d = ImageDraw.Draw(img)
+    px = lambda x, z: ((x1 - x) * scale, (z1 - z) * scale)
+    for corners, name in V['boxes'].values():
+        c = corners
+        d.polygon([px(*c[0]), px(*c[1]), px(*c[3]), px(*c[2])], outline=(0, 0, 0))
+    for i, h in V['hitches'].items():
+        d.ellipse([px(*h)[0] - 5, px(*h)[1] - 5, px(*h)[0] + 5, px(*h)[1] + 5], outline=(0, 0, 255), width=2)
+    for w in V['wheels']:
+        x, y = px(w[2], w[3])
+        d.rectangle([x - 5, y - 10, x + 5, y + 10], fill=(220, 0, 0) if w[4] else (60, 60, 60))
+    if V['steer']:
+        x, y = px(*V['steer'])
+        d.line([x - 8, y, x + 8, y], fill=(0, 160, 0), width=3)
+        d.line([x, y - 8, x, y + 8], fill=(0, 160, 0), width=3)
+    d.text((5, 5), V['name'], fill=(0, 0, 0))
+    sketch = os.path.join(os.path.dirname(sys.argv[1]) if len(sys.argv) > 1 else os.path.dirname(n.DEFAULT), 'gespann.png')
+    img.save(sketch)
+    print('  Skizze:', sketch)
+    print()
 groups = list(lua.globals().collectGroups(net).values())
 RN = lua.globals().RoadNetwork
 blocked = [(p[1], p[2]) for p in net.blockedJunctionPositions.values()]
@@ -107,10 +153,12 @@ for number, group in enumerate(groups, 1):
     rows.append((number, group, texts))
 for x, z in blocked:
     print('  -  %5.0f %5.0f  ohne Linie' % (x, z))
+for line in lua.globals().logs.values():
+    if 'too tight' in line or 'leaves the roadway' in line:
+        print(line)
 
-# overview: one tile per junction with the line of the second test vehicle
+# overview: one tile per junction with the line of the real combination, else the second test vehicle
 tile, cols, scale = 320, 5, 5
-show = 1
 sheet = Image.new('RGB', (cols * tile, math.ceil(len(rows) / cols) * tile), 'white')
 draw = ImageDraw.Draw(sheet)
 for k, (number, group, texts) in enumerate(rows):

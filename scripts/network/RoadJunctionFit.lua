@@ -178,7 +178,7 @@ function RoadNetwork.getJunctionFit(junction, profile)
     local fit = junction.fit[profile.key]
     if fit == nil then
         local free, road = RoadSweep.getMargins(junction, profile)
-        fit = {free = free, road = road}
+        fit = {free = free.margin, road = road.margin, freeWorst = free, roadWorst = road}
         junction.fit[profile.key] = fit
     end
 
@@ -197,6 +197,7 @@ function RoadNetwork.getJunctionChoice(group, profile)
     if choice == nil then
         choice = false
         local bestFree, bestRoad, bestRoom = -math.huge, -math.huge, -math.huge
+        local closest
         local isOnRoadway = false
         for _, junction in ipairs(group.candidates) do
             if isOnRoadway and not getIsSameKind(junction, choice) then
@@ -213,14 +214,18 @@ function RoadNetwork.getJunctionChoice(group, profile)
                     choice, bestRoad = junction, road
                 end
             end
-            bestFree = math.max(bestFree, free)
+            if free > bestFree then
+                bestFree, closest = free, junction
+            end
         end
         group.choice[profile.key] = choice
 
         if not choice then
-            print(string.format("[LivingRoads] Junction at %.0f %.0f too tight for %s, %.1f m short", group.x, group.z, profile.className, -bestFree))
+            print(string.format("[LivingRoads] Junction at %.0f %.0f too tight for %s, %.1f m short: %s", group.x, group.z, profile.className, -bestFree,
+                RoadSweep.getMarginText(closest, closest.fit[profile.key].freeWorst, "body")))
         elseif not isOnRoadway then
-            print(string.format("[LivingRoads] Junction at %.0f %.0f: %s leaves the roadway by %.1f m", group.x, group.z, profile.className, -bestRoad))
+            print(string.format("[LivingRoads] Junction at %.0f %.0f: %s leaves the roadway by %.1f m: %s", group.x, group.z, profile.className, -bestRoad,
+                RoadSweep.getMarginText(choice, choice.fit[profile.key].roadWorst, "tyres")))
         end
     end
 

@@ -216,3 +216,62 @@ function RoadVehicleChain.read(rootVehicle)
 
     return units, steerNode, steerOffset
 end
+
+
+-- the combination for the check on the PC: the links as the mod reads them, then what they
+-- were read from, all in the frame of the AI root node of the tractor (x left, z ahead)
+function RoadVehicleChain.writeToFile(file, rootVehicle)
+    local aiNode = rootVehicle:getAIRootNode()
+    local profile = RoadVehicleProfile.new(rootVehicle)
+    local function toLocal(x, z)
+        local lx, _, lz = worldToLocal(aiNode, x, getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z), z)
+        return lx, lz
+    end
+
+    file:write(string.format("V %.2f %.2f %.2f %.2f %s\n", profile.turnRadius, profile.width, profile.length, profile.steerOffset, rootVehicle:getName()))
+    for _, unit in ipairs(profile.units) do
+        file:write(string.format("U %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f\n", unit.hitch, unit.length, unit.width, unit.front, unit.back,
+            unit.track, unit.wheelFront, unit.wheelBack))
+    end
+
+    local spec = rootVehicle.spec_wheels
+    if spec ~= nil and spec.steeringCenterNode ~= nil then
+        local x, _, z = getWorldTranslation(spec.steeringCenterNode)
+        file:write(string.format("T %.2f %.2f\n", toLocal(x, z)))
+    end
+
+    for i, vehicle in ipairs(rootVehicle.childVehicles or {rootVehicle}) do
+        local size = vehicle.size
+        if size ~= nil and size.width ~= nil and size.length ~= nil and vehicle.rootNode ~= nil then
+            local corners = {}
+            for sx = -1, 1, 2 do
+                for sz = -1, 1, 2 do
+                    local wx, _, wz = localToWorld(vehicle.rootNode, (size.widthOffset or 0) + sx * size.width * 0.5, 0,
+                        (size.lengthOffset or 0) + sz * size.length * 0.5)
+                    local lx, lz = toLocal(wx, wz)
+                    table.insert(corners, string.format("%.2f %.2f", lx, lz))
+                end
+            end
+            file:write(string.format("C %d %s %s\n", i, table.concat(corners, " "), vehicle:getName()))
+        end
+
+        if vehicle ~= rootVehicle and vehicle.getActiveInputAttacherJoint ~= nil then
+            local joint = vehicle:getActiveInputAttacherJoint()
+            if joint ~= nil and joint.node ~= nil then
+                local x, _, z = getWorldTranslation(joint.node)
+                file:write(string.format("H %d %.2f %.2f\n", i, toLocal(x, z)))
+            end
+        end
+
+        if vehicle.getWheels ~= nil then
+            for _, wheel in ipairs(vehicle:getWheels()) do
+                local physics = wheel.physics
+                if wheel.node ~= nil and wheel.node ~= 0 and physics ~= nil and physics.positionX ~= nil then
+                    local x, _, z = localToWorld(wheel.node, physics.positionX, physics.positionY, physics.positionZ)
+                    local lx, lz = toLocal(x, z)
+                    file:write(string.format("W %d %d %.2f %.2f %.3f\n", i, wheel.node == vehicle.rootNode and 1 or 0, lx, lz, physics.rotSpeed or 0))
+                end
+            end
+        end
+    end
+end

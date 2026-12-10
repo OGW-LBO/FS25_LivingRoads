@@ -99,6 +99,7 @@ function LivingRoads:startDrive(vehicle, x, z, ignoreProfile, connection)
     end
 
     local profile = RoadVehicleProfile.new(vehicle)
+    self.lastDriveVehicle = vehicle
     local node = vehicle:getAIRootNode()
     local vx, _, vz = getWorldTranslation(node)
     local dirX, _, dirZ = localDirectionToWorld(node, 0, 0, 1)
@@ -249,12 +250,27 @@ function LivingRoads:consoleCommandDumpNetwork(x, z)
         return "No mod settings folder"
     end
 
+    -- the combination the player sits in, else the one last sent on a drive
+    local vehicle = LivingRoads.getControlledVehicle()
+    if vehicle == nil and self.lastDriveVehicle ~= nil and not self.lastDriveVehicle.isDeleted then
+        vehicle = self.lastDriveVehicle
+    end
+    if vehicle ~= nil then
+        vehicle = vehicle.rootVehicle or vehicle
+        if vehicle.getAIRootNode == nil then
+            vehicle = nil
+        end
+    end
+
     createFolder(modSettingsDirectory)
     local filename = modSettingsDirectory .. "roadNetwork.txt"
-    if not self.roadNetwork:writeToFile(filename, tonumber(x), tonumber(z)) then
+    if not self.roadNetwork:writeToFile(filename, tonumber(x), tonumber(z), vehicle) then
         return "Could not write " .. filename
     end
 
+    if vehicle ~= nil then
+        return string.format("Road network written to %s, with %s", filename, vehicle:getName())
+    end
     return "Road network written to " .. filename
 end
 

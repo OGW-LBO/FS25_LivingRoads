@@ -74,8 +74,8 @@ end
 -- trace, if given, collects every sampled point for the tools on the PC
 function RoadSweep.getEnvelope(guide, points, profile, trace)
     local n = #points
-    local body = {left = {}, right = {}}
-    local tyres = {left = {}, right = {}}
+    local body = {left = {}, right = {}, leftUnit = {}, rightUnit = {}}
+    local tyres = {left = {}, right = {}, leftUnit = {}, rightUnit = {}}
     for k = 1, n do
         body.left[k], body.right[k], tyres.left[k], tyres.right[k] = 0, 0, 0, 0
     end
@@ -156,10 +156,10 @@ function RoadSweep.getEnvelope(guide, points, profile, trace)
             return
         end
         local side = dz * dirsX[bestK] - dx * dirsZ[bestK]
-        if side > 0 then
-            need.left[bestK] = math.max(need.left[bestK], side)
-        else
-            need.right[bestK] = math.max(need.right[bestK], -side)
+        if side > need.left[bestK] then
+            need.left[bestK], need.leftUnit[bestK] = side, unitIndex
+        elseif -side > need.right[bestK] then
+            need.right[bestK], need.rightUnit[bestK] = -side, unitIndex
         end
     end
 
@@ -273,17 +273,43 @@ end
 
 -- the narrowest margins left along a junction line, negative where the combination does not
 -- fit: first between the bodies and anything the navigation map blocks, then, where the line
--- runs on the roadway, between the tyres and its edge
+-- runs on the roadway, between the tyres and its edge. Each comes with the place where it is
+-- tightest, for the log.
 function RoadSweep.getMargins(junction, profile)
     local body, tyres = RoadSweep.getEnvelope(junction.guide, junction.points, profile)
     local clearance = junction.clearance
-    local free, road = math.huge, math.huge
-    for k = 1, #junction.points do
-        free = math.min(free, clearance.freeLeft[k] - body.left[k], clearance.freeRight[k] - body.right[k])
-        if clearance.isOnRoad[k] then
-            road = math.min(road, clearance.roadLeft[k] - tyres.left[k], clearance.roadRight[k] - tyres.right[k])
+    local free = {margin = math.huge}
+    local road = {margin = math.huge}
+    local function check(worst, k, isLeft, room, need)
+        local wanted = isLeft and need.left[k] or need.right[k]
+        if room - wanted < worst.margin then
+            worst.margin, worst.k, worst.isLeft, worst.room, worst.need = room - wanted, k, isLeft, room, wanted
+            worst.unit = (isLeft and need.leftUnit[k] or need.rightUnit[k]) or 1
         end
     end
+    for k = 1, #junction.points do
+        check(free, k, true, clearance.freeLeft[k], body)
+        check(free, k, false, clearance.freeRight[k], body)
+        if clearance.isOnRoad[k] then
+            check(road, k, true, clearance.roadLeft[k], tyres)
+            check(road, k, false, clearance.roadRight[k], tyres)
+        end
+    end
+    free.margin = free.margin + RoadSweep.CELL_TOLERANCE
+    road.margin = road.margin + RoadSweep.CELL_TOLERANCE
 
-    return free + RoadSweep.CELL_TOLERANCE, road + RoadSweep.CELL_TOLERANCE
+    return free, road
+end
+
+
+-- where a margin is tightest, in words for the log
+function RoadSweep.getMarginText(junction, worst, what)
+    if worst.k == nil then
+        return ""
+    end
+    local point = junction.points[worst.k]
+    local link = worst.unit == 1 and "tractor" or string.format("link %d", worst.unit)
+
+    return string.format("%s of the %s on the %s at %.0f %.0f needs %.1f m, room %.1f m", what, link, worst.isLeft and "left" or "right",
+        point[1], point[2], worst.need, worst.room)
 end

@@ -10,8 +10,9 @@ KIND = {1: 'spline', 2: 'join', 3: 'segment', 4: 'turn', 5: 'junction'}
 
 def load(path=DEFAULT):
     splines, points, nodes, edges = {}, {}, {}, {}
-    global BLOCKED, COST, ROAD, JUNCTIONS
+    global BLOCKED, COST, ROAD, JUNCTIONS, VEHICLE
     BLOCKED, COST, ROAD, JUNCTIONS = set(), {}, {}, []
+    VEHICLE = None
     for line in io.open(path, encoding='utf-8'):
         p = line.split()
         if not p:
@@ -39,6 +40,21 @@ def load(path=DEFAULT):
             JUNCTIONS[-1]['points'].append(tuple(float(v) for v in p[1:7]))
         elif p[0] == 'E':
             edges.setdefault(int(p[1]), []).append((int(p[2]), int(p[3]), float(p[4])))
+        # the combination of the dump: links, steering centre, boxes, hitches, wheels
+        elif p[0] == 'V':
+            VEHICLE = {'turnRadius': float(p[1]), 'width': float(p[2]), 'length': float(p[3]), 'steerOffset': float(p[4]),
+                       'name': ' '.join(p[5:]), 'units': [], 'steer': None, 'boxes': {}, 'hitches': {}, 'wheels': []}
+        elif p[0] == 'U':
+            keys = ('hitch', 'length', 'width', 'front', 'back', 'track', 'wheelFront', 'wheelBack')
+            VEHICLE['units'].append(dict(zip(keys, (float(v) for v in p[1:9]))))
+        elif p[0] == 'T':
+            VEHICLE['steer'] = (float(p[1]), float(p[2]))
+        elif p[0] == 'C':
+            VEHICLE['boxes'][int(p[1])] = ([(float(p[k]), float(p[k + 1])) for k in range(2, 10, 2)], ' '.join(p[10:]))
+        elif p[0] == 'H':
+            VEHICLE['hitches'][int(p[1])] = (float(p[2]), float(p[3]))
+        elif p[0] == 'W':
+            VEHICLE['wheels'].append((int(p[1]), p[2] == '1', float(p[3]), float(p[4]), float(p[5])))
     return splines, points, nodes, edges
 
 

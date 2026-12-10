@@ -1,7 +1,8 @@
 -- Text dump of the road network for checking it outside the game, see tools/.
 
--- plain text dump for checking the network outside the game: splines every metre, nodes, edges
-function RoadNetwork:writeToFile(filename, areaX, areaZ)
+-- plain text dump for checking the network outside the game: splines every metre, nodes, edges,
+-- and the combination of the given vehicle
+function RoadNetwork:writeToFile(filename, areaX, areaZ, vehicle)
     if not self:getIsReady() then
         return false
     end
@@ -53,6 +54,10 @@ function RoadNetwork:writeToFile(filename, areaX, areaZ)
                 end
             end
         end
+    end
+
+    if vehicle ~= nil then
+        RoadVehicleChain.writeToFile(file, vehicle)
     end
 
     -- ground cells round every junction, blocked junction and the given area
