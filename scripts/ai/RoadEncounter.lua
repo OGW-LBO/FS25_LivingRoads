@@ -239,6 +239,9 @@ function RoadEncounter:plan(path, s, index, speed)
         share = math.max(need * 0.5, need - other.vergeRoom)
     end
     self.targetOffset = math.min(share, self.vergeRoom)
+    if self.role == RoadEncounter.ROLE_PASS and partner.distance > RoadYield.SHIFT_LENGTH + RoadYield.SPOT_MARGIN + self.driver.profile.front then
+        self.targetOffset = 0
+    end
     self.usesVerge = share > self.roadRoom
     self.isTight = share > self.vergeRoom
 
@@ -266,17 +269,22 @@ function RoadEncounter:plan(path, s, index, speed)
 end
 
 
--- waiting, backing up or stuck: over to the right as far as the place the vehicle is at allows,
--- the waiting place itself was checked to be wide enough
+-- waiting or backing up: over to the right once at the waiting place, which was checked to be
+-- wide enough from a few metres before it; stuck: as far as the road allows
 function RoadEncounter:planMakingWay(s)
     local shift = RoadYield.SHIFT_LENGTH
-    local verge = self.vergeRoom
+    self.targetOffset = 0
     if self.role == RoadEncounter.ROLE_WAIT then
-        _, verge = self.yield:getRoom(s, math.min(s + shift, self.stopS))
+        if s >= self.stopS - self.driver.profile.length - shift then
+            self.targetOffset = self.roleOffset
+        end
     elseif self.role == RoadEncounter.ROLE_BACK then
-        _, verge = self.yield:getRoom(math.max(s - shift, self.backS), s)
+        if s <= self.backS + shift + RoadYield.SPOT_MARGIN then
+            self.targetOffset = self.roleOffset
+        end
+    else
+        self.targetOffset = math.min(self.roleOffset, self.vergeRoom)
     end
-    self.targetOffset = math.min(self.roleOffset, verge)
     self.speed = RoadEncounter.VERGE_SPEED
     self.isTight = true
 end
@@ -300,14 +308,15 @@ end
 function RoadEncounter:decide(s, partner, other)
     local ownVehicle = self.driver.vehicle
     local margin = RoadDriver.STOP_GAP + 2 * RoadYield.SPOT_MARGIN
-    local spotS, spotVerge = self.yield:findSpot(s, s + partner.distance - margin, partner.width, false)
+    local separation = partner.separation
+    local spotS, spotVerge = self.yield:findSpot(s + self:getSpotLead(), s + partner.distance - margin, separation, false)
     local ownDistance = spotS ~= nil and spotS - s or math.huge
 
     local otherS, otherSpot, otherVerge
     local otherDistance = math.huge
     if other ~= nil then
         otherS = other.driver.pathS
-        otherSpot, otherVerge = other.yield:findSpot(otherS, otherS + partner.distance - margin, self.driver.profile.width, false)
+        otherSpot, otherVerge = other.yield:findSpot(otherS + other:getSpotLead(), otherS + partner.distance - margin, separation, false)
         otherDistance = otherSpot ~= nil and otherSpot - otherS or math.huge
     end
 
@@ -324,13 +333,13 @@ function RoadEncounter:decide(s, partner, other)
         return
     end
 
-    if self:tryBackingUp(s, partner.width, partner.vehicle) then
+    if self:tryBackingUp(s, separation, partner.vehicle) then
         if other ~= nil then
             other:setRole(RoadEncounter.ROLE_PASS, ownVehicle, 0)
         end
         return
     end
-    if other ~= nil and other:tryBackingUp(otherS, self.driver.profile.width, ownVehicle) then
+    if other ~= nil and other:tryBackingUp(otherS, separation, ownVehicle) then
         self:setRole(RoadEncounter.ROLE_PASS, partner.vehicle, 0)
         return
     end
@@ -346,18 +355,28 @@ function RoadEncounter:decide(s, partner, other)
 end
 
 
--- only a tractor without trailer backs up, at most BACK_DISTANCE along its own path
-function RoadEncounter:tryBackingUp(s, otherWidth, otherVehicle)
+-- a waiting place has to lie far enough ahead to move over on the way there, a vehicle that
+-- has already stopped cannot move sideways any more
+function RoadEncounter:getSpotLead()
+    local speed = self.driver.vehicle:getLastSpeed() / 3.6
+
+    return self.driver.profile.length + RoadYield.SHIFT_LENGTH + speed * speed / (2 * RoadDriver.DECELERATION)
+end
+
+
+-- only a tractor without trailer backs up, at most BACK_DISTANCE along its own path, and on
+-- past the wider place by the few metres it needs to move over
+function RoadEncounter:tryBackingUp(s, separation, otherVehicle)
     local profile = self.driver.profile
     if profile.hasTrailer then
         return false
     end
 
-    local backS, verge = self.yield:findSpot(math.max(profile.length, s - RoadYield.BACK_DISTANCE), s, otherWidth, true)
-    if backS == nil then
+    local spotS, verge = self.yield:findSpot(math.max(profile.length, s - RoadYield.BACK_DISTANCE + RoadYield.SHIFT_LENGTH), s, separation, true)
+    if spotS == nil then
         return false
     end
-    self:setRole(RoadEncounter.ROLE_BACK, otherVehicle, verge, backS)
+    self:setRole(RoadEncounter.ROLE_BACK, otherVehicle, verge, spotS - RoadYield.SHIFT_LENGTH)
 
     return true
 end

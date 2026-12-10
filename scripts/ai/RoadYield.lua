@@ -3,6 +3,9 @@
 --
 -- Sides: along the path (-dirZ, dirX) points to the right hand side of the direction of travel.
 -- measureClearance gives that side as freeLeft, roadLeft and asphaltLeft.
+--
+-- The navigation map only knows what the map marks as blocking for the AI, roadside trees
+-- often are not. So the verge is also checked for trees, buildings and other fixed objects.
 RoadYield = {}
 local RoadYield_mt = Class(RoadYield)
 
@@ -13,6 +16,13 @@ RoadYield.BACK_DISTANCE = 30
 RoadYield.BACK_LOOK_AHEAD = 4
 RoadYield.BACK_SPEED = 5
 RoadYield.BACK_END_DISTANCE = 0.5
+RoadYield.VERGE_WIDTH = 1
+RoadYield.PROBE_REACH = 6
+RoadYield.PROBE_START = 0.5
+RoadYield.PROBE_STEP = 0.5
+RoadYield.PROBE_GAP = 0.3
+RoadYield.PROBE_BOTTOM = 0.4
+RoadYield.PROBE_HEIGHT = 2.6
 
 
 function RoadYield.new(driver)
@@ -31,8 +41,52 @@ function RoadYield.new(driver)
         track = profile.width
     end
     self.halfTrack = math.min(track, profile.width) * 0.5
+    self.probeMask = CollisionFlag.TREE + CollisionFlag.STATIC_OBJECT + CollisionFlag.BUILDING
+    self.hasHit = false
 
     return self
+end
+
+
+function RoadYield:onProbeOverlap(nodeId)
+    if nodeId == nil or nodeId == 0 then
+        return true
+    end
+    self.hasHit = true
+
+    return false
+end
+
+
+function RoadYield:getIsBlocked(x, z, dirX, dirZ, side, fromD, toD)
+    local d = (fromD + toD) * 0.5
+    local px, pz = x - dirZ * side * d, z + dirX * side * d
+    local halfHeight = RoadYield.PROBE_HEIGHT * 0.5
+    local y = getTerrainHeightAtWorldPos(g_terrainNode, px, 0, pz) + RoadYield.PROBE_BOTTOM + halfHeight
+    self.hasHit = false
+    overlapBox(px, y, pz, 0, math.atan2(dirX, dirZ), 0, (toD - fromD) * 0.5, halfHeight, RoadYield.STATION_STEP * 0.5,
+        "onProbeOverlap", self, self.probeMask, true, true, true, true)
+
+    return self.hasHit
+end
+
+
+-- free distance to one side, shortened to the first tree or fixed object; side 1 is right
+function RoadYield:probeSide(x, z, dirX, dirZ, side, free)
+    local reach = math.min(free, RoadYield.PROBE_REACH)
+    local start = RoadYield.PROBE_START
+    if reach <= start or not self:getIsBlocked(x, z, dirX, dirZ, side, start, reach) then
+        return free
+    end
+
+    local step = RoadYield.PROBE_STEP
+    for d = start, reach - step, step do
+        if self:getIsBlocked(x, z, dirX, dirZ, side, d, d + step) then
+            return math.max(0, d - RoadYield.PROBE_GAP)
+        end
+    end
+
+    return free
 end
 
 
@@ -56,29 +110,25 @@ function RoadYield:getStations(fromS, toS)
     end
 
     if missingFirst ~= nil then
-        local points, hint = {}, nil
+        local points, directions, hint = {}, {}, nil
         local lastK = math.floor(path.length / step)
         for k = math.max(0, missingFirst - 1), math.min(lastK, missingLast + 1) do
-            local x, _, z, _, _, index = RoadNetwork.getPathPoint(path, k * step, hint)
+            local x, _, z, dirX, dirZ, index = RoadNetwork.getPathPoint(path, k * step, hint)
             hint = index
             table.insert(points, {x, z})
+            table.insert(directions, {dirX, dirZ})
         end
         local clearance = network:measureClearance(points)
         local offset = math.max(0, missingFirst - 1) - 1
-        local tolerance = RoadSweep.CELL_TOLERANCE
         for k = missingFirst, missingLast do
             local i = k - offset
-            local tyreEdge = clearance.roadLeft[i]
-            if clearance.isAsphalt[i] then
-                tyreEdge = clearance.asphaltLeft[i]
-            end
-            local rightFree = clearance.freeLeft[i]
-            self.stations[k] = {
-                s = k * step,
-                road = math.min(tyreEdge - self.halfTrack, rightFree - self.halfWidth) + tolerance,
-                verge = rightFree - self.halfWidth + tolerance,
-                width = rightFree + clearance.freeRight[i] + 2 * tolerance
-            }
+            local x, z = points[i][1], points[i][2]
+            local dirX, dirZ = directions[i][1], directions[i][2]
+            local rightFree = self:probeSide(x, z, dirX, dirZ, 1, clearance.freeLeft[i])
+            local leftFree = self:probeSide(x, z, dirX, dirZ, -1, clearance.freeRight[i])
+            local right = self:getSideRoom(rightFree, clearance.isAsphalt[i], clearance.asphaltLeft[i], clearance.roadLeft[i])
+            local left = self:getSideRoom(leftFree, clearance.isAsphalt[i], clearance.asphaltRight[i], clearance.roadRight[i])
+            self.stations[k] = {s = k * step, road = right.road, verge = right.verge, otherVerge = left.verge}
         end
     end
 
@@ -88,6 +138,23 @@ function RoadYield:getStations(fromS, toS)
     end
 
     return list
+end
+
+
+-- how far the vehicle may move to one side: with the tyres on the asphalt or the track, and
+-- with the outer tyres up to VERGE_WIDTH beyond it. The body always keeps clear of obstacles.
+function RoadYield:getSideRoom(free, isAsphalt, asphaltEdge, roadEdge)
+    local tyreEdge = roadEdge
+    if isAsphalt then
+        tyreEdge = asphaltEdge
+    end
+    local tolerance = RoadSweep.CELL_TOLERANCE
+    local body = free - self.halfWidth + tolerance
+
+    return {
+        road = math.min(tyreEdge - self.halfTrack + tolerance, body),
+        verge = math.min(tyreEdge + RoadYield.VERGE_WIDTH - self.halfTrack + tolerance, body)
+    }
 end
 
 
@@ -103,12 +170,11 @@ function RoadYield:getRoom(fromS, toS)
 end
 
 
--- the first place between fromS and toS where the whole combination can stand with room for
--- a vehicle of otherWidth beside it, with a few metres before it to move over; the front of
--- the vehicle at the returned position
-function RoadYield:findSpot(fromS, toS, otherWidth, isBackwards)
+-- the first place between fromS and toS where the whole combination can stand far enough to
+-- the right that the other one gets past, with a few metres before it to move over; the front
+-- of the vehicle at the returned position. Both together have to make up separation.
+function RoadYield:findSpot(fromS, toS, separation, isBackwards)
     local profile = self.driver.profile
-    local needed = profile.width + otherWidth + RoadEncounter.GAP
     local stations = self:getStations(fromS - profile.length - RoadYield.SHIFT_LENGTH, toS + RoadYield.SPOT_MARGIN)
     local step = RoadYield.STATION_STEP
     local stationsBack = math.ceil((profile.length + RoadYield.SHIFT_LENGTH) / step)
@@ -123,7 +189,7 @@ function RoadYield:findSpot(fromS, toS, otherWidth, isBackwards)
         if station.s >= fromS and station.s <= toS and j - stationsBack >= 1 and j + stationsAhead <= #stations then
             local isWide = true
             for m = j - stationsBack, j + stationsAhead do
-                if stations[m].width < needed then
+                if stations[m].verge + stations[m].otherVerge < separation then
                     isWide = false
                     break
                 end
