@@ -26,6 +26,8 @@ RoadEncounter.TRAILER_TOLERANCE = 0.3
 -- close to its place the waiting one stops, also when it only creeps on
 RoadEncounter.WAIT_NEAR = 2
 RoadEncounter.PASS_STUCK_TIME = 10000
+-- held up that long by the passing one itself, the waiting one gets no further
+RoadEncounter.PARTNER_BLOCK_TIME = 5000
 -- braking from road speed takes longer in the game than on paper
 RoadEncounter.LEAD_BRAKING_FACTOR = 1.5
 
@@ -263,7 +265,8 @@ function RoadEncounter:plan(path, s, index, speed)
     local share = need
     local isPassingOther = self.role == nil and other ~= nil and other.role == RoadEncounter.ROLE_PASS and other.roleVehicle ~= ownVehicle
     if self.role == RoadEncounter.ROLE_PASS then
-        share = math.max(0, need - other.roleOffset)
+        -- held up on its way over, the waiting one may stand short of its line
+        share = math.max(0, need - math.min(other.roleOffset, other.offset))
     elseif isPassingOther then
         share = math.max(0, need - other.offset)
     elseif other ~= nil then
@@ -375,6 +378,9 @@ function RoadEncounter:getIsInPlace()
     if self.role == RoadEncounter.ROLE_WAIT then
         -- it has to stand, rolling on it can still move into the way of the passing one
         local isStanding = driver.vehicle:getLastSpeed() < RoadEncounter.MOVING_SPEED * 0.5
+        if isStanding and driver:getIsHeldBy(self.roleVehicle, RoadEncounter.PARTNER_BLOCK_TIME) then
+            return true
+        end
         if not isShifted or not isStanding then
             return false
         end
@@ -491,10 +497,6 @@ function RoadEncounter:setRole(role, vehicle, offset, spotS)
     self.backS = role == RoadEncounter.ROLE_BACK and spotS or nil
 
     if isNew and LivingRoads.debug then
-        local names = {"waits", "backs up", "is stuck", "passes"}
-        print(string.format("[LivingRoads] %s %s for %s, %.1f m to the right", self.driver.vehicle:getName(), names[role], vehicle:getName(), offset))
-        if spotS ~= nil then
-            print("[LivingRoads]   right side " .. self.yield:getStationText(spotS))
-        end
+        self:printRole(spotS)
     end
 end

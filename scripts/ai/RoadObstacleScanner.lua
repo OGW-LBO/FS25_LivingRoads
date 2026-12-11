@@ -42,7 +42,7 @@ function RoadObstacleScanner:update(dt, path, s, range, lead, maxS, sideOffset, 
     self.timer = RoadObstacleScanner.INTERVAL
 
     self.distance = math.huge
-    self.hitKind, self.hitNode = nil, nil
+    self.hitKind, self.hitVehicle = nil, nil
     self.passing = passing
     sideOffset = sideOffset or 0
     local boxLength = RoadObstacleScanner.BOX_LENGTH
@@ -94,6 +94,7 @@ function RoadObstacleScanner:onObstacleOverlap(nodeId)
             if rootVehicle == self.rootVehicle or (self.passing ~= nil and object == self.passing) then
                 return true
             end
+            self.hitVehicle = rootVehicle
         end
         self:setHit(RoadObstacleScanner.HIT_VEHICLE, nodeId)
         return false
@@ -108,7 +109,7 @@ function RoadObstacleScanner:onObstacleOverlap(nodeId)
 end
 
 
--- what stands in the way, for the log
+-- what stands in the way, for the log, a vehicle also for the encounter
 function RoadObstacleScanner:setHit(kind, nodeId)
     self.hasHit = true
     self.hitKind = kind

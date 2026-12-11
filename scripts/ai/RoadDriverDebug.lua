@@ -42,6 +42,16 @@ function RoadDriver:printObstacleStop(distance)
 end
 
 
+function RoadEncounter:printRole(spotS)
+    local names = {"waits", "backs up", "is stuck", "passes"}
+    print(string.format("[LivingRoads] %s %s for %s, %.1f m to the right", self.driver.vehicle:getName(), names[self.role],
+        self.roleVehicle:getName(), self.roleOffset))
+    if spotS ~= nil then
+        print("[LivingRoads]   right side " .. self.yield:getStationText(spotS))
+    end
+end
+
+
 -- free to pass and still standing beside the other one for a while: touching its trailer
 -- or held by the verge, the line says which
 function RoadEncounter:checkPassStuck(passState, partner, other)

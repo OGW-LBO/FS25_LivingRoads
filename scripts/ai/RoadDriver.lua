@@ -469,3 +469,9 @@ function RoadDriver:release(result)
     self:printStats(result)
     self.state = RoadDriver.STATE_FINISHED
 end
+
+
+-- standing for longer than time (ms) in front of that vehicle
+function RoadDriver:getIsHeldBy(vehicle, time)
+    return self.isWaiting and self.scanner.hitVehicle == vehicle and g_time - self.waitStartTime > time
+end
