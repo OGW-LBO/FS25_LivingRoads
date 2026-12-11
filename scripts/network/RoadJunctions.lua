@@ -475,7 +475,8 @@ function RoadNetwork:startJunctions()
         self.stats.cornerJoins, self.stats.keptCornerJoins = numFitted, numKept
 
         if #groups > 0 then
-            print(string.format("[LivingRoads] Junction room: %d lines for %d junctions, narrowest gap %.1f m at %.0f %.0f, %d best lines partly off the tarmac, %d sharp joins fitted, %d kept straight",
+            print(string.format("[LivingRoads] Junction room: %d lines for %d junctions, narrowest gap %.1f m at %.0f %.0f, "
+                .. "%d best lines partly off the tarmac, %d sharp joins fitted, %d kept straight",
                 numLines, #groups, narrowest, narrowestX, narrowestZ, numOffRoad, numFitted, numKept))
         end
     end

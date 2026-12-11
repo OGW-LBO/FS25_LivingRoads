@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
-<modDesc descVersion="113">
+<modDesc descVersion="116">
     <author>OGW</author>
-    <version>2.0.0.33</version>
+    <version>2.0.0.34</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -15,6 +15,12 @@ Ins Fahrzeug setzen und in der Konsole lrDriveTo <x> <z> eingeben: Das Fahrzeug 
 
 Wegpunkte wie bisher: Strg+Alt+O setzt einen, Strg+Alt+U entfernt den letzten, Strg+Alt+C zeigt sie nacheinander. Auf der großen Karte sind sie orange markiert. lrSettings zeigt die Einstellungen oder ändert eine.
 
+Changelog 2.0.0.34:
+- Nachbar-Gespanne warten an Kreuzungen, bis die Autos des Spiels durch sind, und fahren beim Abbiegen keinem Auto mehr in die Seite
+- Die Autos des Spiels halten früher vor den Gespannen
+- Im Mehrspieler hängt der Anhänger auch bei den Mitspielern gleich richtig am Traktor
+- Läuft der Dedicated Server ohne Spieler weiter, räumt die Mod ihre Gespanne nach einer Minute ab und startet neu, sobald jemand beitritt
+
 github.com/OGW-LBO/FS25_LivingRoads
 ]]></de>
         <en><![CDATA[
@@ -24,8 +30,29 @@ Get into a vehicle and type lrDriveTo <x> <z> in the console: it drives there ov
 
 Waypoints as before: Ctrl+Alt+O places one, Ctrl+Alt+U removes the last, Ctrl+Alt+C shows them one by one. They are marked orange on the big map. lrSettings shows the settings or changes one.
 
+Changelog 2.0.0.34:
+- Neighbour combinations wait at junctions until the cars of the game have passed, and no longer drive into the side of a car while turning
+- The cars of the game stop earlier in front of the combinations
+- In multiplayer the trailer is coupled properly for the other players too
+- If the dedicated server keeps running without players, the mod clears its combinations after a minute and starts again once someone joins
+
 github.com/OGW-LBO/FS25_LivingRoads
 ]]></en>
+        <fr><![CDATA[
+Version de test du nouveau moteur de conduite. Pas encore de trafic, seulement un trajet d'essai avec ton propre véhicule.
+
+Monte dans un véhicule et tape lrDriveTo <x> <z> dans la console : il s'y rend par le réseau routier IA de la carte. lrStop annule, lrNetworkInfo affiche le réseau routier.
+
+Points de passage comme avant : Ctrl+Alt+O en pose un, Ctrl+Alt+U retire le dernier, Ctrl+Alt+C les affiche l'un après l'autre. Ils sont marqués en orange sur la grande carte. lrSettings affiche les réglages ou en modifie un.
+
+Changelog 2.0.0.34:
+- Les attelages voisins attendent aux carrefours que les voitures du jeu soient passées, et ne percutent plus de voiture en tournant
+- Les voitures du jeu s'arrêtent plus tôt devant les attelages
+- En multijoueur, la remorque est aussi bien attelée chez les autres joueurs
+- Si le serveur dédié tourne sans joueurs, le mod retire ses attelages au bout d'une minute et redémarre dès que quelqu'un se connecte
+
+github.com/OGW-LBO/FS25_LivingRoads
+]]></fr>
     </description>
     <iconFilename>icon_LivingRoads.dds</iconFilename>
     <multiplayer supported="true"/>
