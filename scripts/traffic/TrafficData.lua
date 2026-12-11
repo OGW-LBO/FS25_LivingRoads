@@ -162,6 +162,14 @@ end
 
 
 function TrafficData:update(dt)
+    -- also on an empty server, the first player should not wait for it
+    local catalog = self.catalog
+    if catalog ~= nil and not catalog.isWarm and LivingRoads.roadNetwork:getIsReady() then
+        local startTime = TrafficTiming.start()
+        catalog:updateWarmUp()
+        TrafficTiming.measure(startTime, "Catalog warm-up")
+    end
+
     if self.isDedicated and self:updateEmptyServer(dt) then
         return
     end

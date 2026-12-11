@@ -29,6 +29,9 @@ TrafficCatalog.BLOCKED_CATEGORIES = {
     COTTONTRANSPORT = true, BEETLOADING = true, SILOCOMPACTION = true,
 }
 TrafficCatalog.WATER_WORDS = {"boat", "ship", "ferry", "barge", "vessel", "aquaculture", "maritime", "fishing"}
+-- reading the shop data of all items at once stops the game for seconds, it is read ahead
+-- this long per frame right after the road network is built
+TrafficCatalog.WARM_UP_SLICE = 0.008
 
 
 function TrafficCatalog.new()
@@ -40,6 +43,8 @@ function TrafficCatalog.new()
     -- files that turned out unable to drive on their own, for this session
     self.blockedFiles = {}
     self.isBuilt = false
+    self.isWarm = false
+    self.warmIndex = 1
 
     return self
 end
@@ -145,6 +150,46 @@ local function getIsWaterVehicle(filename)
 end
 
 
+-- an item whose shop data the catalog reads, whatever vehicle classes are switched on
+local function getIsCandidate(item)
+    local filename = item.xmlFilename
+    if filename == nil or item.bundleInfo ~= nil or getIsWaterVehicle(filename) or getIsInCategories(item, TrafficCatalog.BLOCKED_CATEGORIES) then
+        return false
+    end
+    for _, category in ipairs(TrafficWaypoints.VEHICLE_CATEGORIES) do
+        if item.categoryName == category.name then
+            return true
+        end
+    end
+
+    return getIsInCategories(item, TrafficCatalog.IMPLEMENT_CATEGORIES) or getIsInCategories(item, TrafficCatalog.TRAILER_CATEGORIES)
+end
+
+
+-- reads the shop data a little per frame, the catalog is then built without a stop
+function TrafficCatalog:updateWarmUp()
+    local items = g_storeManager:getItems()
+    local deadline = getTimeSec() + TrafficCatalog.WARM_UP_SLICE
+    local index = self.warmIndex
+    while index <= #items do
+        local item = items[index]
+        index = index + 1
+        if getIsCandidate(item) and item.specs == nil then
+            getSpecs(item)
+            if getTimeSec() >= deadline then
+                break
+            end
+        end
+    end
+    self.warmIndex = index
+
+    if index > #items then
+        self.isWarm = true
+        print(string.format("[LivingRoads] Shop data of %d items read for the traffic catalog", #items))
+    end
+end
+
+
 function TrafficCatalog:build(settings, waypoints)
     self.vehicles = {}
     self.trailers = {}
@@ -194,6 +239,11 @@ end
 
 
 function TrafficCatalog:addImplement(item, maxCapacity, maxTrailerWeight)
+    -- the shop data of anything else is never needed
+    if not getIsInCategories(item, TrafficCatalog.IMPLEMENT_CATEGORIES) and not getIsInCategories(item, TrafficCatalog.TRAILER_CATEGORIES) then
+        return
+    end
+
     local weight = getWeight(item)
     local capacity = getCapacity(item)
     local entry = {filename = item.xmlFilename, weight = weight, neededPower = getNeededPower(item)}
