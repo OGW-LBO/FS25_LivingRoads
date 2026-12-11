@@ -107,15 +107,17 @@ function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance, useSpawnP
 
     -- the regulars of the farm first, a stranger only when they are all out
     local catalog = traffic:getCatalog()
-    local regular, vehicleEntry, implementEntry = traffic.regulars:pick(catalog, self.rigs)
+    local regular, vehicleEntry = traffic.regulars:pick(catalog, self.rigs)
     if regular == nil then
         vehicleEntry = catalog:pickVehicle()
         if vehicleEntry == nil then
             return false, "no vehicle in the catalog, check the vehicle categories"
         end
-        if self:getWantsImplement() then
-            implementEntry = catalog:pickImplement(vehicleEntry)
-        end
+    end
+    -- a regular too takes whatever fits this time, or goes alone
+    local implementEntry
+    if self:getWantsImplement() then
+        implementEntry = catalog:pickImplement(vehicleEntry)
     end
 
     self.places.isHiddenOnly = isHidden == true
@@ -136,7 +138,7 @@ function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance, useSpawnP
     local settings = traffic.settings
     local hopsMin = settings:get("patrolHopsMin")
     if regular == nil then
-        regular = traffic.regulars:add(vehicleEntry, implementEntry)
+        regular = traffic.regulars:add(vehicleEntry)
     end
     local rig = {id = self.nextRigId, farmId = farmId, place = place, vehicleEntry = vehicleEntry, implementEntry = implementEntry,
         regular = regular, hopsLeft = math.random(hopsMin, math.max(hopsMin, settings:get("patrolHopsMax")))}

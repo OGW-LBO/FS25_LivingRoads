@@ -22,7 +22,7 @@ Changelog 2.0.0.46:
 - Neuer Fahrkern auf dem KI-Straßennetz der Karte, mit der echten Fahrphysik der Fahrzeuge
 - Begegnungen: nach rechts ausweichen, an breiteren Stellen warten, auf engen Straßen zurücksetzen
 - An Kreuzungen haben die Autos des Spiels Vorfahrt
-- Stammfahrzeuge des Nachbarhofs, die immer wiederkommen
+- Stammfahrzeuge des Nachbarhofs, die immer wiederkommen, mal mit Anhänger oder Gerät, mal solo
 - Licht bei Nacht und Regen
 - Neue Fahrzeugklasse „Autos und Motorräder“, am Anfang aus
 - Läuft der Dedicated Server ohne Spieler weiter, werden die Gespanne nach einer Minute abgeräumt
@@ -43,7 +43,7 @@ Changelog 2.0.0.46:
 - New driving core on the map's AI road network, with the real physics of the vehicles
 - Encounters: moving over to the right, waiting at wider spots, backing up on narrow roads
 - The cars of the game have the right of way at junctions
-- Regular vehicles of the neighbour farm that keep coming back
+- Regular vehicles of the neighbour farm that keep coming back, with a trailer or implement or alone
 - Lights at night and in rain
 - New vehicle class "Cars and motorbikes", off at first
 - If the dedicated server keeps running without players, the combinations are cleared after a minute
@@ -64,7 +64,7 @@ Changelog 2.0.0.46:
 - Nouveau moteur de conduite sur le réseau routier IA de la carte, avec la vraie physique des véhicules
 - Croisements : se serrer à droite, attendre à un endroit plus large, reculer sur les routes étroites
 - Aux carrefours, les voitures du jeu ont la priorité
-- Des véhicules attitrés de la ferme voisine qui reviennent régulièrement
+- Des véhicules attitrés de la ferme voisine qui reviennent régulièrement, avec remorque, outil ou seuls
 - Feux la nuit et sous la pluie
 - Nouvelle classe de véhicules « Voitures et motos », désactivée au départ
 - Si le serveur dédié tourne sans joueurs, les attelages sont retirés au bout d'une minute

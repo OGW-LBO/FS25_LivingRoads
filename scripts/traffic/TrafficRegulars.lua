@@ -1,5 +1,6 @@
--- The neighbour farm's own vehicles: a few tractors, each with its implement, that come back
--- again and again. The first ones sent out become the regulars, the savegame keeps them.
+-- The neighbour farm's own vehicles: a few tractors that come back again and again, each time
+-- with whatever implement fits or alone, like on a farm. The first ones sent out become the
+-- regulars, the savegame keeps them.
 -- Server only.
 TrafficRegulars = {}
 local TrafficRegulars_mt = Class(TrafficRegulars)
@@ -12,7 +13,7 @@ TrafficRegulars.COUNT = 3
 function TrafficRegulars.new()
     local self = setmetatable({}, TrafficRegulars_mt)
 
-    -- {vehicle = filename, implement = filename or nil}
+    -- {vehicle = filename}
     self.entries = {}
 
     return self
@@ -36,7 +37,7 @@ function TrafficRegulars:load(savegameDirectory)
         if vehicle == nil then
             break
         end
-        table.insert(self.entries, {vehicle = vehicle, implement = getXMLString(xmlFile, key .. "#implement")})
+        table.insert(self.entries, {vehicle = vehicle})
         i = i + 1
     end
     delete(xmlFile)
@@ -55,9 +56,6 @@ function TrafficRegulars:save(savegameDirectory)
     for i, entry in ipairs(self.entries) do
         local key = string.format("%s.regular(%d)", root, i - 1)
         setXMLString(xmlFile, key .. "#vehicle", entry.vehicle)
-        if entry.implement ~= nil then
-            setXMLString(xmlFile, key .. "#implement", entry.implement)
-        end
     end
     saveXMLFile(xmlFile)
     delete(xmlFile)
@@ -80,9 +78,8 @@ local function findEntry(lists, filename)
 end
 
 
--- a regular that is not on the road or parked right now, as catalog entries. A regular whose
--- vehicle left the catalog gives its place to the next new one, one whose implement went
--- drives alone.
+-- a regular that is not on the road or parked right now, with its catalog entry. A regular whose
+-- vehicle left the catalog gives its place to the next new one.
 function TrafficRegulars:pick(catalog, rigs)
     local busy = {}
     for _, rig in ipairs(rigs) do
@@ -107,22 +104,18 @@ function TrafficRegulars:pick(catalog, rigs)
     end
 
     local choice = free[math.random(#free)]
-    local implementEntry = findEntry({catalog.trailers, catalog.implements}, choice.regular.implement)
-    if implementEntry ~= nil and (catalog.blockedFiles[implementEntry.filename] or not TrafficCatalog.getFits(choice.vehicleEntry, implementEntry)) then
-        implementEntry = nil
-    end
 
-    return choice.regular, choice.vehicleEntry, implementEntry
+    return choice.regular, choice.vehicleEntry
 end
 
 
 -- while there is room the new combination becomes a regular
-function TrafficRegulars:add(vehicleEntry, implementEntry)
+function TrafficRegulars:add(vehicleEntry)
     if #self.entries >= TrafficRegulars.COUNT then
         return nil
     end
 
-    local entry = {vehicle = vehicleEntry.filename, implement = implementEntry ~= nil and implementEntry.filename or nil}
+    local entry = {vehicle = vehicleEntry.filename}
     table.insert(self.entries, entry)
 
     return entry
@@ -132,11 +125,7 @@ end
 function TrafficRegulars:getText()
     local names = {}
     for _, entry in ipairs(self.entries) do
-        local name = string.match(entry.vehicle, "([^/]+)%.xml$") or entry.vehicle
-        if entry.implement ~= nil then
-            name = name .. " + " .. (string.match(entry.implement, "([^/]+)%.xml$") or entry.implement)
-        end
-        table.insert(names, name)
+        table.insert(names, string.match(entry.vehicle, "([^/]+)%.xml$") or entry.vehicle)
     end
 
     return string.format("Regulars (%d of %d): %s", #self.entries, TrafficRegulars.COUNT, #names > 0 and table.concat(names, ", ") or "none yet")
