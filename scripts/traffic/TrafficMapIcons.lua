@@ -150,7 +150,7 @@ local function drawMapFrame(frame)
 end
 
 
--- the map frame is hooked once the own player is in the game, like the old builds did
+-- the map frame is hooked once the own player is in the game
 function TrafficMapIcons.installDrawHook()
     if TrafficMapIcons.isDrawHooked or InGameMenuMapFrame == nil then
         return

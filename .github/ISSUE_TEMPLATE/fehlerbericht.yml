@@ -6,17 +6,17 @@ body:
     attributes:
       value: |
         Danke für die Meldung zu **Lebendige Straßen** (FS25_LivingRoads)! Bitte **keine persönlichen Daten** einfügen.
-        Log-Dateien enthalten Benutzernamen und Pfade — bitte vorher ersetzen, zum Beispiel
-        `C:\Users\Max\...` durch `%USERPROFILE%\...`.
+        Log-Dateien enthalten Benutzernamen und Pfade, bitte vorher ersetzen, zum Beispiel
+        `C:\Users\Max\Documents` durch `%USERPROFILE%\Documents`.
 
         Thanks for reporting. Please remove personal data from logs before posting.
 
   - type: input
     id: build
     attributes:
-      label: Build-Nummer
-      description: 'Steht im Log beim Start, Zeile "NachbarFelder: loadMap auf SERVER (Build …)"'
-      placeholder: "153"
+      label: Version der Mod
+      description: 'Steht im Log beim Start, Zeile "Available mod: ... (Version: 2.0.0.0) FS25_LivingRoads"'
+      placeholder: "2.0.0.47"
     validations:
       required: true
 
@@ -46,9 +46,9 @@ body:
       label: Was passiert?
       description: Was hast du gemacht, was ist dann passiert?
       placeholder: |
-        1. Spawnpunkt im Reiter Wegpunkte gesetzt
-        2. Traktor mit Anbaugerät wird dort geladen
-        3. Fahrzeug bleibt stehen und fährt nicht los
+        1. Spawnpunkt gesetzt
+        2. Gespann wird dort geladen
+        3. Gespann bleibt stehen und fährt nicht los
     validations:
       required: true
 
@@ -64,7 +64,7 @@ body:
     attributes:
       label: Log-Auszug
       description: |
-        Die Zeilen, die mit "NachbarFelder:" beginnen, rund um das Problem.
+        Die Zeilen, die mit "[LivingRoads]" beginnen, rund um das Problem.
         Log liegt unter `%USERPROFILE%\Documents\My Games\FarmingSimulator2025\log.txt`,
         beim Dedicated Server im Serverprofil.
       render: text

@@ -1,4 +1,4 @@
--- lrSettings shows and changes the traffic settings until they get their page in the menu
+-- lrSettings shows and changes the traffic settings from the console
 TrafficConsole = {}
 
 

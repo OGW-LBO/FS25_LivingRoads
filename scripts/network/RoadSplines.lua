@@ -158,13 +158,6 @@ end
 -- AI splines are one-way lanes. Two splines are joined where one runs into the other,
 -- either at a node or anywhere along a segment. Junctions rarely sit exactly on a node,
 -- so testing segments keeps the join distance small and parallel roads stay apart.
-function RoadNetwork:connectSplines(joinDistance)
-    for i = 1, #self.nodes do
-        self:joinSplineNode(i, joinDistance)
-    end
-end
-
-
 function RoadNetwork:joinSplineNode(i, joinDistance)
     local nodes = self.nodes
     local a = nodes[i]

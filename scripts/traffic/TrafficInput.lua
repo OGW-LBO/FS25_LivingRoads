@@ -1,4 +1,4 @@
--- The four keys of the old builds. They are registered with the global player actions, the
+-- The four keys of the mod. They are registered with the global player actions, the
 -- game repeats that when the player enters a vehicle, so they work on foot and at the wheel.
 TrafficInput = {}
 
@@ -33,18 +33,6 @@ function TrafficInput.registerActionEvents()
                 TrafficInput.eventIds[action.name] = eventId
             end
         end
-    end
-end
-
-
-function TrafficInput.removeActionEvents()
-    if g_inputBinding == nil then
-        return
-    end
-
-    for name, eventId in pairs(TrafficInput.eventIds) do
-        g_inputBinding:removeActionEvent(eventId)
-        TrafficInput.eventIds[name] = nil
     end
 end
 

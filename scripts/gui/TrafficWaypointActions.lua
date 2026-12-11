@@ -162,7 +162,7 @@ local function findShownPage(menu, frame)
 end
 
 
--- STRG+ALT+C: ESC > Settings > Living Roads. The settings are no tab of the menu, they open from
+-- Ctrl+Alt+C: ESC > Settings > Living Roads. The settings are no tab of the menu, they open from
 -- the button "Game settings" of the save page; the key takes the same way a player does.
 function TrafficSettingsPage.open()
     local page = TrafficSettingsPage.instance

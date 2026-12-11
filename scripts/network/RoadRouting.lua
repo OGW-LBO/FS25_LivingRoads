@@ -148,7 +148,6 @@ local function estimate(job, i)
 end
 
 
--- true or false, nil when a junction still has to be checked and the time is up
 -- what kept the search back, counted with the first place, for the text when nothing is found
 local function refuse(job, name, fromNode)
     local entry = job.refused[name]
@@ -164,6 +163,7 @@ local function refuse(job, name, fromNode)
 end
 
 
+-- true or false, nil when a junction still has to be checked and the time is up
 local function canUse(job, fromNode, edge, deadline)
     local profile, vehicleProfile = job.profile, job.vehicleProfile
     if edge.kind == RoadNetwork.EDGE_TURN and (vehicleProfile == nil or RoadNetwork.getTurnGeometry(edge.turn, vehicleProfile) == nil) then
@@ -342,13 +342,3 @@ function RoadNetwork:continuePathSearch(job, deadline)
     return true
 end
 
-
-function RoadNetwork:findPath(startX, startZ, dirX, dirZ, targetX, targetZ, profile, ignoreProfile)
-    local job, reason = self:startPathSearch(startX, startZ, dirX, dirZ, targetX, targetZ, profile, ignoreProfile)
-    if job == nil then
-        return nil, reason
-    end
-    self:continuePathSearch(job, nil)
-
-    return job.path, job.reason
-end

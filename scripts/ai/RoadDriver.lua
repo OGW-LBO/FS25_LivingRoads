@@ -275,7 +275,7 @@ function RoadDriver:updateDriving(dt)
 
         if g_time > self.nextTraceTime then
             self.nextTraceTime = g_time + RoadDriver.TRACE_INTERVAL
-            print(string.format("[LivingRoads] trace pos %.1f %.1f, s %.0f/%.0f, leg %d/%d %s, off path %.2f m, %.1f km/h, limit %.1f km/h, look ahead %.1f m",
+            print(string.format("[LivingRoads] Trace pos %.1f %.1f, s %.0f/%.0f, leg %d/%d %s, off path %.2f m, %.1f km/h, limit %.1f km/h, look ahead %.1f m",
                 x, z, s, path.length, self.legIndex, #path.legs, leg.isForward and "forward" or "reverse",
                 deviation, speed * 3.6, maxSpeed, lookAhead))
         end
@@ -313,7 +313,7 @@ function RoadDriver:startNextLeg()
 
     if LivingRoads.debug then
         local leg = self.path.legs[self.legIndex]
-        print(string.format("[LivingRoads] leg %d/%d %s from s %.0f", self.legIndex, #self.path.legs,
+        print(string.format("[LivingRoads] Leg %d/%d %s from s %.0f", self.legIndex, #self.path.legs,
             leg.isForward and "forward" or "reverse", self.path.s[leg.first]))
     end
 end

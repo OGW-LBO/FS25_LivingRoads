@@ -124,7 +124,7 @@ function RoadNetwork:startJunctions()
         end
     end
 
-    -- sharp joins left out by connectSplines: the lanes to look for at those lane ends
+    -- sharp joins left out by joinSplineNode: the lanes to look for at those lane ends
     local cornersOut, cornersIn, covered = {}, {}, {}
     for _, corner in ipairs(self.cornerJoins or {}) do
         local list = corner.isIn and cornersIn or cornersOut
@@ -407,7 +407,6 @@ function RoadNetwork:startJunctions()
         return false
     end
 
-    -- added afterwards, a bridged lane end must not count as connected for the next one
     local narrowest, narrowestX, narrowestZ, numOffRoad, numLines = math.huge, 0, 0, 0, 0
     -- one line per call, then the group as a whole; true once all groups are done
     local groupIndex, entryIndex, entries = 1, 1, nil
@@ -458,6 +457,8 @@ function RoadNetwork:startJunctions()
         return false
     end
 
+    -- the kept sharp joins are added only now, a lane end bridged by one must not count as
+    -- connected while the groups are fitted
     function work.finish()
         local numFitted, numKept = 0, 0
         self.droppedCorners = {}

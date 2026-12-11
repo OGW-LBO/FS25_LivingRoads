@@ -18,14 +18,6 @@ RoadNetwork.TURN_DEFAULT_WIDTH = 2.5
 -- The vehicle drives forward into S, reverses on an arc onto T and drives off along T.
 -- X is the intersection of both lane lines, the geometry depends on the vehicle and is
 -- worked out in getTurnGeometry.
-function RoadNetwork:connectTurns()
-    self.stats.turns = 0
-    for i = 1, #self.nodes do
-        self:connectTurnNode(i)
-    end
-end
-
-
 function RoadNetwork:connectTurnNode(i)
     local nodes = self.nodes
     local tolerance = RoadNetwork.TURN_END_TOLERANCE

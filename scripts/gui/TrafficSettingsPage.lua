@@ -45,8 +45,6 @@ local function getSettingsFrame()
 end
 
 
--- The menu can outlive a savegame, a page added before is still in it.
--- Returns the page, nil if the settings page of the game is not there.
 -- The page list of ESC > Help takes its symbols by slice id (iconSliceId in the modDesc), so the
 -- atlas has to be known to the overlay manager before the help is opened.
 local function registerHelpIcons()
@@ -61,6 +59,8 @@ local function registerHelpIcons()
 end
 
 
+-- The menu can outlive a savegame, a page added before is still in it.
+-- Returns the page, nil if the settings page of the game is not there.
 function TrafficSettingsPage.install()
     registerHelpIcons()
     local frame = getSettingsFrame()

@@ -156,15 +156,3 @@ function RoadNetwork:measureClearance(points)
     return clearance
 end
 
-
--- smallest values along the whole line
-function RoadNetwork.getClearanceMinimum(clearance)
-    local result = {freeLeft = math.huge, freeRight = math.huge, roadLeft = math.huge, roadRight = math.huge}
-    for key in pairs(result) do
-        for _, value in ipairs(clearance[key]) do
-            result[key] = math.min(result[key], value)
-        end
-    end
-
-    return result
-end

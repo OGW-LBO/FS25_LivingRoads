@@ -1,7 +1,6 @@
 -- Text dump of the road network for checking it outside the game, see tools/.
 
--- plain text dump for checking the network outside the game: splines every metre, nodes, edges,
--- and the combination of the given vehicle
+-- splines every metre, nodes, edges, and the combination of the given vehicle
 function RoadNetwork:writeToFile(filename, areaX, areaZ, vehicle)
     if not self:getIsReady() then
         return false

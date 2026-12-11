@@ -8,15 +8,15 @@ TrafficWaypoints.MIN_DISTANCE = 10
 TrafficWaypoints.CATEGORY_NORMAL = 0
 TrafficWaypoints.CATEGORY_SHORT = 1
 TrafficWaypoints.CATEGORY_LONG = 2
--- 3 is used by targets taken from the road network, it is never stored
+-- 3 stays unused, the files know the kinds by number
 TrafficWaypoints.CATEGORY_SPAWN = 4
 
 TrafficWaypoints.CATEGORY_TEXTS = {
     [0] = "NF_wpCat_normal", [1] = "NF_wpCat_kurz", [2] = "NF_wpCat_lang", [4] = "NF_wpCat_spawn",
 }
 
--- order is the one of the old sync stream and of the edit event index. Up to build 239 only
--- small tractors drove whatever was set, so only they are on when a file has no category version.
+-- the order is the one of the sync stream and of the edit event index, new classes go at the
+-- end. A file without category version is older than the classes, only small tractors are on then.
 TrafficWaypoints.VEHICLE_CATEGORIES = {
     {name = "TRACTORSS", attribute = "catTractorS", configKey = "tractorsSmall", default = true},
     {name = "TRACTORSM", attribute = "catTractorM", configKey = "tractorsMedium", default = false},
@@ -52,7 +52,7 @@ function TrafficWaypoints.getValidCategory(category)
 end
 
 
--- one file per map. Without a map id the shared file of the early builds is used.
+-- one file per map, without a map id one shared file
 function TrafficWaypoints.getFilename()
     local mapId = TrafficFiles.getMapId()
     if mapId == nil then
@@ -257,17 +257,6 @@ function TrafficWaypoints:setVehicleCategory(index, isEnabled)
     self.categoriesFromFile = true
 
     return true
-end
-
-
-function TrafficWaypoints:getIsVehicleCategoryEnabled(name)
-    for index, category in ipairs(TrafficWaypoints.VEHICLE_CATEGORIES) do
-        if category.name == name then
-            return self.vehicleCategories[index]
-        end
-    end
-
-    return false
 end
 
 

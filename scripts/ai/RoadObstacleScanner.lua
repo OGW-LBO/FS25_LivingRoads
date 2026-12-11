@@ -108,10 +108,10 @@ function RoadObstacleScanner:onObstacleOverlap(nodeId)
 end
 
 
--- what stands in the way, for the log and for the cars of the game that wait for us
+-- what stands in the way, for the log
 function RoadObstacleScanner:setHit(kind, nodeId)
     self.hasHit = true
-    self.hitKind, self.hitNode = kind, nodeId
+    self.hitKind = kind
     local x, _, z = getWorldTranslation(nodeId)
     self.hitX, self.hitZ = x, z
 end

@@ -1,62 +1,35 @@
 # Lebendige Straßen (FS25_LivingRoads)
 
-![Lebendige Straßen – KI-Verkehr für den Landwirtschafts-Simulator 25](docs/bilder/banner.png)
+![Lebendige Straßen, KI-Verkehr für den Landwirtschafts-Simulator 25](docs/bilder/banner.png)
 
-Script-Mod für den Landwirtschafts-Simulator 25 (en „Living Roads“, fr „Routes Vivantes“). Die Nachbarn fahren mit
-ihren Traktoren, teils mit Anbaugerät, über das KI-Straßennetz der Karte, halten an Wegpunkten, stellen sich eine Weile
-ab und fahren weiter. Die Mod läuft im Einzelspieler, im Multiplayer und auf dem Dedicated Server. Die Karte muss ein
-KI-Straßennetz mitbringen (siehe unten).
+Script-Mod für den Landwirtschafts-Simulator 25 (en „Living Roads“, fr „Routes Vivantes“). Auf den Straßen der Karte
+sind die Nachbarn mit ihren Traktoren unterwegs, oft mit Anhänger oder Anbaugerät. Sie fahren über das KI-Straßennetz
+der Karte und haben dieselbe Fahrphysik wie die eigenen Fahrzeuge. Bei Gegenverkehr rücken sie nach rechts, an engen
+Stellen wartet einer oder setzt ein Stück zurück. An Kreuzungen lassen sie die Autos des Spiels zuerst durch. Nachts
+und bei Regen fahren sie mit Licht.
+
+Ihre Ziele sind die eigenen Wegpunkte. Dort parken sie eine Weile und fahren dann weiter. Ein paar Gespanne gehören
+fest zum Nachbarhof und kommen immer wieder. Nachts ist niemand unterwegs.
+
+Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server.
 
 - Autor: OGW
-- modDesc-Version: `1.0.6.9` (`descVersion` 113)
-- Interner Stand: `NachbarFelderManager.BUILD = 220`, im Log als `LivingRoads: loadMap auf SERVER (Build 220)`
-- Update von der alten ZIP `FS25_NachbarFelder.zip`: die alte ZIP aus dem Mods-Ordner entfernen.
-  Liegen beide ZIPs gleichzeitig dort, startet „Lebendige Straßen" nicht und meldet das im Spiel
-  und im Log (Zeile mit `WARNUNG - die alte Mod-ZIP`). Wegpunkte und Einstellungen werden beim
-  ersten Start automatisch aus dem alten `modSettings`-Ordner übernommen.
-- Worauf beim Umstieg von Build 182 zu achten ist, steht in [docs/UPDATE.md](docs/UPDATE.md):
-  kein neuer Spielstand nötig, aber beim ersten Start fliegen die Verkehrsfahrzeuge der letzten
-  Sitzung raus, und für Serverbetreiber gibt es `fahrerfigurenAufServer = auto`. Der Text hängt
-  der Release-Workflow an die Release-Notizen.
-
-Maßgeblich ist die Build-Nummer, nicht die modDesc-Version.
-
-Bis Build 178 hieß die Mod technisch `FS25_NachbarFelder`. Dateien aus `modSettings/FS25_NachbarFelder/` werden
-weiter gelesen, solange es im neuen Ordner noch keine gibt (siehe unten).
+- Version: steht in der `modDesc.xml` (`<version>`), `descVersion` 117
+- Ab 2.0 kümmert sich die Mod nur noch um den Straßenverkehr. Die Feldarbeit der Nachbarn aus den Fassungen 1.x ist
+  entfallen. Was beim Umstieg gilt, steht in [docs/UPDATE.md](docs/UPDATE.md).
 
 ## Voraussetzung: KI-Straßennetz der Karte
 
-Die Fahrziele kommen aus den **KI-Straßen-Splines** der Karte — Splines unter einem Knoten mit
-`onCreate` = `AISystem.onCreateAIRoadSpline`, die auf dem Server in
-`g_currentMission.aiSystem.roadSplines` landen. `buildRoadSamples` tastet sie alle 4 m ab und legt
-die Stützpunkte in einem 32-m-Raster ab; `buildRoadWaypointList` dünnt daraus bis zu 150 Fahrziele
-mit 200 m Mindestabstand aus.
-
-Vier Dinge hängen daran: die Fahrziele, der Ladeplatz an der Straße (`setzeLadepositionStrasse`),
-das Längsparken an Wegpunkten (`getRoadHeadingAt`) und der Ausweichplatz für festsitzende oder
-schlafende Fahrzeuge (`getNearestRoadPoint`, `getRoadPointInRichtung`).
-
-**Ohne KI-Splines** liefert `buildRoadSamples` false. Die Mod bricht nicht ab: Fahrzeuge laden dann
-auf den Shop-Spawnplätzen, und als Ziele bleiben allein die selbst gesetzten Wegpunkte. Sind auch
-keine gesetzt, fährt niemand.
-
-**Einbahnen zählen.** KI-Splines gelten nur in Spline-Richtung; Gegenverkehr ist eine zweite Spline
-daneben, oft mit „R" am Namen. Die KI fährt nur vorwärts und lehnt ein Ziel gegen die Fahrtrichtung
-mit `AIMessageErrorNotReachable` ab. Deshalb sucht `getRoadPointInRichtung` die Spur, deren Richtung
-höchstens 60° von der Wunschrichtung abweicht, und dreht nie um 180°.
-
-**Offene Spline-Enden** (`Error: Traffic system road spline '<name>' dead-end found`) betreffen das
-**Verkehrssystem** der Karte, nicht diese Mod. `trafficSystem` wird hier nur angefasst, um die
-eigenen Fahrzeuge an- und abzumelden, damit die Autos für sie bremsen.
-
-Prüfen lässt sich das Netz an zwei Zeilen im Log beim Start:
+Gefahren wird auf den KI-Straßen-Splines der Karte. Beim Laden baut die Mod daraus ein eigenes Netz: Fahrspuren,
+Einmündungen, Kreuzungen und Wendeplätze. Die Splines sind Einbahnen, der Gegenverkehr ist eine zweite Spline daneben.
+Ob das Netz zur Karte passt, zeigt eine Zeile im Log beim Start:
 
 ```
-LivingRoads: [TRAFFIC] Strassenrichtung: <n> KI-Splines, <m> Stuetzpunkte - <x> von <y> Wegpunkten parken laengs zur Strasse
-LivingRoads: [TRAFFIC] <k> Fahrziele aus dem KI-Strassennetz erzeugt (Mindestabstand 200 m)
+[LivingRoads] Road network: <n> splines, <km> km, ...
 ```
 
-Steht dort `0 KI-Splines`, hat die Karte keines.
+Hat die Karte keine KI-Straßen, fährt niemand. Der Befehl `lrNetworkInfo` zeigt das Netz im Spiel,
+`lrDumpNetwork` schreibt es als Textdatei in den Ordner `modSettings/FS25_LivingRoads/`.
 
 ## Bauen
 
@@ -64,97 +37,86 @@ Steht dort `0 KI-Splines`, hat die Karte keines.
 py build.py
 ```
 
-`build.py` packt seine feste Dateiliste zu `FS25_LivingRoads.zip` im Quellordner. Neue Dateien müssen dort in
-`DATEIEN` eingetragen werden. Die ZIP wird nicht in den Mods-Ordner kopiert, das geschieht von Hand. Den Ordner selbst
-nicht zippen: `modDesc.xml` muss in der ZIP ganz oben liegen. Den Dateinamen der ZIP nicht ändern, das Spiel nimmt ihn
-als Mod-Namen.
+`build.py` prüft alle Lua-Dateien und packt seine feste Dateiliste zu `FS25_LivingRoads.zip` im Quellordner. Neue
+Dateien gehören dort in `DATEIEN` und in `scripts/LivingRoads.lua`. Die ZIP wird nicht in den Mods-Ordner kopiert, das
+geschieht von Hand. Den Dateinamen der ZIP nicht ändern, das Spiel nimmt ihn als Mod-Namen.
 
 ### Release auf GitHub
 
-`.github/workflows/release.yml` baut die ZIP und legt ein Release mit dem Tag `build<N>` an
-(N = `NachbarFelderManager.BUILD`). Der Workflow läuft bei jedem Push auf `main`, bei einem gepushten Tag `build<N>`
-und von Hand über **Actions → Release → Run workflow**. Gibt es das Release zur Build-Nummer schon, passiert nichts.
+`.github/workflows/release.yml` baut die ZIP und legt ein Release mit dem Tag `v<Version>` an, die Version kommt aus
+der `modDesc.xml`. Der Workflow läuft bei jedem Push auf `main`, bei einem gepushten Tag `v<Version>` und von Hand über
+Actions, Release, Run workflow. Gibt es das Release zur Version schon, passiert nichts.
 
 ## Aufbau
 
-| Datei | Inhalt |
+| Ordner | Inhalt |
 |---|---|
-| `NachbarFelder.lua` | Einstieg aus `extraSourceFiles`, lädt die übrigen Dateien, Netzwerk-Events, Tasten |
-| `NachbarFelderManager.lua` | Spawn, Verkehr, Wegpunkte, Server-Konfiguration, Konsolenbefehle |
-| `NachbarFelderWorker.lua` | Ende einer Fahrt auswerten (angekommen, nicht erreichbar, festgefahren) |
-| `NachbarFelderSettingsPage.lua` | Einstellungen im ESC-Menü |
-| `NachbarFelderWaypointPage.lua` | Reiter „Wegpunkte“ im ESC-Menü |
-| `NachbarFelderWaypointDialog.lua`, `NachbarFelderUIHelper.lua` | Dialog und GUI-Hilfsfunktionen |
-| `gui/` | GUI-Layouts und Profile |
-| `help/` | Ingame-Hilfe mit Bildern; die Texte stehen im `l10n`-Block der `modDesc.xml` |
-| `tools/` | Hilfsskripte, nicht Teil der ZIP (`hilfebilder.py` erzeugt die Bilder der Hilfe) |
-| `docs/UPDATE.md` | Was beim Umstieg von der Vorgängerfassung gilt; wird an die Release-Notizen gehängt |
-| `docs/MODHUB_REGELN.md` | Was GIANTS bei der ModHub-Prüfung beanstandet |
+| `scripts/` | Einstieg `LivingRoads.lua`, Fahrzeugprofil, Konsolenbefehle |
+| `scripts/network/` | Straßennetz aus den KI-Splines, Einmündungen, Wendeplätze, Wegsuche |
+| `scripts/ai/` | Fahrer: Lenkung, Tempo, Hinderniserkennung, Begegnungen, Vorfahrt, Licht |
+| `scripts/traffic/` | Verkehr: Fahrzeugkatalog, Gespanne, Zeitplan, Wegpunkte, Einstellungen, Dateien |
+| `scripts/gui/` | Einstellungen und Wegpunkte im ESC-Menü |
+| `scripts/events/` | Netzwerk-Events für den Mehrspieler |
+| `gui/`, `help/` | Menü-Layout, Hilfe mit Bildern; die Texte stehen im `l10n`-Block der `modDesc.xml` |
+| `tools/` | Hilfsskripte für den PC, nicht Teil der ZIP |
 
 ## Bedienung
 
 | Taste (Standard) | Wirkung |
 |---|---|
-| `Strg+Alt+L` | Alle Nachbar-Fahrzeuge entfernen (nur Admin) |
+| `Strg+Alt+C` | Einstellungen und Wegpunkte im ESC-Menü öffnen |
 | `Strg+Alt+O` | Wegpunkt an der eigenen Position setzen |
 | `Strg+Alt+U` | Zuletzt gesetzten Wegpunkt entfernen |
-| `Strg+Alt+C` | Wegpunkte nacheinander anzeigen |
+| `Strg+Alt+L` | Alle Nachbar-Gespanne entfernen (nur Admin) |
 
-Die Tasten lassen sich unter Einstellungen → Steuerung ändern. Einstellungen gibt es unter ESC → Einstellungen im
-Abschnitt „Lebendige Straßen“, Wegpunkte und Spawnpunkte im Reiter **Wegpunkte**, eine Kurzanleitung unter
-ESC → Hilfe → „Lebendige Straßen“.
+Die Tasten lassen sich unter Einstellungen, Steuerung ändern. Ändern dürfen die Einstellungen und Wegpunkte nur
+Admins. Eine Kurzanleitung steht unter ESC, Hilfe, „Lebendige Straßen“.
 
-Am zuverlässigsten starten die Fahrzeuge von einem eigenen Spawnpunkt. Er wird am besten im Traktor auf der rechten
-Spur gesetzt, mit der Front in Fahrtrichtung. Ohne Spawnpunkt sucht die Mod selbst einen freien Platz an einer
-KI-Straße.
-
-Wegpunkt-Typen: 0 Normal, 1 Kurz, 2 Lang, 3 Durchfahrt, 4 Spawnpunkt.
+Wegpunkt-Arten: Normal, Kurz, Lang und Spawnpunkt. Ein Spawnpunkt wird am besten im Fahrzeug auf der rechten Spur
+gesetzt, mit der Front in Fahrtrichtung.
 
 ### Konsolenbefehle
 
 | Befehl | Wirkung |
 |---|---|
-| `nachbarFelderTimer` | Zeit bis zum nächsten Spawn |
-| `nachbarFelderEntfernen` | Alle Nachbar-Fahrzeuge entfernen |
-| `nachbarFelderTrafficStop` / `nachbarFelderTrafficStart` | Verkehr anhalten bzw. wieder zulassen |
-
-### Spielverkehr
-
-Die Autos des Spielverkehrs bremsen nur für Objekte, die bei ihnen angemeldet sind. Die Mod meldet ihre Traktoren und
-Geräte beim Losfahren an und beim Abstellen, Löschen und Spielende wieder ab. Abschalten lässt sich das in der
-Server-Konfiguration mit `spielverkehrAnmelden` = `false`. Auf Minimap und Karte haben die Nachbar-Fahrzeuge kein
-Helfer-Symbol.
+| `lrTraffic` | Nachbar-Gespanne und geparkte Gespanne anzeigen |
+| `lrSettings [Name Wert]` | Einstellungen anzeigen oder eine ändern |
+| `lrSpawn [Anzahl] / lrSpawn wake` | Gespanne in der Nähe laden oder ein geparktes wieder losschicken |
+| `lrTrafficMap` | Gespanne auf der Karte zeigen (nur Admin) |
+| `lrNetworkInfo`, `lrDumpNetwork [x z]` | Straßennetz anzeigen bzw. als Datei schreiben |
+| `lrDebug` | Wegdarstellung und Fahrtprotokoll ein- und ausschalten |
+| `lrDriveTo`, `lrSetTarget`, `lrMeet`, `lrStop` | Testfahrten mit dem eigenen Fahrzeug |
 
 ## Einstellungen und Daten
 
 Im Profil unter `modSettings/FS25_LivingRoads/`:
 
-- `NachbarFelderServerConfig.xml`: Server-Einstellungen (Verkehrsdichte, Fahrzeugkategorien, Spawn-Abstände,
-  `aufraeumenMinTage`, `logLevel` 1 oder 2)
+- `NachbarFelderServerConfig.xml`: Server-Einstellungen (Verkehrsdichte, Anhänger, Spawn-Abstände, Parkzeiten,
+  `logLevel` 1 oder 2). Wirkt nach einem Neustart des Servers.
 - `NachbarFelderWaypoints_<KartenId>.xml`: Wegpunkte je Karte
-- `NachbarFelderLadeplaetze_<KartenId>.xml`: Ladeplätze an der KI-Straße, an denen Fahrzeuge nicht wegkamen. Sie
-  werden auf dieser Karte nicht mehr benutzt; zum Freigeben die Datei löschen.
 - `NachbarFelderClient.xml`, `NachbarFelderSetting.xml`: Anzeige- und Menüeinstellungen
 
-Fehlt eine dieser Dateien, liest die Mod sie aus dem alten Ordner `modSettings/FS25_NachbarFelder/`. Gespeichert wird
-immer im neuen Ordner. Die Server-Konfiguration schreibt die Mod nie selbst; wer sie angepasst hat, verschiebt sie am
-besten von Hand in den neuen Ordner.
+Im Spielstand liegen `NachbarFelder.xml` (Einstellungen des Spielstands) und `NachbarFelderRegulars.xml` (die
+Stammgespanne des Nachbarhofs).
+
+Die Dateinamen stammen noch vom früheren Namen NachbarFelder, damit Wegpunkte und Einstellungen erhalten bleiben. Fehlt
+eine Datei, liest die Mod sie aus dem alten Ordner `modSettings/FS25_NachbarFelder/`. Gespeichert wird immer im neuen
+Ordner.
 
 ## Fehler melden
 
 Fehler und Vorschläge bitte über **Issues** melden, dort gibt es Vorlagen für beides. Hilfreich sind:
 
-- die Build-Nummer aus dem Log (`LivingRoads: loadMap auf SERVER (Build …)`),
+- die Version der Mod (steht im Log in der Zeile `Available mod: ... FS25_LivingRoads`),
 - die Karte und ob Einzelspieler, eigener Host oder Dedicated Server,
-- die Log-Zeilen rund um das Problem, also alles, was mit `LivingRoads:` beginnt.
+- die Log-Zeilen rund um das Problem, also alles, was mit `[LivingRoads]` beginnt.
 
 Das Log liegt unter `%USERPROFILE%\Documents\My Games\FarmingSimulator2025\log.txt`, beim Dedicated Server im Profil
 des Servers. **Bitte vor dem Einfügen persönliche Daten entfernen**: Logs enthalten Benutzernamen, Pfade und im
-Multiplayer auch Spielernamen.
+Mehrspieler auch Spielernamen.
 
-Ohne Debug-Log schreibt die Mod nur Warnungen, Fehler und die Startzeile ins Log. Für die Fehlersuche unter
-ESC → Einstellungen → Lebendige Straßen → **Debug-Log** einschalten (Admin, gilt für Server und alle Spieler) oder
-`logLevel` = `2` in der Server-Konfiguration setzen.
+Für die Fehlersuche unter ESC, Einstellungen, Lebendige Straßen das **Debug-Log** einschalten (Admin, gilt für Server
+und alle Spieler) oder `logLevel` = `2` in der Server-Konfiguration setzen.
 
 ## Discord
 
@@ -165,12 +127,3 @@ Fragen, Fehler und Ideen zur Mod am besten auf unserem Discord-Server
 
 Alle Rechte liegen beim Autor. Die Mod darf gespielt und der Code gelesen werden. Weiterverbreitung, auch verändert oder
 als Teil einer Sammlung, bitte vorher absprechen.
-
-## Hinweise für die Weiterarbeit
-
-- Vor jeder Auslieferung die Lua-Syntax prüfen (Strukturcheck und vollständiger Parse), kein `pcall`.
-- Textdateien sind UTF-8. Nicht mit PowerShell `Get-Content`/`Set-Content` bearbeiten, das zerstört die Umlaute.
-- Die KI fährt nicht entlang der Straßen-Splines, sondern über den Navigations-Agenten der Engine (`AIDrivable`).
-  `AIMessageErrorNotReachable` kommt von dort.
-- KI-Straßen sind Einbahnen; der Gegenverkehr läuft über die Zwillings-Spline mit „R“ im Namen. Fahrzeug oder Ziel nie
-  um 180 Grad gegen die Spline drehen.

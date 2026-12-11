@@ -1,5 +1,4 @@
 local modDirectory = g_currentModDirectory
-local modName = g_currentModName
 local modSettingsDirectory = g_currentModSettingsDirectory
 
 source(modDirectory .. "scripts/RoadNetwork.lua")
@@ -56,7 +55,6 @@ source(modDirectory .. "scripts/events/LivingRoadsWaypointEvent.lua")
 source(modDirectory .. "scripts/events/LivingRoadsSettingsEvent.lua")
 
 LivingRoads = {}
-LivingRoads.MOD_NAME = modName
 LivingRoads.MOD_SETTINGS_DIRECTORY = modSettingsDirectory
 LivingRoads.debug = false
 

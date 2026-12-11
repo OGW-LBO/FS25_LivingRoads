@@ -21,19 +21,10 @@ RoadNetwork.DETOUR_STEP_CELLS = 1000
 RoadNetwork.DETOUR_STEP_SEARCH = 300
 
 
--- where the simple bends hit an island or a fence, a way is searched cell by cell over the
--- navigation map, kept clear of anything blocking and bent as evenly as a flexible slat
-function RoadNetwork:findDetour(startX, startZ, startDirX, startDirZ, endX, endZ, endDirX, endDirZ)
-    local job = self:newDetour(startX, startZ, startDirX, startDirZ, endX, endZ, endDirX, endDirZ)
-    while not job.step() do
-    end
-
-    return job.points, job.minRadius, job.numOffRoad
-end
-
-
--- The same search as a job done in small steps, so the network can be built over several
--- frames. step() returns true once it is done, the way is in points then, nil if there is none.
+-- Where the simple bends hit an island or a fence, a way is searched cell by cell over the
+-- navigation map, kept clear of anything blocking and bent as evenly as a flexible slat.
+-- A job done in small steps, so the network can be built over several frames. step() returns
+-- true once it is done, the way is in points then, nil if there is none.
 function RoadNetwork:newDetour(startX, startZ, startDirX, startDirZ, endX, endZ, endDirX, endDirZ)
     local job = {}
     local lead = RoadNetwork.DETOUR_LEAD
@@ -342,37 +333,14 @@ function RoadNetwork:newDetour(startX, startZ, startDirX, startDirZ, endX, endZ,
             end
             table.insert(points, {endX, endZ})
 
-            local lastDirX, lastDirZ = startDirX, startDirZ
-            local minRadius = math.huge
             for m = 1, #points do
-                local nextX, nextZ = endX + endDirX * step, endZ + endDirZ * step
-                if m < #points then
-                    nextX, nextZ = points[m + 1][1], points[m + 1][2]
-                end
                 if not getIsSegmentFree(lastX, lastZ, points[m][1], points[m][2]) then
                     return nil
-                end
-                local dx, dz = nextX - points[m][1], nextZ - points[m][2]
-                local length = MathUtil.vector2Length(dx, dz)
-                if length > 0.05 then
-                    dx, dz = dx / length, dz / length
-                    local angle = math.acos(math.clamp(lastDirX * dx + lastDirZ * dz, -1, 1))
-                    if angle > 0.01 then
-                        minRadius = math.min(minRadius, step / angle)
-                    end
-                    lastDirX, lastDirZ = dx, dz
                 end
                 lastX, lastZ = points[m][1], points[m][2]
             end
 
-            local numOffRoad = 0
-            for _, point in ipairs(points) do
-                if getIsPointOffRoad(point[1], point[2]) then
-                    numOffRoad = numOffRoad + 1
-                end
-            end
-
-            job.points, job.minRadius, job.numOffRoad = points, minRadius, numOffRoad
+            job.points = points
             return true
         end
     }

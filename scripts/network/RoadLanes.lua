@@ -7,22 +7,14 @@ RoadNetwork.TWIN_SAME_LINE = 1.5
 RoadNetwork.CORNER_LANE_REACH = 60
 
 
--- The opposite lane of a road is a separate spline. Its distance tells the road layout:
--- a few metres apart is a two-lane road, on top of each other is a single-lane track.
-function RoadNetwork:detectLanes()
-    self:startLanes()
-    for i = 1, #self.nodes do
-        self:detectLaneNode(i)
-    end
-end
-
-
 function RoadNetwork:startLanes()
     local stats = self.stats
     stats.doubleLane, stats.singleLane, stats.unknownLane, stats.withMaxWidth, stats.tightSegments = 0, 0, 0, 0, 0
 end
 
 
+-- The opposite lane of a road is a separate spline. Its distance tells the road layout:
+-- a few metres apart is a two-lane road, on top of each other is a single-lane track.
 function RoadNetwork:detectLaneNode(i)
     local nodes = self.nodes
     local stats = self.stats
@@ -74,22 +66,15 @@ function RoadNetwork:detectLaneNode(i)
 end
 
 
--- Nodes that can be reached and left again. Flooding from a few spread start nodes,
--- one of them might sit in a detached piece.
-function RoadNetwork:findMainNetwork()
-    local job = self:newMainNetworkSearch()
-    while not job.step() do
-    end
-end
-
-
--- One start node per step. Once done, sharp joins the junction fitting left out come back
--- where a road would be lost without them, and the search starts again.
 -- a turning place counts for the main network only if a common small tractor gets round in
 -- it, else a dead end behind it would count as connected and drives would end there
 local MAIN_TURN_PROFILE = {hasTrailer = false, turnRadius = 4.5}
 
 
+-- Nodes that can be reached and left again. Flooding from a few spread start nodes,
+-- one of them might sit in a detached piece. One start node per step. Once done, sharp
+-- joins the junction fitting left out come back where a road would be lost without them,
+-- and the search starts again.
 function RoadNetwork:newMainNetworkSearch()
     local nodes = self.nodes
     local job = {}

@@ -86,7 +86,7 @@ function TrafficSettings:writeConfigTemplate(path, waypoints, values)
         return
     end
 
-    setXMLString(xmlFile, root .. ".hinweis", "Serverseitige Einstellungen fuer FS25_LivingRoads - wirken nach einem Server-Neustart")
+    setXMLString(xmlFile, root .. ".hinweis", "Server settings of FS25_LivingRoads, they take effect after a restart of the server")
     for _, definition in ipairs(TrafficSettings.DEFINITIONS) do
         if definition.inConfig then
             local key = root .. "." .. definition.name

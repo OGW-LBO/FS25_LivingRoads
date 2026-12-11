@@ -91,10 +91,15 @@ if fehlend:
 # Pflicht-Check vor dem Packen: jede Lua-Datei durch den echten Lua-Compiler (lupa, load()),
 # jede XML-Datei durch den XML-Parser. Bei einem Fehler wird nichts gepackt.
 lua = [f for f in DATEIEN if f.endswith(".lua")]
+# Das Pruefskript liegt eine Ebene ueber dem Quellordner und fehlt beim Release auf GitHub,
+# dort wurde vor dem Push lokal geprueft.
 pruefer = os.path.join("..", "_lua_compile.py")
-ergebnis = subprocess.run([sys.executable, "-I", pruefer] + lua)
-if ergebnis.returncode != 0:
-    raise SystemExit("ABBRUCH: Lua-Compiler meldet Fehler, ZIP nicht gebaut")
+if os.path.exists(pruefer):
+    ergebnis = subprocess.run([sys.executable, "-I", pruefer] + lua)
+    if ergebnis.returncode != 0:
+        raise SystemExit("ABBRUCH: Lua-Compiler meldet Fehler, ZIP nicht gebaut")
+else:
+    print("Lua-Compiler-Pruefung uebersprungen, " + pruefer + " fehlt")
 for f in DATEIEN:
     if f.endswith(".xml"):
         try:

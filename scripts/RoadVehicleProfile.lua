@@ -9,7 +9,7 @@ RoadVehicleProfile.CLASSES = {
 }
 RoadVehicleProfile.DEFAULT_TURN_RADIUS = 6
 -- the radius worked out from the steering angle is not what a tractor gets round with a load
--- behind it: tyres push on and it cannot back up to try again, about 1.75 times was seen
+-- behind it: tyres push on and it cannot back up to try again
 RoadVehicleProfile.TRAILER_RADIUS_FACTOR = 1.6
 
 

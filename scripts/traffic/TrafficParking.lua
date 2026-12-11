@@ -73,14 +73,9 @@ function TrafficPool:wakeParked(isForced)
         return false, "nothing parked whose break is over"
     end
 
-    if self:sendOff(chosen) then
-        return true, string.format("Combination %d sets off again", chosen.id)
-    end
-    if chosen.state == TrafficPool.STATE_WAITING then
-        return false, string.format("Combination %d found no route and waits", chosen.id)
-    end
+    self:sendOff(chosen)
 
-    return false, string.format("Combination %d found no route and was removed", chosen.id)
+    return true, string.format("Combination %d sets off again", chosen.id)
 end
 
 

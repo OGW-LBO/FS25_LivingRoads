@@ -203,8 +203,6 @@ function TrafficPool:sendOff(rig)
     rig.targetIndex = 0
     rig.routeReason = "no target"
     rig.state = TrafficPool.STATE_ROUTING
-
-    return true
 end
 
 

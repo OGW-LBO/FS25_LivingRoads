@@ -114,11 +114,6 @@ function RoadJunctionYield:update(dt, path, s, lead, speed, isForward, scanner)
 end
 
 
-function RoadJunctionYield:getIsWaiting()
-    return self.stopS ~= nil
-end
-
-
 -- the cars of the game around the junction, with their speed from the last search
 function RoadJunctionYield:findCar(path, junction)
     local x0, z0 = path.x[junction.first], path.z[junction.first]

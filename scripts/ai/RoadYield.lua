@@ -1,9 +1,9 @@
 -- Making way: the room beside the path, places wide enough for two to pass and backing a
 -- tractor to such a place.
---
+
 -- Sides: along the path (-dirZ, dirX) points to the right hand side of the direction of travel.
 -- measureClearance gives that side as freeLeft, roadLeft and asphaltLeft.
---
+
 -- The navigation map only knows what the map marks as blocking for the AI, roadside trees
 -- often are not. So the verge is also checked for trees, buildings and other fixed objects.
 RoadYield = {}

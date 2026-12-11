@@ -88,7 +88,7 @@ function TrafficSettings.normalize(definition, value)
         return nil
     end
     if definition.kind == "float" then
-        -- like before, a factor out of range is ignored instead of clamped
+        -- a factor out of range is ignored instead of clamped
         if value < definition.min or value > definition.max then
             return nil
         end

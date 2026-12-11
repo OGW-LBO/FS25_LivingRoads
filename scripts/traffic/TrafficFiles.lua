@@ -1,4 +1,4 @@
--- File names and keys are still those of the NachbarFelder builds, so placed waypoints,
+-- File names and keys are still those of the former name NachbarFelder, so placed waypoints,
 -- server configs and savegames carry over unchanged.
 TrafficFiles = {}
 

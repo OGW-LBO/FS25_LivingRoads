@@ -3,7 +3,7 @@ local LivingRoadsWaypointEvent_mt = Class(LivingRoadsWaypointEvent, Event)
 
 InitEventClass(LivingRoadsWaypointEvent, "LivingRoadsWaypointEvent")
 
--- edits keep the operation numbers of the old builds
+-- the numbers go over the network, they stay as they are
 LivingRoadsWaypointEvent.OP_ADD = 1
 LivingRoadsWaypointEvent.OP_REMOVE_LAST = 2
 LivingRoadsWaypointEvent.OP_DELETE = 3

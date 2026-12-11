@@ -1,11 +1,11 @@
 # Release bauen: build.py baut FS25_LivingRoads.zip, die ZIP haengt an einem
-# GitHub-Release mit Tag "build<N>" (N = NachbarFelderManager.BUILD).
+# GitHub-Release mit Tag "v<Version>" (Version aus der modDesc.xml).
 # Ausloeser:
-#   - Push auf main (z. B. Merge eines PR): neues Release, wenn es build<N> noch nicht gibt
-#   - Tag "build<N>" von Hand pushen: Tag muss zu NachbarFelderManager.BUILD passen
-#   - Actions -> Release -> "Run workflow" (manuell, gleiche Regel wie bei main)
-# Gibt es das Release zur Build-Nummer schon, passiert nichts - neue Releases
-# gibt es nur mit hochgezaehltem BUILD.
+#   - Push auf main (z. B. Merge eines PR): neues Release, wenn es v<Version> noch nicht gibt
+#   - Tag "v<Version>" von Hand pushen: Tag muss zur Version in der modDesc.xml passen
+#   - Actions, Release, "Run workflow" (manuell, gleiche Regel wie bei main)
+# Gibt es das Release zur Version schon, passiert nichts. Neue Releases
+# gibt es nur mit hochgezaehlter Version.
 name: Release
 
 on:
@@ -13,7 +13,7 @@ on:
     branches:
       - main
     tags:
-      - "build*"
+      - "v*"
   workflow_dispatch:
 
 permissions:
@@ -25,26 +25,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build-Nummer ermitteln
+      - name: Version ermitteln
         run: |
-          build=$(grep -oP '^NachbarFelderManager\.BUILD = \K[0-9]+' NachbarFelderManager.lua)
-          if [ -z "${build}" ]; then
-            echo "NachbarFelderManager.BUILD nicht gefunden"
+          version=$(grep -oP '<version>\K[^<]+' modDesc.xml)
+          if [ -z "${version}" ]; then
+            echo "Keine <version> in der modDesc.xml gefunden"
             exit 1
           fi
-          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "build${build}" != "${GITHUB_REF_NAME}" ]; then
-            echo "Tag ${GITHUB_REF_NAME} passt nicht zu NachbarFelderManager.BUILD = ${build}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} passt nicht zur Version ${version} in der modDesc.xml"
             exit 1
           fi
-          echo "BUILD=${build}" >> "$GITHUB_ENV"
-          echo "TAG=build${build}" >> "$GITHUB_ENV"
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
+          echo "TAG=v${version}" >> "$GITHUB_ENV"
 
       - name: Vorhandenes Release pruefen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "${TAG}" > /dev/null 2>&1; then
-            echo "Release ${TAG} gibt es schon - nichts zu tun."
+            echo "Release ${TAG} gibt es schon, nichts zu tun."
             echo "SKIP=1" >> "$GITHUB_ENV"
           fi
 
@@ -57,21 +57,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(grep -oP '<version>\K[^<]+' modDesc.xml)
           cat > notes.md <<EOF
-          Lebendige Straßen (FS25_LivingRoads) Build ${BUILD} (modDesc-Version ${version}).
+          Lebendige Straßen (FS25_LivingRoads) Version ${VERSION}.
 
           Installation: FS25_LivingRoads.zip unveraendert in den Mods-Ordner legen.
-          Den Dateinamen nicht aendern - das Spiel verwendet ihn als Mod-Namen.
+          Den Dateinamen nicht aendern, das Spiel verwendet ihn als Mod-Namen.
           EOF
-          # Steht in docs/UPDATE.md etwas zum Umstieg von der Vorgaengerfassung,
-          # gehoert es in den Release-Text: dort schaut jemand hin, der die ZIP
-          # gerade herunterlaedt. Fehlt die Datei, bleibt der Text wie oben.
+          # Hinweise zum Umstieg gehoeren in den Release-Text: dort schaut jemand
+          # hin, der die ZIP gerade herunterlaedt.
           if [ -f docs/UPDATE.md ]; then
             printf '\n' >> notes.md
             cat docs/UPDATE.md >> notes.md
           fi
           gh release create "${TAG}" FS25_LivingRoads.zip \
             --target "${GITHUB_SHA}" \
-            --title "Lebendige Straßen Build ${BUILD}" \
+            --title "Lebendige Straßen ${VERSION}" \
             --notes-file notes.md
