@@ -114,3 +114,16 @@ function RoadObstacleScanner:setHit(kind, nodeId)
     local x, _, z = getWorldTranslation(nodeId)
     self.hitX, self.hitZ = x, z
 end
+
+
+-- one box anywhere, with the same rules as the boxes along the path; the vehicle passing us
+-- is left out here too
+function RoadObstacleScanner:getIsBoxBlocked(x, y, z, dirX, dirZ, halfWidth, halfLength)
+    self.hasHit = false
+    y = math.max(y, getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z))
+    local halfHeight = RoadObstacleScanner.BOX_HEIGHT * 0.5
+    overlapBox(x, y + RoadObstacleScanner.GROUND_CLEARANCE + halfHeight, z, 0, math.atan2(dirX, dirZ), 0,
+        halfWidth, halfHeight, halfLength, "onObstacleOverlap", self, self.mask, true, true, true, true)
+
+    return self.hasHit
+end

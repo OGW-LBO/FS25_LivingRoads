@@ -124,6 +124,7 @@ function RoadDriver:startDriving()
     local headingX, headingZ = self:getMovingDirection(leg)
     self.pathIndex, self.pathS = RoadNetwork.projectOnPath(path, x, z, 1, RoadDriver.SEARCH_WINDOW, leg.first, leg.last, headingX, headingZ)
     self.scanner = RoadObstacleScanner.new(vehicle, self.profile)
+    self.junctionYield = RoadJunctionYield.new(vehicle, self.profile)
     self.encounter = RoadEncounter.new(self)
     self.noEncounter = {offset = 0}
     self.isWaiting = false
@@ -354,6 +355,15 @@ function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg, pass)
     local scanRange = math.clamp(limit * limit / (2 * deceleration) + RoadDriver.STOP_GAP + RoadObstacleScanner.BOX_LENGTH,
         RoadDriver.SCAN_RANGE_MIN, RoadDriver.SCAN_RANGE_MAX)
     local obstacle = self.scanner:update(dt, path, s, scanRange, lead, path.s[leg.last] + lead, pass.offset, pass.ignore)
+    -- at a junction the cars of the game go first, and nothing may stand beside the front
+    local yieldS, isFlankBlocked = self.junctionYield:update(dt, path, s, lead, self.vehicle:getLastSpeed() / 3.6, leg.isForward, self.scanner)
+    if yieldS ~= nil then
+        limit = math.min(limit, math.sqrt(2 * deceleration * math.max(0, yieldS - s)))
+        self.progressTime = g_time
+    end
+    if isFlankBlocked then
+        obstacle = 0
+    end
     local isWaiting = false
     if obstacle < math.huge then
         local free = obstacle - RoadDriver.STOP_GAP
@@ -379,7 +389,7 @@ function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg, pass)
         end
     end
     self.isWaiting = isWaiting
-    self.gameTraffic:update(path, s, index, lead, pass.offset or 0, isWaiting, self.scanner)
+    self.gameTraffic:update(path, s, index, lead, pass.offset or 0, yieldS ~= nil)
 
     local speed = limit * 3.6
     if speed < 1.5 then

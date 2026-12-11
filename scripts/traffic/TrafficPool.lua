@@ -348,10 +348,10 @@ function TrafficPool:removeRig(rig, reason)
 end
 
 
-function TrafficPool:removeAll()
+function TrafficPool:removeAll(reason)
     local count = #self.rigs
     for i = #self.rigs, 1, -1 do
-        self:removeRig(self.rigs[i], "removed by admin")
+        self:removeRig(self.rigs[i], reason or "removed by admin")
     end
 
     return count

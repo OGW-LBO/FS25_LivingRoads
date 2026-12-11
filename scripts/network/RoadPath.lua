@@ -5,6 +5,8 @@ RoadNetwork.PATH_STEP = 3
 RoadNetwork.CURVATURE_DISTANCE = 4
 RoadNetwork.TRAILER_CURVE_FACTOR = 0.7
 RoadNetwork.OFFSET_SMOOTHING = 3
+-- a junction is crossed once the end of its line is this far behind the front
+RoadNetwork.JUNCTION_EXIT = 8
 
 RoadNetwork.LANE_MAX_SPEED = {
     [RoadNetwork.LANES_UNKNOWN] = 40,
@@ -16,7 +18,7 @@ RoadNetwork.LANE_MAX_SPEED = {
 function RoadNetwork:createPath(route, edges, profile, start)
     local nodes = self.nodes
     local path = {x = {}, y = {}, z = {}, node = {}, isFixed = {}, isReverse = {}, legs = {{first = 1, isForward = true}},
-        numNodes = #route, numJoins = 0, numTurns = 0}
+        numNodes = #route, numJoins = 0, numTurns = 0, junctions = {}}
     local isFixed, isReverse = false, false
 
     local function add(x, y, z, nodeIndex)
@@ -78,7 +80,9 @@ function RoadNetwork:createPath(route, edges, profile, start)
         if edge and edge.kind == RoadNetwork.EDGE_SPLINE then
             addSpline(nodeA.spline, nodeA.t, nodeB.t, a)
         elseif edge and edge.kind == RoadNetwork.EDGE_SEGMENT then
+            local first = #path.x
             add(edge.footX, nodeB.y, edge.footZ, b)
+            table.insert(path.junctions, {first = math.max(1, first), last = #path.x})
             addSpline(nodeB.spline, edge.footT, nodeB.t, b)
             path.numJoins = path.numJoins + 1
         elseif edge and edge.kind == RoadNetwork.EDGE_JUNCTION then
@@ -95,6 +99,7 @@ function RoadNetwork:createPath(route, edges, profile, start)
                 lastX, lastZ = point[1], point[2]
             end
             isFixed = false
+            table.insert(path.junctions, {first = math.max(1, n), last = #path.x})
             if junction.entryT ~= nil then
                 addSpline(nodeB.spline, junction.entryT, nodeB.t, b)
             else
@@ -140,6 +145,12 @@ function RoadNetwork:createPath(route, edges, profile, start)
     self:applyOffsets(path, profile)
     RoadNetwork.updatePathDistances(path)
     self:updatePathSpeeds(path, profile)
+
+    -- where the path leaves its lane for another: there the cars of the game have the right of way
+    for _, junction in ipairs(path.junctions) do
+        junction.startS = path.s[junction.first]
+        junction.endS = math.min(path.length, path.s[math.min(junction.last, path.numPoints)] + RoadNetwork.JUNCTION_EXIT)
+    end
 
     return path
 end

@@ -1,9 +1,9 @@
 -- The cars of the game's traffic. They only brake for what is signed up with their traffic
 -- system, the game does that for every vehicle a player sits in. A neighbour combination signs
 -- up its vehicles and a point that runs ahead of its front along the path, so the cars stop
--- where the combination is about to be and not only short of its middle.
--- Should a car still stand in the way and wait for the combination, the combination signs off
--- for a while and the car drives on. Server only.
+-- where the combination is about to be and not only short of its middle. While the
+-- combination gives way at a junction the point stays at its front, so the cars drive through.
+-- Server only.
 RoadGameTraffic = {}
 local RoadGameTraffic_mt = Class(RoadGameTraffic)
 
@@ -11,13 +11,6 @@ local RoadGameTraffic_mt = Class(RoadGameTraffic)
 RoadGameTraffic.LEAD_TIME = 1.5
 RoadGameTraffic.LEAD_MIN = 6
 RoadGameTraffic.LEAD_MAX = 15
--- how long the combination waits for a car that does not move before it signs off
-RoadGameTraffic.WAIT_TIME = 5000
-RoadGameTraffic.STANDING_DISTANCE = 0.5
-RoadGameTraffic.STANDING_SPEED = 1
--- signed off until the way has been free this long, at most OFF_TIME
-RoadGameTraffic.CLEAR_TIME = 3000
-RoadGameTraffic.OFF_TIME = 20000
 
 
 local function getTrafficSystemId()
@@ -112,57 +105,17 @@ end
 
 
 -- s is the path position of the vehicle, lead the distance to its leading end and index the
--- path point near s. scanner is the obstacle scanner of the drive, isWaiting tells whether
--- the drive stands for an obstacle.
-function RoadGameTraffic:update(path, s, index, lead, sideOffset, isWaiting, scanner)
-    if self.leadNode ~= nil then
+-- path point near s
+function RoadGameTraffic:update(path, s, index, lead, sideOffset, isGivingWay)
+    if self.leadNode == nil then
+        return
+    end
+
+    local ahead = 0
+    if not isGivingWay then
         local speed = self.vehicle:getLastSpeed() / 3.6
-        local ahead = math.clamp(speed * RoadGameTraffic.LEAD_TIME, RoadGameTraffic.LEAD_MIN, RoadGameTraffic.LEAD_MAX)
-        local x, y, z, dirX, dirZ = RoadNetwork.getPathPoint(path, math.min(s + lead + ahead, path.length), index)
-        setWorldTranslation(self.leadNode, x - dirZ * sideOffset, y, z + dirX * sideOffset)
+        ahead = math.clamp(speed * RoadGameTraffic.LEAD_TIME, RoadGameTraffic.LEAD_MIN, RoadGameTraffic.LEAD_MAX)
     end
-
-    if self.isSignedUp then
-        local isStanding = self.vehicle:getLastSpeed() < RoadGameTraffic.STANDING_SPEED
-        self:updateWaiting(isWaiting or (isStanding and scanner.distance < math.huge), scanner)
-        return
-    end
-
-    if isWaiting then
-        self.clearTime = nil
-    else
-        self.clearTime = self.clearTime or g_time
-    end
-    if g_time - self.offTime > RoadGameTraffic.OFF_TIME or (self.clearTime ~= nil and g_time - self.clearTime > RoadGameTraffic.CLEAR_TIME) then
-        self:signUp()
-        print(string.format("[LivingRoads] %s signed up with the game traffic again", self.vehicle:getName()))
-    end
-end
-
-
--- the time only runs while the same car stands in the way without moving
-function RoadGameTraffic:updateWaiting(isWaiting, scanner)
-    local carNode = nil
-    if isWaiting and scanner.hitKind == RoadObstacleScanner.HIT_TRAFFIC then
-        carNode = scanner.hitNode
-    end
-    if carNode == nil or not entityExists(carNode) then
-        self.waitStart = nil
-        return
-    end
-
-    local x, _, z = getWorldTranslation(carNode)
-    if self.waitStart == nil or carNode ~= self.carNode
-        or MathUtil.vector2Length(x - self.carX, z - self.carZ) > RoadGameTraffic.STANDING_DISTANCE then
-        self.waitStart, self.carNode, self.carX, self.carZ = g_time, carNode, x, z
-        return
-    end
-
-    if g_time - self.waitStart > RoadGameTraffic.WAIT_TIME then
-        self.waitStart = nil
-        self.offTime, self.clearTime = g_time, nil
-        self:signOff(false)
-        print(string.format("[LivingRoads] %s waits for a standing car of the game at %.0f %.0f, signed off from the game traffic until the way is free",
-            self.vehicle:getName(), x, z))
-    end
+    local x, y, z, dirX, dirZ = RoadNetwork.getPathPoint(path, math.min(s + lead + ahead, path.length), index)
+    setWorldTranslation(self.leadNode, x - dirZ * sideOffset, y, z + dirX * sideOffset)
 end

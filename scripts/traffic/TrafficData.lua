@@ -6,6 +6,10 @@ local TrafficData_mt = Class(TrafficData)
 TrafficData.instance = nil
 
 
+-- a dedicated server without players clears its combinations after this long, real ms
+TrafficData.EMPTY_SERVER_TIME = 60000
+
+
 function TrafficData.new(directory, isServer)
     local self = setmetatable({}, TrafficData_mt)
 
@@ -158,6 +162,9 @@ end
 
 
 function TrafficData:update(dt)
+    if self.isDedicated and self:updateEmptyServer(dt) then
+        return
+    end
     if self.pool ~= nil then
         self.pool:update(dt)
     end
@@ -172,9 +179,42 @@ function TrafficData:onPeriodChanged()
 end
 
 
+-- A server that keeps running without players has nobody to show the neighbours to. After a
+-- minute the combinations are cleared; with the next player the traffic starts as after loading.
+function TrafficData:updateEmptyServer(dt)
+    local playerSystem = g_currentMission.playerSystem
+    if playerSystem ~= nil and next(playerSystem.players or {}) ~= nil then
+        self.emptyTime = 0
+        if self.isEmptyServer then
+            self.isEmptyServer = false
+            if self.scheduler ~= nil then
+                self.scheduler.waitTime = nil
+            end
+            print("[LivingRoads] A player is on the server again, the neighbour traffic starts anew")
+        end
+        return false
+    end
+
+    if self.isEmptyServer then
+        return true
+    end
+    self.emptyTime = (self.emptyTime or 0) + dt
+    if self.emptyTime < TrafficData.EMPTY_SERVER_TIME or self.pool == nil then
+        return false
+    end
+
+    self.isEmptyServer = true
+    local numRigs, numDrives = self:removeAllTraffic("nobody on the server")
+    print(string.format("[LivingRoads] Nobody on the server for %d s: %d combinations and %d drives ended, the traffic waits for the next player",
+        TrafficData.EMPTY_SERVER_TIME / 1000, numRigs, numDrives))
+
+    return true
+end
+
+
 -- returns the number of combinations and drives that were ended
-function TrafficData:removeAllTraffic()
-    local numRigs = self.pool:removeAll()
+function TrafficData:removeAllTraffic(reason)
+    local numRigs = self.pool:removeAll(reason)
     local numDrives = 0
     for _ in pairs(LivingRoads.drivers) do
         numDrives = numDrives + 1
