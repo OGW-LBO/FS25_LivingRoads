@@ -23,6 +23,7 @@ TrafficWaypoints.VEHICLE_CATEGORIES = {
     {name = "TRACTORSL", attribute = "catTractorL", configKey = "tractorsLarge", default = false},
     {name = "WHEELLOADERVEHICLES", attribute = "catLoader", configKey = "wheelLoaders", default = false},
     {name = "TELELOADERVEHICLES", attribute = "catTeleLoader", configKey = "teleLoaders", default = false},
+    {name = "CARS", attribute = "catCars", configKey = "cars", default = false},
 }
 TrafficWaypoints.CATEGORY_VERSION = 2
 
@@ -129,7 +130,9 @@ function TrafficWaypoints:readXML(xmlFile)
 
     if hasCategoryVersion and getXMLInt(xmlFile, root .. "#catTractorS") ~= nil then
         for index, category in ipairs(TrafficWaypoints.VEHICLE_CATEGORIES) do
-            self.vehicleCategories[index] = (getXMLInt(xmlFile, root .. "#" .. category.attribute) or 1) ~= 0
+            -- a class added later is not in older files yet, it starts as it does by default
+            local value = getXMLInt(xmlFile, root .. "#" .. category.attribute) or (category.default and 1 or 0)
+            self.vehicleCategories[index] = value ~= 0
         end
         self.categoriesFromFile = true
     end

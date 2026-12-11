@@ -200,7 +200,7 @@ function TrafficSettingsPage:onTabOpen(frame)
     local first = self:getFirstFocusable()
     if first ~= nil then
         FocusManager:linkElements(frame.subCategoryPaging, FocusManager.BOTTOM, first)
-        FocusManager:linkElements(frame.subCategoryPaging, FocusManager.TOP, self.lrVehicle5)
+        FocusManager:linkElements(frame.subCategoryPaging, FocusManager.TOP, self["lrVehicle" .. #TrafficWaypoints.VEHICLE_CATEGORIES])
     end
 end
 

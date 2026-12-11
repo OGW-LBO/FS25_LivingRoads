@@ -99,6 +99,12 @@
                     </BinaryOption>
                     <Text profile="fs25_settingsMultiTextOptionTitle" />
                 </Bitmap>
+                <Bitmap profile="fs25_multiTextOptionContainer">
+                    <BinaryOption profile="fs25_settingsBinaryOption" id="lrVehicle6">
+                        <Text profile="fs25_multiTextOptionTooltip" name="ignore" />
+                    </BinaryOption>
+                    <Text profile="fs25_settingsMultiTextOptionTitle" />
+                </Bitmap>
             </ScrollingLayout>
             <Bitmap profile="fs25_settingsTooltipSeparator" />
         </GuiElement>

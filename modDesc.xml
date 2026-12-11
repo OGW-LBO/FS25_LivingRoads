@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>OGW</author>
-    <version>2.0.0.44</version>
+    <version>2.0.0.45</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -17,13 +17,14 @@ Die Einstellungen und Wegpunkte findest du im ESC-Menü unter Einstellungen im R
 
 Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server. Ist auf dem Server niemand online, räumt sie ihre Gespanne nach einer Minute ab und schickt sie wieder los, sobald jemand beitritt.
 
-Changelog 2.0.0.44:
+Changelog 2.0.0.45:
 - Die Feldarbeit der Nachbarn ist entfallen, ab 2.0 kümmert sich die Mod nur noch um den Straßenverkehr
 - Neuer Fahrkern auf dem KI-Straßennetz der Karte, mit der echten Fahrphysik der Fahrzeuge
 - Begegnungen: nach rechts ausweichen, an breiteren Stellen warten, auf engen Straßen zurücksetzen
 - An Kreuzungen haben die Autos des Spiels Vorfahrt
 - Stammfahrzeuge des Nachbarhofs, die immer wiederkommen
 - Licht bei Nacht und Regen
+- Neue Fahrzeugklasse „Autos und Motorräder“, am Anfang aus
 - Läuft der Dedicated Server ohne Spieler weiter, werden die Gespanne nach einer Minute abgeräumt
 
 github.com/OGW-LBO/FS25_LivingRoads
@@ -37,13 +38,14 @@ Settings and waypoints are in the ESC menu under Settings, tab "Living Roads", o
 
 The mod works in single player, multiplayer and on dedicated servers. When nobody is online, it clears its combinations after a minute and sends them out again as soon as someone joins.
 
-Changelog 2.0.0.44:
+Changelog 2.0.0.45:
 - The neighbours no longer work the fields, from 2.0 on the mod is all about road traffic
 - New driving core on the map's AI road network, with the real physics of the vehicles
 - Encounters: moving over to the right, waiting at wider spots, backing up on narrow roads
 - The cars of the game have the right of way at junctions
 - Regular vehicles of the neighbour farm that keep coming back
 - Lights at night and in rain
+- New vehicle class "Cars and motorbikes", off at first
 - If the dedicated server keeps running without players, the combinations are cleared after a minute
 
 github.com/OGW-LBO/FS25_LivingRoads
@@ -57,13 +59,14 @@ Les réglages et les points de passage se trouvent dans le menu ÉCHAP, sous Par
 
 Le mod fonctionne en solo, en multijoueur et sur serveur dédié. Quand personne n'est connecté, il retire ses attelages au bout d'une minute et les renvoie dès que quelqu'un se connecte.
 
-Changelog 2.0.0.44:
+Changelog 2.0.0.45:
 - Les voisins ne travaillent plus les champs, à partir de la 2.0 le mod se consacre entièrement au trafic routier
 - Nouveau moteur de conduite sur le réseau routier IA de la carte, avec la vraie physique des véhicules
 - Croisements : se serrer à droite, attendre à un endroit plus large, reculer sur les routes étroites
 - Aux carrefours, les voitures du jeu ont la priorité
 - Des véhicules attitrés de la ferme voisine qui reviennent régulièrement
 - Feux la nuit et sous la pluie
+- Nouvelle classe de véhicules « Voitures et motos », désactivée au départ
 - Si le serveur dédié tourne sans joueurs, les attelages sont retirés au bout d'une minute
 
 github.com/OGW-LBO/FS25_LivingRoads
@@ -440,6 +443,16 @@ github.com/OGW-LBO/FS25_LivingRoads
             <de>Die Nachbarn fahren auch Teleskoplader aus dem Shop.</de>
             <fr>Les voisins conduisent aussi des télescopiques du magasin.</fr>
         </text>
+        <text name="NF_wpCatCars_short">
+            <en>Cars and motorbikes</en>
+            <de>Autos und Motorräder</de>
+            <fr>Voitures et motos</fr>
+        </text>
+        <text name="NF_wpCatCars_long">
+            <en>The neighbours also drive cars, pickups, utility vehicles and motorbikes from the shop, without anything attached.</en>
+            <de>Die Nachbarn fahren auch Autos, Pickups, Kleintransporter und Motorräder aus dem Shop, ohne Anhänger.</de>
+            <fr>Les voisins conduisent aussi des voitures, pick-up, utilitaires et motos du magasin, sans rien d'attelé.</fr>
+        </text>
         <text name="NF_wpEntry">
             <en>%d – %s – %.0f m</en>
             <de>%d – %s – %.0f m</de>
@@ -556,9 +569,9 @@ github.com/OGW-LBO/FS25_LivingRoads
             <fr>Les nouveaux attelages apparaissent aux points d'apparition. Ils partent dans la direction valable lors de la pose : le sens de marche en véhicule, ton regard à pied. Le mieux est de les poser près d'un bout de route droit avec un peu de place devant. Sans point d'apparition, le mod cherche lui-même une place libre sur la route.</fr>
         </text>
         <text name="NF_help_waypoints_text4">
-            <en>Under Map you show the waypoints on the in-game map, just for you. Under Vehicle classes you choose what the neighbours drive: small, medium or large tractors, wheel loaders and telehandlers. At first only the small tractors are on.</en>
-            <de>Unter „Karte“ blendest du die Wegpunkte auf der Ingame-Karte ein, das gilt nur für dich. Unter „Fahrzeugklassen“ legst du fest, womit die Nachbarn fahren: kleine, mittlere oder große Traktoren, Radlader und Teleskoplader. Am Anfang sind nur die kleinen Traktoren an.</de>
-            <fr>Sous Carte tu affiches les points sur la carte du jeu, rien que pour toi. Sous Classes de véhicules tu choisis ce que conduisent les voisins : petits, moyens ou grands tracteurs, chargeuses sur pneus et télescopiques. Au départ, seuls les petits tracteurs sont activés.</fr>
+            <en>Under Map you show the waypoints on the in-game map, just for you. Under Vehicle classes you choose what the neighbours drive: small, medium or large tractors, wheel loaders, telehandlers and cars. At first only the small tractors are on.</en>
+            <de>Unter „Karte“ blendest du die Wegpunkte auf der Ingame-Karte ein, das gilt nur für dich. Unter „Fahrzeugklassen“ legst du fest, womit die Nachbarn fahren: kleine, mittlere oder große Traktoren, Radlader, Teleskoplader und Autos. Am Anfang sind nur die kleinen Traktoren an.</de>
+            <fr>Sous Carte tu affiches les points sur la carte du jeu, rien que pour toi. Sous Classes de véhicules tu choisis ce que conduisent les voisins : petits, moyens ou grands tracteurs, chargeuses sur pneus, télescopiques et voitures. Au départ, seuls les petits tracteurs sont activés.</fr>
         </text>
         <text name="NF_help_page_settings">
             <en>Settings</en>
