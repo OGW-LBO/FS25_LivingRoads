@@ -258,10 +258,14 @@ function RoadEncounter:plan(path, s, index, speed)
         return
     end
 
-    -- each takes half, more where the other has not got the room
+    -- each takes half, more where the other has not got the room; one that passes somebody
+    -- else keeps the line agreed there, the whole rest is ours
     local share = need
+    local isPassingOther = self.role == nil and other ~= nil and other.role == RoadEncounter.ROLE_PASS and other.roleVehicle ~= ownVehicle
     if self.role == RoadEncounter.ROLE_PASS then
         share = math.max(0, need - other.roleOffset)
+    elseif isPassingOther then
+        share = math.max(0, need - other.offset)
     elseif other ~= nil then
         share = math.max(need * 0.5, need - other.vergeRoom)
     end
@@ -281,7 +285,12 @@ function RoadEncounter:plan(path, s, index, speed)
     self.usesVerge = share > self.roadRoom
     self.isTight = share > self.vergeRoom
 
-    if self.isTight and self.role == nil and partner.distance > 0 then
+    if isPassingOther then
+        -- no room for all of it: stay back until it is through, then the two of us sort it out
+        if self.isTight then
+            self.holdS = partnerS - self.driver.profile.front - RoadDriver.STOP_GAP
+        end
+    elseif self.isTight and self.role == nil and partner.distance > 0 then
         self:decide(s, partner, other)
         if self.role ~= RoadEncounter.ROLE_PASS then
             self:planMakingWay(s)
