@@ -149,22 +149,35 @@ end
 
 
 function LivingRoads:startDrive(vehicle, x, z, ignoreProfile, connection)
+    local job, reason = self:startDriveSearch(vehicle, x, z, ignoreProfile, connection)
+    if job == nil then
+        return reason
+    end
+    self.roadNetwork:continuePathSearch(job, nil)
+
+    return self:finishDriveSearch(job)
+end
+
+
+-- checks the vehicle and starts the path search, the traffic carries it on frame by frame;
+-- returns nil and the reason where there is nothing to search
+function LivingRoads:startDriveSearch(vehicle, x, z, ignoreProfile, connection)
     if not self.isServer then
-        return "Server only"
+        return nil, "Server only"
     end
     if connection ~= nil and not LivingRoads.getIsAdminConnection(connection) then
-        return "Admin rights required"
+        return nil, "Admin rights required"
     end
 
     vehicle = vehicle.rootVehicle or vehicle
     if vehicle.setAITarget == nil or vehicle.spec_aiDrivable == nil or vehicle.startMotor == nil then
-        return "This vehicle cannot drive on its own"
+        return nil, "This vehicle cannot drive on its own"
     end
     if vehicle:getIsAIActive() then
-        return "A helper is driving this vehicle"
+        return nil, "A helper is driving this vehicle"
     end
     if self.drivers[vehicle] ~= nil then
-        return "This vehicle is already on a drive"
+        return nil, "This vehicle is already on a drive"
     end
 
     self.roadNetwork:ensureBuilt()
@@ -175,15 +188,31 @@ function LivingRoads:startDrive(vehicle, x, z, ignoreProfile, connection)
     local vx, _, vz = getWorldTranslation(node)
     local dirX, _, dirZ = localDirectionToWorld(node, 0, 0, 1)
 
-    local path, reason = self.roadNetwork:findPath(vx, vz, dirX, dirZ, x, z, profile, ignoreProfile)
+    local job, reason = self.roadNetwork:startPathSearch(vx, vz, dirX, dirZ, x, z, profile, ignoreProfile)
+    if job == nil then
+        return nil, string.format("No route for %s (%s): %s", vehicle:getName(), profile:toString(), reason)
+    end
+    job.vehicle, job.fromX, job.fromZ, job.toX, job.toZ = vehicle, vx, vz, x, z
+
+    return job
+end
+
+
+-- the search is done: the drive starts, or the text tells why not
+function LivingRoads:finishDriveSearch(job)
+    local vehicle, profile, path = job.vehicle, job.profile, job.path
     if path == nil then
-        return string.format("No route for %s (%s): %s", vehicle:getName(), profile:toString(), reason)
+        return string.format("No route for %s (%s): %s", vehicle:getName(), profile:toString(), tostring(job.reason))
+    end
+    if self.drivers[vehicle] ~= nil then
+        return "This vehicle is already on a drive"
     end
 
     self.drivers[vehicle] = RoadDriver.new(vehicle, path, profile)
 
     local text = string.format("Drive started: %s (%s) from %.0f %.0f to %.0f %.0f, %.0f m over %d nodes, start node %.1f m away, %d joins, %d turns",
-        vehicle:getName(), profile:toString(), vx, vz, x, z, path.length, path.numNodes, path.startDistance, path.numJoins, path.numTurns)
+        vehicle:getName(), profile:toString(), job.fromX, job.fromZ, job.toX, job.toZ, path.length, path.numNodes, path.startDistance, path.numJoins,
+        path.numTurns)
     print("[LivingRoads] " .. text)
 
     return text

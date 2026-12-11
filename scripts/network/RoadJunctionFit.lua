@@ -191,10 +191,13 @@ local function getIsSameKind(a, b)
 end
 
 
--- the line this combination takes at the junction, false where it fits through none
-function RoadNetwork.getJunctionChoice(group, profile)
+-- the line this combination takes at the junction, false where it fits through none. With a
+-- deadline it returns nil once the time is up and a line is still unchecked, after at least
+-- one check; the checks done so far are kept.
+function RoadNetwork.getJunctionChoice(group, profile, deadline)
     local choice = group.choice[profile.key]
     if choice == nil then
+        local hasChecked = false
         choice = false
         local bestFree, bestRoad, bestRoom = -math.huge, -math.huge, -math.huge
         local closest
@@ -202,6 +205,12 @@ function RoadNetwork.getJunctionChoice(group, profile)
         for _, junction in ipairs(group.candidates) do
             if isOnRoadway and not getIsSameKind(junction, choice) then
                 break
+            end
+            if junction.fit[profile.key] == nil then
+                if deadline ~= nil and hasChecked and getTimeSec() >= deadline then
+                    return nil
+                end
+                hasChecked = true
             end
             local free, road = RoadNetwork.getJunctionFit(junction, profile)
             if free >= 0 then

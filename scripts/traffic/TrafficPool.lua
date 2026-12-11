@@ -6,8 +6,10 @@ TrafficPool.STATE_DRIVING = 10
 TrafficPool.STATE_PARKED = 11
 -- no target found while a player looks on: it waits and tries again, it only goes out of sight
 TrafficPool.STATE_WAITING = 12
--- one target per frame until a route is found, a route search can take a while
+-- one target after the other until a route is found, each search spread over frames
 TrafficPool.STATE_ROUTING = 13
+-- time per frame for the route searches of all combinations together, like the network build
+TrafficPool.ROUTE_SLICE = 0.008
 
 TrafficPool.CHECK_INTERVAL = 1000
 TrafficPool.TIPPED_UP_Y = 0.5
@@ -202,23 +204,39 @@ function TrafficPool:sendOff(rig)
 end
 
 
-function TrafficPool:tryNextTarget(rig)
+function TrafficPool:tryNextTarget(rig, deadline)
     local tractor = rig.tractor
-    local index = rig.targetIndex + 1
-    local target = rig.pendingTargets[index]
-    if target ~= nil and index <= TrafficPool.MAX_TARGETS then
-        rig.targetIndex = index
+    local job = rig.routeJob
+    if job ~= nil then
         local startTime = TrafficTiming.start()
-        rig.routeReason = LivingRoads:startDrive(tractor, target.x, target.z, false, nil)
-        TrafficTiming.measure(startTime, "Combination %d route %d", rig.id, index)
+        local isDone = LivingRoads.roadNetwork:continuePathSearch(job, deadline)
+        TrafficTiming.measure(startTime, "Combination %d route %d", rig.id, rig.targetIndex)
+        if not isDone then
+            return
+        end
 
+        rig.routeJob = nil
+        rig.routeReason = LivingRoads:finishDriveSearch(job)
         local driver = LivingRoads.drivers[tractor]
         if driver ~= nil then
             rig.pendingTargets = nil
             rig.driver = driver
-            rig.target = target
+            rig.target = rig.routeTarget
             rig.state = TrafficPool.STATE_DRIVING
             rig.movedTime = nil
+        end
+        return
+    end
+
+    local index = rig.targetIndex + 1
+    local target = rig.pendingTargets[index]
+    if target ~= nil and index <= TrafficPool.MAX_TARGETS then
+        rig.targetIndex = index
+        local reason
+        rig.routeJob, reason = LivingRoads:startDriveSearch(tractor, target.x, target.z, false, nil)
+        rig.routeTarget = target
+        if rig.routeJob == nil then
+            rig.routeReason = reason
         end
         return
     end
@@ -326,6 +344,7 @@ function TrafficPool:update(dt)
         self.checkTime = g_time + TrafficPool.CHECK_INTERVAL
     end
 
+    local routeDeadline
     for i = #self.rigs, 1, -1 do
         local rig = self.rigs[i]
         local state = rig.state
@@ -355,10 +374,12 @@ function TrafficPool:update(dt)
             if rig.tractor.isDeleted then
                 self:removeRig(rig, "vehicle gone")
             elseif rig.tractor:getIsControlled() then
+                rig.routeJob = nil
                 table.removeElement(self.rigs, rig)
                 print(string.format("[LivingRoads] Combination %d left to the player", rig.id))
             elseif state == TrafficPool.STATE_ROUTING then
-                self:tryNextTarget(rig)
+                routeDeadline = routeDeadline or getTimeSec() + TrafficPool.ROUTE_SLICE
+                self:tryNextTarget(rig, routeDeadline)
             else
                 self:sendOff(rig)
             end
@@ -368,6 +389,9 @@ end
 
 
 function TrafficPool:removeRig(rig, reason)
+    -- a route search still running ends with the combination
+    rig.routeJob = nil
+    rig.pendingTargets = nil
     local tractor = rig.tractor
     if tractor ~= nil and not tractor.isDeleted then
         local driver = LivingRoads.drivers[tractor]

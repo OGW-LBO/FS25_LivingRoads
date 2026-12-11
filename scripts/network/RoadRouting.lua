@@ -101,126 +101,163 @@ function RoadNetwork:getArrivals(targetX, targetZ)
 end
 
 
--- cheapest route to one of the arrivals, counting the rest of the way to the target as well
-function RoadNetwork:searchRoute(fromIndex, targetX, targetZ, arrivals, profile, vehicleProfile)
-    local nodes = self.nodes
+-- The route search runs as a job that can stop at a deadline and carry on in the next frame,
+-- a junction line that has to be checked for a new vehicle costs a few milliseconds each.
 
-    -- never more than the rest: every edge costs at least the distance it covers
-    local function estimate(i)
-        local node = nodes[i]
-        return MathUtil.vector2Length(targetX - node.x, targetZ - node.z)
-    end
-
-    local function canUse(fromNode, edge)
-        if edge.kind == RoadNetwork.EDGE_TURN and (vehicleProfile == nil or RoadNetwork.getTurnGeometry(edge.turn, vehicleProfile) == nil) then
-            return false
-        end
-        -- of the lines at a junction only the one this vehicle takes, without a vehicle the best
-        if edge.kind == RoadNetwork.EDGE_JUNCTION then
-            if profile == nil then
-                return edge.junction.rank == 1
-            end
-            return RoadNetwork.getJunctionChoice(edge.junction.group, profile) == edge.junction
-        end
-        if profile == nil then
-            return true
-        end
-        if nodes[edge.to].width < profile.width then
-            return false
-        end
-        if edge.kind == RoadNetwork.EDGE_SPLINE and nodes[fromNode].radius < profile.minRadius then
-            return false
-        end
-
-        return true
-    end
-
-    local heap, heapSize = {}, 0
-    local function push(index, value)
-        heapSize = heapSize + 1
-        heap[heapSize] = {index, value}
-        local pos = heapSize
-        while pos > 1 do
-            local parent = math.floor(pos / 2)
-            if heap[parent][2] <= heap[pos][2] then
-                break
-            end
-            heap[parent], heap[pos] = heap[pos], heap[parent]
-            pos = parent
-        end
-    end
-    local function pop()
-        local top = heap[1]
-        heap[1] = heap[heapSize]
-        heap[heapSize] = nil
-        heapSize = heapSize - 1
-        local pos = 1
-        while true do
-            local l, r, smallest = pos * 2, pos * 2 + 1, pos
-            if l <= heapSize and heap[l][2] < heap[smallest][2] then smallest = l end
-            if r <= heapSize and heap[r][2] < heap[smallest][2] then smallest = r end
-            if smallest == pos then
-                break
-            end
-            heap[smallest], heap[pos] = heap[pos], heap[smallest]
-            pos = smallest
-        end
-        return top[1]
-    end
-
-    -- index 0 stands for the target itself, reached from the best arrival
-    local cost, cameFrom, cameBy, closed = {[fromIndex] = 0}, {}, {}, {}
-    local arrival, arrivalCost = nil, math.huge
-    push(fromIndex, estimate(fromIndex))
-
-    local limit = math.max(RoadNetwork.SEARCH_LIMIT, #nodes * RoadNetwork.SEARCH_LIMIT_PER_NODE)
-    local iterations, found = 0, false
-    while heapSize > 0 and iterations < limit do
-        iterations = iterations + 1
-        local i = pop()
-        if i == 0 then
-            found = true
+local function push(job, index, value)
+    local heap = job.heap
+    job.heapSize = job.heapSize + 1
+    heap[job.heapSize] = {index, value}
+    local pos = job.heapSize
+    while pos > 1 do
+        local parent = math.floor(pos / 2)
+        if heap[parent][2] <= heap[pos][2] then
             break
         end
+        heap[parent], heap[pos] = heap[pos], heap[parent]
+        pos = parent
+    end
+end
 
-        if not closed[i] then
-            closed[i] = true
-            if arrivals[i] ~= nil and cost[i] + arrivals[i] < arrivalCost then
-                arrival, arrivalCost = i, cost[i] + arrivals[i]
-                push(0, arrivalCost)
+
+local function pop(job)
+    local heap = job.heap
+    local top = heap[1]
+    heap[1] = heap[job.heapSize]
+    heap[job.heapSize] = nil
+    job.heapSize = job.heapSize - 1
+    local pos = 1
+    while true do
+        local l, r, smallest = pos * 2, pos * 2 + 1, pos
+        if l <= job.heapSize and heap[l][2] < heap[smallest][2] then smallest = l end
+        if r <= job.heapSize and heap[r][2] < heap[smallest][2] then smallest = r end
+        if smallest == pos then
+            break
+        end
+        heap[smallest], heap[pos] = heap[pos], heap[smallest]
+        pos = smallest
+    end
+    return top[1]
+end
+
+
+-- never more than the rest: every edge costs at least the distance it covers
+local function estimate(job, i)
+    local node = job.nodes[i]
+    return MathUtil.vector2Length(job.targetX - node.x, job.targetZ - node.z)
+end
+
+
+-- true or false, nil when a junction still has to be checked and the time is up
+local function canUse(job, fromNode, edge, deadline)
+    local profile, vehicleProfile = job.profile, job.vehicleProfile
+    if edge.kind == RoadNetwork.EDGE_TURN and (vehicleProfile == nil or RoadNetwork.getTurnGeometry(edge.turn, vehicleProfile) == nil) then
+        return false
+    end
+    -- of the lines at a junction only the one this vehicle takes, without a vehicle the best
+    if edge.kind == RoadNetwork.EDGE_JUNCTION then
+        if profile == nil then
+            return edge.junction.rank == 1
+        end
+        local choice = RoadNetwork.getJunctionChoice(edge.junction.group, profile, deadline)
+        if choice == nil then
+            return nil
+        end
+        return choice == edge.junction
+    end
+    if profile == nil then
+        return true
+    end
+    local nodes = job.nodes
+    if nodes[edge.to].width < profile.width then
+        return false
+    end
+    if edge.kind == RoadNetwork.EDGE_SPLINE and nodes[fromNode].radius < profile.minRadius then
+        return false
+    end
+
+    return true
+end
+
+
+-- cheapest route to one of the arrivals, counting the rest of the way to the target as well
+function RoadNetwork:newRouteSearch(fromIndex, targetX, targetZ, arrivals, profile, vehicleProfile)
+    -- index 0 stands for the target itself, reached from the best arrival
+    local job = {
+        nodes = self.nodes, targetX = targetX, targetZ = targetZ, arrivals = arrivals, profile = profile, vehicleProfile = vehicleProfile,
+        heap = {}, heapSize = 0, cost = {[fromIndex] = 0}, cameFrom = {}, cameBy = {}, closed = {},
+        arrivalCost = math.huge, iterations = 0, limit = math.max(RoadNetwork.SEARCH_LIMIT, #self.nodes * RoadNetwork.SEARCH_LIMIT_PER_NODE)
+    }
+    push(job, fromIndex, estimate(job, fromIndex))
+
+    return job
+end
+
+
+-- true once the search is over, then job.route and job.edges hold the route or stay nil;
+-- without a deadline it runs to the end
+function RoadNetwork:continueRouteSearch(job, deadline)
+    local cost, closed, arrivals = job.cost, job.closed, job.arrivals
+    while true do
+        if job.current == nil then
+            if job.heapSize == 0 or job.iterations >= job.limit then
+                return true
             end
-            for _, edge in ipairs(self.edges[i] or {}) do
-                if canUse(i, edge) then
+            if deadline ~= nil and getTimeSec() >= deadline then
+                return false
+            end
+            job.iterations = job.iterations + 1
+            local i = pop(job)
+            if i == 0 then
+                job.route, job.edges = {}, {}
+                local k = job.arrival
+                while k ~= nil do
+                    table.insert(job.route, 1, k)
+                    table.insert(job.edges, 1, job.cameBy[k] or false)
+                    k = job.cameFrom[k]
+                end
+                return true
+            end
+            if not closed[i] then
+                closed[i] = true
+                if arrivals[i] ~= nil and cost[i] + arrivals[i] < job.arrivalCost then
+                    job.arrival, job.arrivalCost = i, cost[i] + arrivals[i]
+                    push(job, 0, job.arrivalCost)
+                end
+                job.current, job.edgeIndex = i, 1
+            end
+        end
+
+        if job.current ~= nil then
+            local i = job.current
+            local edges = self.edges[i] or {}
+            while job.edgeIndex <= #edges do
+                local edge = edges[job.edgeIndex]
+                local isUsable = canUse(job, i, edge, deadline)
+                if isUsable == nil then
+                    return false
+                end
+                if isUsable then
                     local j = edge.to
                     local newCost = cost[i] + edge.cost
                     if cost[j] == nil or newCost < cost[j] then
                         cost[j] = newCost
-                        cameFrom[j] = i
-                        cameBy[j] = edge
-                        push(j, newCost + estimate(j))
+                        job.cameFrom[j] = i
+                        job.cameBy[j] = edge
+                        push(job, j, newCost + estimate(job, j))
                     end
                 end
+                job.edgeIndex = job.edgeIndex + 1
             end
+            job.current = nil
         end
     end
-
-    if not found then
-        return nil
-    end
-
-    local route, edges = {}, {}
-    local i = arrival
-    while i ~= nil do
-        table.insert(route, 1, i)
-        table.insert(edges, 1, cameBy[i] or false)
-        i = cameFrom[i]
-    end
-
-    return route, edges
 end
 
 
-function RoadNetwork:findPath(startX, startZ, dirX, dirZ, targetX, targetZ, profile, ignoreProfile)
+-- a path search from a position to a target: start it, then carry it on frame by frame. It
+-- returns nil and the reason when there is nothing to search.
+function RoadNetwork:startPathSearch(startX, startZ, dirX, dirZ, targetX, targetZ, profile, ignoreProfile)
     if not self:getIsReady() then
         return nil, "no road network"
     end
@@ -249,15 +286,44 @@ function RoadNetwork:findPath(startX, startZ, dirX, dirZ, targetX, targetZ, prof
     if ignoreProfile then
         filterProfile = nil
     end
-    local route, edges = self:searchRoute(fromIndex, targetX, targetZ, arrivals, filterProfile, profile)
-    if route == nil then
-        return nil, "no route found"
+
+    return {search = self:newRouteSearch(fromIndex, targetX, targetZ, arrivals, filterProfile, profile), profile = profile,
+        start = start, startDistance = startDistance}
+end
+
+
+-- true once done, then job.path holds the path or job.reason why there is none. The path is
+-- built in the call after the search, so the two do not add up in one frame.
+function RoadNetwork:continuePathSearch(job, deadline)
+    if not job.isSearched then
+        job.isSearched = self:continueRouteSearch(job.search, deadline)
+        if not job.isSearched or deadline ~= nil then
+            return false
+        end
     end
 
-    local path, reason = self:createPath(route, edges, profile, start)
+    local search = job.search
+    if search.route == nil then
+        job.reason = "no route found"
+        return true
+    end
+
+    local path, reason = self:createPath(search.route, search.edges, job.profile, job.start)
     if path ~= nil then
-        path.startDistance = startDistance
+        path.startDistance = job.startDistance
     end
+    job.path, job.reason = path, reason
 
-    return path, reason
+    return true
+end
+
+
+function RoadNetwork:findPath(startX, startZ, dirX, dirZ, targetX, targetZ, profile, ignoreProfile)
+    local job, reason = self:startPathSearch(startX, startZ, dirX, dirZ, targetX, targetZ, profile, ignoreProfile)
+    if job == nil then
+        return nil, reason
+    end
+    self:continuePathSearch(job, nil)
+
+    return job.path, job.reason
 end
