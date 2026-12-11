@@ -1,7 +1,8 @@
 -- Real time of the work the mod does in one go, only while the debug log is on. A slow step
 -- on the server stops the game for every player for a moment, so slow steps and long frames
 -- go into the log, together with what the mod did in that frame. A long frame without any
--- work of the mod came from elsewhere.
+-- work of the mod came from elsewhere. A dedicated server without players slows itself down
+-- to a few frames a second, its frames are not reported then, slow steps still are.
 TrafficTiming = {}
 
 TrafficTiming.STEP_LIMIT = 0.03
@@ -64,13 +65,20 @@ function TrafficTiming.update()
     TrafficTiming.lastFrame = now
 
     local steps = TrafficTiming.steps
-    if last ~= nil and now - last >= TrafficTiming.FRAME_LIMIT then
+    if last ~= nil and now - last >= TrafficTiming.FRAME_LIMIT and not TrafficTiming.getIsServerEmpty() then
         local work = #steps > 0 and table.concat(steps, ", ") or "nothing of the mod in it"
         print(string.format("[LivingRoads] Long frame: %.0f ms, %s", (now - last) * 1000, work))
     end
     if #steps > 0 then
         TrafficTiming.steps = {}
     end
+end
+
+
+-- only known on a dedicated server, there it counts the players who joined
+function TrafficTiming.getIsServerEmpty()
+    local traffic = TrafficData.instance
+    return traffic ~= nil and traffic.numPlayers == 0
 end
 
 
