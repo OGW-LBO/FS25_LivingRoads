@@ -391,7 +391,9 @@ function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg, pass)
         end
     end
     self.isWaiting = isWaiting
-    self.gameTraffic:update(path, s, index, lead, pass.offset or 0, yieldS ~= nil)
+    -- standing for whatever reason the point ahead stays at the front, a car of the game that
+    -- braked for it could wait for us for ever
+    self.gameTraffic:update(path, s, index, lead, pass.offset or 0, yieldS ~= nil or isWaiting)
 
     local speed = limit * 3.6
     if speed < 1.5 then
