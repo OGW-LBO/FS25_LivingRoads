@@ -20,6 +20,12 @@ RoadEncounter.VERGE_SPEED = 6
 RoadEncounter.MOVING_SPEED = 2
 RoadEncounter.RETURN_MARGIN = 2
 RoadEncounter.TRAILER_TIMEOUT = 15000
+-- the trailer of the waiting one may lag behind by no more than the margin the obstacle
+-- scanner of the passing one keeps, else that one stops in front of it
+RoadEncounter.TRAILER_TOLERANCE = 0.3
+-- close to its place the waiting one stops, also when it only creeps on
+RoadEncounter.WAIT_NEAR = 2
+RoadEncounter.PASS_STUCK_TIME = 10000
 -- braking from road speed takes longer in the game than on paper
 RoadEncounter.LEAD_BRAKING_FACTOR = 1.5
 
@@ -57,6 +63,8 @@ function RoadEncounter:clearRole()
     self.roleOffset = 0
     self.stopS = nil
     self.backS = nil
+    self.nearTime = 0
+    self.haltS = nil
 end
 
 
@@ -181,6 +189,9 @@ function RoadEncounter:update(dt, path, s, index, speed)
     if self.role == RoadEncounter.ROLE_WAIT and not self:getIsShifted() then
         result.stopS = self.stopS + RoadYield.SPOT_MARGIN
     end
+    if self.haltS ~= nil then
+        result.stopS = math.min(result.stopS, self.haltS)
+    end
     result.backS = self.backS
     result.ignore = nil
     local partner = self.partner
@@ -299,6 +310,7 @@ function RoadEncounter:plan(path, s, index, speed)
             partner.vehicle:getName(), share, self.vergeRoom))
     end
     self.passState = passState
+    self:checkPassStuck(passState, partner, other)
 
     self.speed = RoadEncounter.PASS_SPEED
     if self.usesVerge or self.isTight or self.role ~= nil or (other ~= nil and (other.usesVerge or other.isTight)) then
@@ -320,6 +332,14 @@ function RoadEncounter:planMakingWay(s)
     if self.role == RoadEncounter.ROLE_WAIT then
         if s >= self.stopS - self.driver.profile.length - self.yield:getRunUp() then
             self.targetOffset = self.roleOffset
+        end
+        -- creeping on close to its place for long: it is stopped where it is, the passing one
+        -- only goes once it stands
+        if s >= self.stopS - RoadEncounter.WAIT_NEAR then
+            self.nearTime = (self.nearTime or 0) + RoadEncounter.INTERVAL
+            if self.nearTime > RoadEncounter.TRAILER_TIMEOUT and self.haltS == nil then
+                self.haltS = s
+            end
         end
     elseif self.role == RoadEncounter.ROLE_BACK then
         if s <= self.backS + shift + RoadYield.SPOT_MARGIN then
@@ -344,13 +364,15 @@ function RoadEncounter:getIsInPlace()
     local s = driver.pathS
     local isShifted = self:getIsShifted()
     if self.role == RoadEncounter.ROLE_WAIT then
+        -- it has to stand, rolling on it can still move into the way of the passing one
         local isStanding = driver.vehicle:getLastSpeed() < RoadEncounter.MOVING_SPEED * 0.5
-        if not isShifted or not (s >= self.stopS - 2 or isStanding) then
+        if not isShifted or not isStanding then
             return false
         end
         -- the trailer has to be beside the road too, unless it does not get there at all
         local trailerDeviation = self.yield:getTrailerDeviation()
-        return trailerDeviation == nil or trailerDeviation >= self.roleOffset - 0.6 or (self.standingTime or 0) > RoadEncounter.TRAILER_TIMEOUT
+        return trailerDeviation == nil or trailerDeviation >= self.roleOffset - RoadEncounter.TRAILER_TOLERANCE
+            or (self.standingTime or 0) > RoadEncounter.TRAILER_TIMEOUT
     elseif self.role == RoadEncounter.ROLE_BACK then
         return isShifted and s <= self.backS + 1
     end

@@ -40,3 +40,23 @@ function RoadDriver:printObstacleStop(distance)
     print(string.format("[LivingRoads] Obstacle stop: %s at %.0f %.0f, %.1f m ahead, own position %.0f %.0f",
         tostring(scanner.hitKind), scanner.hitX or 0, scanner.hitZ or 0, distance, self.path.x[self.pathIndex], self.path.z[self.pathIndex]))
 end
+
+
+-- free to pass and still standing beside the other one for a while: touching its trailer
+-- or held by the verge, the line says which
+function RoadEncounter:checkPassStuck(passState, partner, other)
+    local driver = self.driver
+    if passState ~= "passes" or driver.isWaiting or driver.vehicle:getLastSpeed() >= RoadEncounter.MOVING_SPEED * 0.25 then
+        self.passStandTime = 0
+        return
+    end
+    self.passStandTime = (self.passStandTime or 0) + RoadEncounter.INTERVAL
+    if self.passStandTime >= RoadEncounter.PASS_STUCK_TIME and not self.hasReportedStuck and LivingRoads.debug then
+        self.hasReportedStuck = true
+        local x, _, z = getWorldTranslation(driver.vehicle.rootNode)
+        local trailer = other ~= nil and other.yield:getTrailerDeviation() or nil
+        print(string.format("[LivingRoads] %s stands beside %s at %.0f %.0f although free to pass: own shift %.1f m, off path %.1f m, %s over by %.1f m, its trailer %s",
+            driver.vehicle:getName(), partner.vehicle:getName(), x, z, self.offset, driver.deviation or 0, partner.vehicle:getName(),
+            other ~= nil and other.driver.deviation or 0, trailer ~= nil and string.format("by %.1f m", trailer) or "none"))
+    end
+end

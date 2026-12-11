@@ -8,6 +8,10 @@ RoadNetwork.TURN_MANOEUVRE_COST = 80
 RoadNetwork.TURN_RADIUS_FACTOR = 1.15
 RoadNetwork.TURN_MARGIN = 2
 RoadNetwork.TURN_ARC_STEP = 1
+-- the arc it backs up on leaves the lanes: nothing blocked under it and no cross slope over
+-- this rise per metre of width, steeper verges tip a tractor over
+RoadNetwork.TURN_MAX_TILT = 0.2
+RoadNetwork.TURN_DEFAULT_WIDTH = 2.5
 
 
 -- Turning places where a lane S meets a lane T at an angle, at a junction or crossing.
@@ -80,11 +84,60 @@ end
 
 -- Fillet of radius r between the ray from X into S and the ray from X back along T.
 -- Returns nil if the vehicle cannot turn here.
+-- worked out once per vehicle size and kept, false where it does not fit
 function RoadNetwork.getTurnGeometry(turn, profile)
     if profile.hasTrailer then
         return nil
     end
 
+    local key = profile.key or string.format("%.2f;%.2f", profile.turnRadius, profile.width or 0)
+    if turn.fit == nil then
+        turn.fit = {}
+    end
+    local geometry = turn.fit[key]
+    if geometry == nil then
+        geometry = RoadNetwork.makeTurnGeometry(turn, profile)
+        if geometry ~= nil and not RoadNetwork.getIsTurnGroundSafe(geometry, profile) then
+            geometry = nil
+        end
+        turn.fit[key] = geometry or false
+    end
+
+    return geometry or nil
+end
+
+
+function RoadNetwork.getIsTurnGroundSafe(geometry, profile)
+    local network = LivingRoads ~= nil and LivingRoads.roadNetwork or nil
+    local halfWidth = (profile.width or RoadNetwork.TURN_DEFAULT_WIDTH) * 0.5
+    local points = geometry.points
+    for k, point in ipairs(points) do
+        local a, b = points[math.max(1, k - 1)], points[math.min(#points, k + 1)]
+        local dx, dz = b[1] - a[1], b[2] - a[2]
+        local length = MathUtil.vector2Length(dx, dz)
+        if length > 0.001 then
+            local sideX, sideZ = -dz / length * halfWidth, dx / length * halfWidth
+            local leftX, leftZ, rightX, rightZ = point[1] + sideX, point[2] + sideZ, point[1] - sideX, point[2] - sideZ
+            local leftY = getTerrainHeightAtWorldPos(g_terrainNode, leftX, 0, leftZ)
+            local rightY = getTerrainHeightAtWorldPos(g_terrainNode, rightX, 0, rightZ)
+            if math.abs(leftY - rightY) > 2 * halfWidth * RoadNetwork.TURN_MAX_TILT then
+                return false
+            end
+            if network ~= nil and network.navigationMap ~= nil then
+                for _, cell in ipairs({{point[1], point[2]}, {leftX, leftZ}, {rightX, rightZ}}) do
+                    if network:getGroundCell(math.floor(cell[1]), math.floor(cell[2])).isBlocking then
+                        return false
+                    end
+                end
+            end
+        end
+    end
+
+    return true
+end
+
+
+function RoadNetwork.makeTurnGeometry(turn, profile)
     local radius = profile.turnRadius * RoadNetwork.TURN_RADIUS_FACTOR
     local r1x, r1z = turn.sDirX, turn.sDirZ
     local r2x, r2z = -turn.tDirX, -turn.tDirZ

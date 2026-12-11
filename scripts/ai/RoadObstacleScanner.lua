@@ -32,7 +32,8 @@ end
 
 -- lead is the distance from the path position to the leading end of the vehicle, the
 -- front or in reverse the back. Boxes are not placed beyond maxS and follow the line moved
--- by sideOffset to the right. The passing vehicle is left out, its way past is clear.
+-- by sideOffset to the right. The passing vehicle is left out, its way past is clear; what it
+-- tows is not, a trailer that did not get over to the side has to be seen.
 function RoadObstacleScanner:update(dt, path, s, range, lead, maxS, sideOffset, passing)
     self.timer = self.timer - dt
     if self.timer > 0 then
@@ -90,7 +91,7 @@ function RoadObstacleScanner:onObstacleOverlap(nodeId)
     if object ~= nil then
         if object.getRootVehicle ~= nil then
             local rootVehicle = object:getRootVehicle()
-            if rootVehicle == self.rootVehicle or (self.passing ~= nil and rootVehicle == self.passing) then
+            if rootVehicle == self.rootVehicle or (self.passing ~= nil and object == self.passing) then
                 return true
             end
         end
@@ -117,7 +118,7 @@ end
 
 
 -- one box anywhere, with the same rules as the boxes along the path; the vehicle passing us
--- is left out here too
+-- is left out here too, but not what it tows
 function RoadObstacleScanner:getIsBoxBlocked(x, y, z, dirX, dirZ, halfWidth, halfLength)
     self.hasHit = false
     y = math.max(y, getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z))
