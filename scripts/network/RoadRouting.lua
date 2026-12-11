@@ -251,10 +251,7 @@ function RoadNetwork:findPath(startX, startZ, dirX, dirZ, targetX, targetZ, prof
     end
     local route, edges = self:searchRoute(fromIndex, targetX, targetZ, arrivals, filterProfile, profile)
     if route == nil then
-        if not ignoreProfile and self:searchRoute(fromIndex, targetX, targetZ, arrivals, nil, profile) ~= nil then
-            return nil, "roads on the way are too narrow or too tight for this vehicle"
-        end
-        return nil, "target not connected"
+        return nil, "no route found"
     end
 
     local path, reason = self:createPath(route, edges, profile, start)

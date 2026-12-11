@@ -168,6 +168,7 @@ function TrafficConsole.getPoolText(pool)
         [TrafficSpawner.STATE_READY] = "ready", [TrafficSpawner.STATE_FAILED] = "failed",
         [TrafficSpawner.STATE_IMPLEMENT_WAIT] = "loading",
         [TrafficPool.STATE_DRIVING] = "driving", [TrafficPool.STATE_PARKED] = "parked", [TrafficPool.STATE_WAITING] = "waiting for a route",
+        [TrafficPool.STATE_ROUTING] = "looking for a route",
     }
 
     local lines = {string.format("%d combinations, %d parked, %d with and %d without implement sent so far",

@@ -6,6 +6,8 @@ TrafficPool.STATE_DRIVING = 10
 TrafficPool.STATE_PARKED = 11
 -- no target found while a player looks on: it waits and tries again, it only goes out of sight
 TrafficPool.STATE_WAITING = 12
+-- one target per frame until a route is found, a route search can take a while
+TrafficPool.STATE_ROUTING = 13
 
 TrafficPool.CHECK_INTERVAL = 1000
 TrafficPool.TIPPED_UP_Y = 0.5
@@ -182,39 +184,57 @@ function TrafficPool:getTargets(x, z)
 end
 
 
+-- picks the targets now, the routes are searched from the next frame on, see tryNextTarget
 function TrafficPool:sendOff(rig)
-    local tractor = rig.tractor
-    local x, _, z = getWorldTranslation(tractor.rootNode)
+    local x, _, z = getWorldTranslation(rig.tractor.rootNode)
 
     local startTime = TrafficTiming.start()
     local targets = self:getTargets(x, z)
     TrafficTiming.measure(startTime, "Combination %d target search", rig.id)
-    local reason = "no target"
-    for i = 1, math.min(#targets, TrafficPool.MAX_TARGETS) do
-        startTime = TrafficTiming.start()
-        reason = LivingRoads:startDrive(tractor, targets[i].x, targets[i].z, false, nil)
-        TrafficTiming.measure(startTime, "Combination %d route %d", rig.id, i)
+
+    rig.isRetry = rig.state == TrafficPool.STATE_WAITING
+    rig.pendingTargets = targets
+    rig.targetIndex = 0
+    rig.routeReason = "no target"
+    rig.state = TrafficPool.STATE_ROUTING
+
+    return true
+end
+
+
+function TrafficPool:tryNextTarget(rig)
+    local tractor = rig.tractor
+    local index = rig.targetIndex + 1
+    local target = rig.pendingTargets[index]
+    if target ~= nil and index <= TrafficPool.MAX_TARGETS then
+        rig.targetIndex = index
+        local startTime = TrafficTiming.start()
+        rig.routeReason = LivingRoads:startDrive(tractor, target.x, target.z, false, nil)
+        TrafficTiming.measure(startTime, "Combination %d route %d", rig.id, index)
+
         local driver = LivingRoads.drivers[tractor]
         if driver ~= nil then
+            rig.pendingTargets = nil
             rig.driver = driver
-            rig.target = targets[i]
+            rig.target = target
             rig.state = TrafficPool.STATE_DRIVING
             rig.movedTime = nil
-            return true
         end
+        return
     end
 
+    rig.pendingTargets = nil
+    local reason = tostring(rig.routeReason)
+    local x, _, z = getWorldTranslation(tractor.rootNode)
     if TrafficScheduler.getIsSeen(x, z) then
-        if rig.state ~= TrafficPool.STATE_WAITING then
-            print(string.format("[LivingRoads] Combination %d waits, %s", rig.id, tostring(reason)))
+        if not rig.isRetry then
+            print(string.format("[LivingRoads] Combination %d waits, %s", rig.id, reason))
         end
         rig.state = TrafficPool.STATE_WAITING
         rig.retryTime = g_time + TrafficPool.WAIT_RETRY_TIME
     else
-        self:removeRig(rig, tostring(reason))
+        self:removeRig(rig, reason)
     end
-
-    return false
 end
 
 
@@ -330,12 +350,15 @@ function TrafficPool:update(dt)
             elseif state == TrafficPool.STATE_DRIVING and rig.driver:getIsFinished() then
                 self:onDriveFinished(rig)
             end
-        elseif state == TrafficPool.STATE_WAITING and g_time >= rig.retryTime then
+        elseif state == TrafficPool.STATE_ROUTING
+            or state == TrafficPool.STATE_WAITING and g_time >= rig.retryTime then
             if rig.tractor.isDeleted then
                 self:removeRig(rig, "vehicle gone")
             elseif rig.tractor:getIsControlled() then
                 table.removeElement(self.rigs, rig)
                 print(string.format("[LivingRoads] Combination %d left to the player", rig.id))
+            elseif state == TrafficPool.STATE_ROUTING then
+                self:tryNextTarget(rig)
             else
                 self:sendOff(rig)
             end
