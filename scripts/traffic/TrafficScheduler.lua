@@ -76,6 +76,20 @@ function TrafficScheduler.getIsSeen(x, z)
 end
 
 
+-- a player within this distance, whichever way they look
+function TrafficScheduler.getIsNear(x, z, distance)
+    local playerSystem = g_currentMission.playerSystem
+    for _, player in pairs(playerSystem ~= nil and playerSystem.players or {}) do
+        local px, pz = getPlayerPosition(player)
+        if px ~= nil and MathUtil.vector2Length(x - px, z - pz) < distance then
+            return true
+        end
+    end
+
+    return false
+end
+
+
 function TrafficScheduler:getHour()
     local environment = g_currentMission.environment
     return environment ~= nil and environment.currentHour or nil

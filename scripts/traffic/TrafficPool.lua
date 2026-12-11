@@ -4,7 +4,8 @@ local TrafficPool_mt = Class(TrafficPool)
 
 TrafficPool.STATE_DRIVING = 10
 TrafficPool.STATE_PARKED = 11
--- no target found while a player looks on: it waits and tries again, it only goes out of sight
+-- no target found while a player looks on: it waits and tries again, it only goes out of sight;
+-- on the roadway only while someone stands close by and not longer than a stuck drive
 TrafficPool.STATE_WAITING = 12
 -- one target after the other until a route is found, each search spread over frames
 TrafficPool.STATE_ROUTING = 13
@@ -28,6 +29,7 @@ TrafficPool.MAX_TARGETS = 8
 -- the road behind a lane cut ends, the way back out of there is often too tight
 TrafficPool.TARGET_CUT_DISTANCE = 150
 TrafficPool.WAIT_RETRY_TIME = 20000
+TrafficPool.ROAD_WAIT_TIME = 120000
 TrafficPool.ROAD_TARGET_CHECKS = 60
 -- parked combinations must not stand on a lane, nobody would move them away
 TrafficPool.OFF_ROAD_DISTANCE = 3.5
@@ -244,15 +246,26 @@ function TrafficPool:tryNextTarget(rig, deadline)
     rig.pendingTargets = nil
     local reason = tostring(rig.routeReason)
     local x, _, z = getWorldTranslation(tractor.rootNode)
-    if TrafficScheduler.getIsSeen(x, z) then
-        if not rig.isRetry then
-            print(string.format("[LivingRoads] Combination %d waits, %s", rig.id, reason))
-        end
-        rig.state = TrafficPool.STATE_WAITING
-        rig.retryTime = g_time + TrafficPool.WAIT_RETRY_TIME
-    else
+    if not TrafficScheduler.getIsSeen(x, z) then
         self:removeRig(rig, reason)
+        return
     end
+
+    if not rig.isRetry then
+        rig.waitStart = g_time
+    end
+    -- standing on the roadway it holds up everybody behind it
+    if not self:getIsOffRoad(x, z) and (not TrafficScheduler.getIsNear(x, z, TrafficScheduler.SIGHT_NEAR)
+        or g_time - rig.waitStart >= TrafficPool.ROAD_WAIT_TIME) then
+        self:removeRig(rig, "no route, stood on the road, " .. reason)
+        return
+    end
+
+    if not rig.isRetry then
+        print(string.format("[LivingRoads] Combination %d waits, %s", rig.id, reason))
+    end
+    rig.state = TrafficPool.STATE_WAITING
+    rig.retryTime = g_time + TrafficPool.WAIT_RETRY_TIME
 end
 
 

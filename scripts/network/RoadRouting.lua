@@ -149,10 +149,25 @@ end
 
 
 -- true or false, nil when a junction still has to be checked and the time is up
+-- what kept the search back, counted with the first place, for the text when nothing is found
+local function refuse(job, name, fromNode)
+    local entry = job.refused[name]
+    if entry == nil then
+        local node = job.nodes[fromNode]
+        entry = {count = 0, x = node.x, z = node.z}
+        job.refused[name] = entry
+        table.insert(job.refusedNames, name)
+    end
+    entry.count = entry.count + 1
+
+    return false
+end
+
+
 local function canUse(job, fromNode, edge, deadline)
     local profile, vehicleProfile = job.profile, job.vehicleProfile
     if edge.kind == RoadNetwork.EDGE_TURN and (vehicleProfile == nil or RoadNetwork.getTurnGeometry(edge.turn, vehicleProfile) == nil) then
-        return false
+        return refuse(job, vehicleProfile ~= nil and vehicleProfile.hasTrailer and "turning places (trailer)" or "turning places", fromNode)
     end
     -- of the lines at a junction only the one this vehicle takes, without a vehicle the best
     if edge.kind == RoadNetwork.EDGE_JUNCTION then
@@ -163,6 +178,9 @@ local function canUse(job, fromNode, edge, deadline)
         if choice == nil then
             return nil
         end
+        if choice == false then
+            return refuse(job, "junction lines", fromNode)
+        end
         return choice == edge.junction
     end
     if profile == nil then
@@ -170,10 +188,10 @@ local function canUse(job, fromNode, edge, deadline)
     end
     local nodes = job.nodes
     if nodes[edge.to].width < profile.width then
-        return false
+        return refuse(job, "narrow lanes", fromNode)
     end
     if edge.kind == RoadNetwork.EDGE_SPLINE and nodes[fromNode].radius < profile.minRadius then
-        return false
+        return refuse(job, "tight curves", fromNode)
     end
 
     return true
@@ -186,7 +204,8 @@ function RoadNetwork:newRouteSearch(fromIndex, targetX, targetZ, arrivals, profi
     local job = {
         nodes = self.nodes, targetX = targetX, targetZ = targetZ, arrivals = arrivals, profile = profile, vehicleProfile = vehicleProfile,
         heap = {}, heapSize = 0, cost = {[fromIndex] = 0}, cameFrom = {}, cameBy = {}, closed = {},
-        arrivalCost = math.huge, iterations = 0, limit = math.max(RoadNetwork.SEARCH_LIMIT, #self.nodes * RoadNetwork.SEARCH_LIMIT_PER_NODE)
+        arrivalCost = math.huge, iterations = 0, limit = math.max(RoadNetwork.SEARCH_LIMIT, #self.nodes * RoadNetwork.SEARCH_LIMIT_PER_NODE),
+        numReached = 0, refused = {}, refusedNames = {}
     }
     push(job, fromIndex, estimate(job, fromIndex))
 
@@ -220,6 +239,7 @@ function RoadNetwork:continueRouteSearch(job, deadline)
             end
             if not closed[i] then
                 closed[i] = true
+                job.numReached = job.numReached + 1
                 if arrivals[i] ~= nil and cost[i] + arrivals[i] < job.arrivalCost then
                     job.arrival, job.arrivalCost = i, cost[i] + arrivals[i]
                     push(job, 0, job.arrivalCost)
@@ -304,7 +324,12 @@ function RoadNetwork:continuePathSearch(job, deadline)
 
     local search = job.search
     if search.route == nil then
-        job.reason = "no route found"
+        local parts = {}
+        for _, name in ipairs(search.refusedNames) do
+            local entry = search.refused[name]
+            table.insert(parts, string.format("%d %s first at %.0f %.0f", entry.count, name, entry.x, entry.z))
+        end
+        job.reason = string.format("no route found, %d nodes reached%s%s", search.numReached, #parts > 0 and ", refused " or "", table.concat(parts, ", "))
         return true
     end
 
