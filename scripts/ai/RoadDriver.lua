@@ -125,6 +125,7 @@ function RoadDriver:startDriving()
     self.pathIndex, self.pathS = RoadNetwork.projectOnPath(path, x, z, 1, RoadDriver.SEARCH_WINDOW, leg.first, leg.last, headingX, headingZ)
     self.scanner = RoadObstacleScanner.new(vehicle, self.profile)
     self.junctionYield = RoadJunctionYield.new(vehicle, self.profile)
+    self.lights = RoadLights.new(vehicle)
     self.encounter = RoadEncounter.new(self)
     self.noEncounter = {offset = 0}
     self.isWaiting = false
@@ -174,6 +175,7 @@ end
 
 function RoadDriver:updateDriving(dt)
     local vehicle = self.vehicle
+    self.lights:update(dt)
     local path = self.path
     local leg = path.legs[self.legIndex]
     local isLastLeg = self.legIndex == #path.legs
@@ -443,6 +445,9 @@ function RoadDriver:release(result)
     local vehicle = self.vehicle
     if self.gameTraffic ~= nil then
         self.gameTraffic:delete(false)
+    end
+    if self.lights ~= nil then
+        self.lights:switchOff()
     end
 
     vehicle.forceIsActive = self.previousForceIsActive == true

@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="116">
     <author>OGW</author>
-    <version>2.0.0.34</version>
+    <version>2.0.0.35</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -15,7 +15,8 @@ Ins Fahrzeug setzen und in der Konsole lrDriveTo <x> <z> eingeben: Das Fahrzeug 
 
 Wegpunkte wie bisher: Strg+Alt+O setzt einen, Strg+Alt+U entfernt den letzten, Strg+Alt+C zeigt sie nacheinander. Auf der großen Karte sind sie orange markiert. lrSettings zeigt die Einstellungen oder ändert eine.
 
-Changelog 2.0.0.34:
+Changelog 2.0.0.35:
+- Nachbar-Gespanne fahren nachts und bei Regen mit Licht, so wie die Helfer des Spiels
 - Nachbar-Gespanne warten an Kreuzungen, bis die Autos des Spiels durch sind, und fahren beim Abbiegen keinem Auto mehr in die Seite
 - Die Autos des Spiels halten früher vor den Gespannen
 - Im Mehrspieler hängt der Anhänger auch bei den Mitspielern gleich richtig am Traktor
@@ -30,7 +31,8 @@ Get into a vehicle and type lrDriveTo <x> <z> in the console: it drives there ov
 
 Waypoints as before: Ctrl+Alt+O places one, Ctrl+Alt+U removes the last, Ctrl+Alt+C shows them one by one. They are marked orange on the big map. lrSettings shows the settings or changes one.
 
-Changelog 2.0.0.34:
+Changelog 2.0.0.35:
+- Neighbour combinations drive with their lights on at night and in rain, like the helpers of the game
 - Neighbour combinations wait at junctions until the cars of the game have passed, and no longer drive into the side of a car while turning
 - The cars of the game stop earlier in front of the combinations
 - In multiplayer the trailer is coupled properly for the other players too
@@ -45,7 +47,8 @@ Monte dans un véhicule et tape lrDriveTo <x> <z> dans la console : il s'y rend 
 
 Points de passage comme avant : Ctrl+Alt+O en pose un, Ctrl+Alt+U retire le dernier, Ctrl+Alt+C les affiche l'un après l'autre. Ils sont marqués en orange sur la grande carte. lrSettings affiche les réglages ou en modifie un.
 
-Changelog 2.0.0.34:
+Changelog 2.0.0.35:
+- Les attelages voisins roulent avec leurs feux la nuit et sous la pluie, comme les ouvriers du jeu
 - Les attelages voisins attendent aux carrefours que les voitures du jeu soient passées, et ne percutent plus de voiture en tournant
 - Les voitures du jeu s'arrêtent plus tôt devant les attelages
 - En multijoueur, la remorque est aussi bien attelée chez les autres joueurs

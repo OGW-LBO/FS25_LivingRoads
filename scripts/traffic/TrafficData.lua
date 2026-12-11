@@ -235,11 +235,12 @@ end
 
 -- returns the number of combinations and drives that were ended
 function TrafficData:removeAllTraffic(reason)
-    local numRigs = self.pool:removeAll(reason)
+    -- counted first, removing a combination ends its drive as well
     local numDrives = 0
     for _ in pairs(LivingRoads.drivers) do
         numDrives = numDrives + 1
     end
+    local numRigs = self.pool:removeAll(reason)
     LivingRoads:stopDrive(nil, nil)
 
     return numRigs, numDrives
