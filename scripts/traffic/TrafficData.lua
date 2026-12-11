@@ -179,11 +179,32 @@ function TrafficData:onPeriodChanged()
 end
 
 
+-- Players who joined from outside and are on a farm. The dedicated server keeps an entry of
+-- its own in the list, and a player still loading has no farm yet.
+function TrafficData.countConnectedPlayers()
+    local count, total = 0, 0
+    local playerSystem = g_currentMission.playerSystem
+    for _, player in pairs(playerSystem ~= nil and playerSystem.players or {}) do
+        total = total + 1
+        if not player.isOwner and (player.farmId or 0) > 0 then
+            count = count + 1
+        end
+    end
+
+    return count, total
+end
+
+
 -- A server that keeps running without players has nobody to show the neighbours to. After a
 -- minute the combinations are cleared; with the next player the traffic starts as after loading.
 function TrafficData:updateEmptyServer(dt)
-    local playerSystem = g_currentMission.playerSystem
-    if playerSystem ~= nil and next(playerSystem.players or {}) ~= nil then
+    local count, total = TrafficData.countConnectedPlayers()
+    if count ~= self.numPlayers then
+        self.numPlayers = count
+        print(string.format("[LivingRoads] Players on the server: %d (player list %d)", count, total))
+    end
+
+    if count > 0 then
         self.emptyTime = 0
         if self.isEmptyServer then
             self.isEmptyServer = false
