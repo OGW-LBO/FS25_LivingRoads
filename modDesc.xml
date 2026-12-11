@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="116">
     <author>OGW</author>
-    <version>2.0.0.35</version>
+    <version>2.0.0.36</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -9,50 +9,62 @@
     </title>
     <description>
         <de><![CDATA[
-Testfassung des neuen Fahrkerns. Noch kein Verkehr, nur eine Testfahrt mit dem eigenen Fahrzeug.
+Auf den Straßen der Karte sind die Nachbarn mit ihren Traktoren unterwegs, oft mit Anhänger oder Anbaugerät. Sie fahren über das KI-Straßennetz der Karte und haben dieselbe Fahrphysik wie deine eigenen Fahrzeuge. Bei Gegenverkehr rücken sie nach rechts, an engen Stellen wartet einer oder setzt ein Stück zurück. An Kreuzungen lassen sie die Autos des Spiels zuerst durch. Nachts und bei Regen fahren sie mit Licht.
 
-Ins Fahrzeug setzen und in der Konsole lrDriveTo <x> <z> eingeben: Das Fahrzeug fährt über das KI-Straßennetz der Karte dorthin. lrStop bricht ab, lrNetworkInfo zeigt das Straßennetz.
+Ihre Ziele sind deine Wegpunkte. Dort parken sie eine Weile und fahren dann weiter. Ein paar Gespanne gehören fest zum Nachbarhof und kommen immer wieder. Nachts ist niemand unterwegs.
 
-Wegpunkte wie bisher: Strg+Alt+O setzt einen, Strg+Alt+U entfernt den letzten, Strg+Alt+C zeigt sie nacheinander. Auf der großen Karte sind sie orange markiert. lrSettings zeigt die Einstellungen oder ändert eine.
+Die Einstellungen und Wegpunkte findest du im ESC-Menü unter Einstellungen im Reiter „Lebendige Straßen“, schneller mit Strg + Alt + C. Ändern dürfen sie nur Admins. Alles Weitere steht in der Hilfe im ESC-Menü.
 
-Changelog 2.0.0.35:
-- Nachbar-Gespanne fahren nachts und bei Regen mit Licht, so wie die Helfer des Spiels
-- Nachbar-Gespanne warten an Kreuzungen, bis die Autos des Spiels durch sind, und fahren beim Abbiegen keinem Auto mehr in die Seite
-- Die Autos des Spiels halten früher vor den Gespannen
-- Im Mehrspieler hängt der Anhänger auch bei den Mitspielern gleich richtig am Traktor
-- Läuft der Dedicated Server ohne Spieler weiter, räumt die Mod ihre Gespanne nach einer Minute ab und startet neu, sobald jemand beitritt
+Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server. Ist auf dem Server niemand online, räumt sie ihre Gespanne nach einer Minute ab und schickt sie wieder los, sobald jemand beitritt.
+
+Changelog 2.0.0.36:
+- Die Feldarbeit der Nachbarn ist entfallen, ab 2.0 kümmert sich die Mod nur noch um den Straßenverkehr
+- Neuer Fahrkern auf dem KI-Straßennetz der Karte, mit der echten Fahrphysik der Fahrzeuge
+- Begegnungen: nach rechts ausweichen, an breiteren Stellen warten, auf engen Straßen zurücksetzen
+- An Kreuzungen haben die Autos des Spiels Vorfahrt
+- Stammfahrzeuge des Nachbarhofs, die immer wiederkommen
+- Licht bei Nacht und Regen
+- Läuft der Dedicated Server ohne Spieler weiter, werden die Gespanne nach einer Minute abgeräumt
 
 github.com/OGW-LBO/FS25_LivingRoads
 ]]></de>
         <en><![CDATA[
-Test build of the new driving core. No traffic yet, only a test drive with your own vehicle.
+Your neighbours are out on the roads of the map with their tractors, often pulling a trailer or an implement. They follow the map's AI road network and drive with the same physics as your own vehicles. They move over for oncoming traffic, and where the road is narrow one of them waits or backs up a bit. At junctions they let the cars of the game go first. At night and in rain they drive with their lights on.
 
-Get into a vehicle and type lrDriveTo <x> <z> in the console: it drives there over the map's AI road network. lrStop cancels, lrNetworkInfo shows the road network.
+They head for your waypoints, park there for a while and then drive on. A few combinations belong to the neighbour farm and keep coming back. Nobody is out at night.
 
-Waypoints as before: Ctrl+Alt+O places one, Ctrl+Alt+U removes the last, Ctrl+Alt+C shows them one by one. They are marked orange on the big map. lrSettings shows the settings or changes one.
+Settings and waypoints are in the ESC menu under Settings, tab "Living Roads", or quicker with Ctrl + Alt + C. Only admins can change them. The help in the ESC menu explains the rest.
 
-Changelog 2.0.0.35:
-- Neighbour combinations drive with their lights on at night and in rain, like the helpers of the game
-- Neighbour combinations wait at junctions until the cars of the game have passed, and no longer drive into the side of a car while turning
-- The cars of the game stop earlier in front of the combinations
-- In multiplayer the trailer is coupled properly for the other players too
-- If the dedicated server keeps running without players, the mod clears its combinations after a minute and starts again once someone joins
+The mod works in single player, multiplayer and on dedicated servers. When nobody is online, it clears its combinations after a minute and sends them out again as soon as someone joins.
+
+Changelog 2.0.0.36:
+- The neighbours no longer work the fields, from 2.0 on the mod is all about road traffic
+- New driving core on the map's AI road network, with the real physics of the vehicles
+- Encounters: moving over to the right, waiting at wider spots, backing up on narrow roads
+- The cars of the game have the right of way at junctions
+- Regular vehicles of the neighbour farm that keep coming back
+- Lights at night and in rain
+- If the dedicated server keeps running without players, the combinations are cleared after a minute
 
 github.com/OGW-LBO/FS25_LivingRoads
 ]]></en>
         <fr><![CDATA[
-Version de test du nouveau moteur de conduite. Pas encore de trafic, seulement un trajet d'essai avec ton propre véhicule.
+Tes voisins circulent sur les routes de la carte avec leurs tracteurs, souvent avec une remorque ou un outil. Ils suivent le réseau routier IA de la carte et roulent avec la même physique que tes propres véhicules. Face à un véhicule venant en sens inverse, ils se serrent à droite, et là où la route est étroite, l'un d'eux attend ou recule un peu. Aux carrefours, ils laissent passer d'abord les voitures du jeu. La nuit et sous la pluie, ils roulent feux allumés.
 
-Monte dans un véhicule et tape lrDriveTo <x> <z> dans la console : il s'y rend par le réseau routier IA de la carte. lrStop annule, lrNetworkInfo affiche le réseau routier.
+Ils se rendent à tes points de passage, s'y garent un moment puis repartent. Quelques attelages appartiennent à la ferme voisine et reviennent régulièrement. La nuit, personne ne circule.
 
-Points de passage comme avant : Ctrl+Alt+O en pose un, Ctrl+Alt+U retire le dernier, Ctrl+Alt+C les affiche l'un après l'autre. Ils sont marqués en orange sur la grande carte. lrSettings affiche les réglages ou en modifie un.
+Les réglages et les points de passage se trouvent dans le menu ÉCHAP, sous Paramètres, onglet Routes Vivantes, ou plus vite avec Ctrl + Alt + C. Seuls les admins peuvent les modifier. L'aide du menu ÉCHAP explique le reste.
 
-Changelog 2.0.0.35:
-- Les attelages voisins roulent avec leurs feux la nuit et sous la pluie, comme les ouvriers du jeu
-- Les attelages voisins attendent aux carrefours que les voitures du jeu soient passées, et ne percutent plus de voiture en tournant
-- Les voitures du jeu s'arrêtent plus tôt devant les attelages
-- En multijoueur, la remorque est aussi bien attelée chez les autres joueurs
-- Si le serveur dédié tourne sans joueurs, le mod retire ses attelages au bout d'une minute et redémarre dès que quelqu'un se connecte
+Le mod fonctionne en solo, en multijoueur et sur serveur dédié. Quand personne n'est connecté, il retire ses attelages au bout d'une minute et les renvoie dès que quelqu'un se connecte.
+
+Changelog 2.0.0.36:
+- Les voisins ne travaillent plus les champs, à partir de la 2.0 le mod se consacre entièrement au trafic routier
+- Nouveau moteur de conduite sur le réseau routier IA de la carte, avec la vraie physique des véhicules
+- Croisements : se serrer à droite, attendre à un endroit plus large, reculer sur les routes étroites
+- Aux carrefours, les voitures du jeu ont la priorité
+- Des véhicules attitrés de la ferme voisine qui reviennent régulièrement
+- Feux la nuit et sous la pluie
+- Si le serveur dédié tourne sans joueurs, les attelages sont retirés au bout d'une minute
 
 github.com/OGW-LBO/FS25_LivingRoads
 ]]></fr>
