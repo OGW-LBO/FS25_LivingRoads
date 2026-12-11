@@ -113,7 +113,7 @@ function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance, useSpawnP
     end
 
     self.places.isHiddenOnly = isHidden == true
-    local startTime = getTimeSec()
+    local startTime = TrafficTiming.start()
     local place = self.places:find(LivingRoads.roadNetwork, traffic.waypoints, centerX, centerZ, minDistance, maxDistance, useSpawnPoints)
     TrafficTiming.measure(startTime, "Spawn place search")
     self.places.isHiddenOnly = false
@@ -136,9 +136,9 @@ function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance, useSpawnP
         regular = regular, hopsLeft = math.random(hopsMin, math.max(hopsMin, settings:get("patrolHopsMax")))}
     self.nextRigId = self.nextRigId + 1
     table.insert(self.rigs, rig)
-    startTime = getTimeSec()
+    startTime = TrafficTiming.start()
     traffic.spawner:start(rig)
-    TrafficTiming.measure(startTime, string.format("Combination %d load start", rig.id))
+    TrafficTiming.measure(startTime, "Combination %d load start", rig.id)
 
     local implementText = implementEntry ~= nil and (" with " .. implementEntry.filename) or ""
     return true, string.format("Combination %d%s: %s%s at %.0f %.0f%s", rig.id, regular ~= nil and " (regular)" or "", vehicleEntry.filename,
@@ -186,14 +186,14 @@ function TrafficPool:sendOff(rig)
     local tractor = rig.tractor
     local x, _, z = getWorldTranslation(tractor.rootNode)
 
-    local startTime = getTimeSec()
+    local startTime = TrafficTiming.start()
     local targets = self:getTargets(x, z)
-    TrafficTiming.measure(startTime, string.format("Combination %d target search", rig.id))
+    TrafficTiming.measure(startTime, "Combination %d target search", rig.id)
     local reason = "no target"
     for i = 1, math.min(#targets, TrafficPool.MAX_TARGETS) do
-        startTime = getTimeSec()
+        startTime = TrafficTiming.start()
         reason = LivingRoads:startDrive(tractor, targets[i].x, targets[i].z, false, nil)
-        TrafficTiming.measure(startTime, string.format("Combination %d route %d", rig.id, i))
+        TrafficTiming.measure(startTime, "Combination %d route %d", rig.id, i)
         local driver = LivingRoads.drivers[tractor]
         if driver ~= nil then
             rig.driver = driver
@@ -315,9 +315,9 @@ function TrafficPool:update(dt)
         elseif state == TrafficSpawner.STATE_IMPLEMENT_WAIT then
             spawner:updateImplementWait(rig)
         elseif state == TrafficSpawner.STATE_ATTACH then
-            local startTime = getTimeSec()
+            local startTime = TrafficTiming.start()
             spawner:attach(rig)
-            TrafficTiming.measure(startTime, string.format("Combination %d coupling", rig.id))
+            TrafficTiming.measure(startTime, "Combination %d coupling", rig.id)
         elseif state == TrafficSpawner.STATE_READY then
             self:sendOff(rig)
         elseif state == TrafficPool.STATE_DRIVING or state == TrafficPool.STATE_PARKED then
@@ -354,9 +354,9 @@ function TrafficPool:removeRig(rig, reason)
         end
     end
 
-    local startTime = getTimeSec()
+    local startTime = TrafficTiming.start()
     TrafficSpawner.deleteRig(rig)
-    TrafficTiming.measure(startTime, string.format("Combination %d delete", rig.id))
+    TrafficTiming.measure(startTime, "Combination %d delete", rig.id)
     table.removeElement(self.rigs, rig)
     print(string.format("[LivingRoads] Combination %d removed: %s", rig.id, tostring(reason)))
 end

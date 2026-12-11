@@ -1,6 +1,7 @@
--- Real time of the work the mod does in one go. A slow step on the server stops the game for
--- every player for a moment, so slow steps and long frames go into the log, together with
--- what the mod did in that frame. A long frame without any work of the mod came from elsewhere.
+-- Real time of the work the mod does in one go, only while the debug log is on. A slow step
+-- on the server stops the game for every player for a moment, so slow steps and long frames
+-- go into the log, together with what the mod did in that frame. A long frame without any
+-- work of the mod came from elsewhere.
 TrafficTiming = {}
 
 TrafficTiming.STEP_LIMIT = 0.03
@@ -11,28 +12,53 @@ TrafficTiming.steps = {}
 TrafficTiming.lastFrame = nil
 
 
-function TrafficTiming.note(text)
+function TrafficTiming.getIsActive()
+    local traffic = TrafficData.instance
+    return traffic ~= nil and traffic.settings ~= nil and traffic.settings:get("debugLog") == true
+end
+
+
+-- nil while the debug log is off, measure then does nothing
+function TrafficTiming.start()
+    if not TrafficTiming.getIsActive() then
+        return nil
+    end
+
+    return getTimeSec()
+end
+
+
+-- a step without a time of its own, named by a format string and its values
+function TrafficTiming.note(what, ...)
     local steps = TrafficTiming.steps
-    if #steps < TrafficTiming.MAX_STEPS then
-        table.insert(steps, text)
+    if #steps < TrafficTiming.MAX_STEPS and TrafficTiming.getIsActive() then
+        table.insert(steps, string.format(what, ...))
     end
 end
 
 
--- startTime from getTimeSec(), what names the step in the log
-function TrafficTiming.measure(startTime, what)
-    local secs = getTimeSec() - startTime
-    if secs >= TrafficTiming.STEP_LIMIT then
-        print(string.format("[LivingRoads] %s took %.0f ms", what, secs * 1000))
+-- startTime from TrafficTiming.start(), the step is named by a format string and its values
+function TrafficTiming.measure(startTime, what, ...)
+    if startTime == nil then
+        return
     end
-    TrafficTiming.note(string.format("%s %.0f ms", what, secs * 1000))
 
-    return secs
+    local secs = getTimeSec() - startTime
+    local name = string.format(what, ...)
+    if secs >= TrafficTiming.STEP_LIMIT then
+        print(string.format("[LivingRoads] %s took %.0f ms", name, secs * 1000))
+    end
+    TrafficTiming.note("%s %.0f ms", name, secs * 1000)
 end
 
 
 -- once per update, on the server and on the clients
 function TrafficTiming.update()
+    if not TrafficTiming.getIsActive() then
+        TrafficTiming.reset()
+        return
+    end
+
     local now = getTimeSec()
     local last = TrafficTiming.lastFrame
     TrafficTiming.lastFrame = now
@@ -49,6 +75,8 @@ end
 
 
 function TrafficTiming.reset()
-    TrafficTiming.steps = {}
+    if #TrafficTiming.steps > 0 then
+        TrafficTiming.steps = {}
+    end
     TrafficTiming.lastFrame = nil
 end

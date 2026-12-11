@@ -83,7 +83,7 @@ function TrafficSpawner:onVehicleLoaded(vehicles, loadingState, arguments)
         return
     end
 
-    TrafficTiming.note(string.format("Combination %d %s loaded", rig.id, rig.tractor == nil and "tractor" or "implement"))
+    TrafficTiming.note("Combination %d %s loaded", rig.id, rig.tractor == nil and "tractor" or "implement")
 
     -- borrowed vehicles look used, like the ones of the contracts
     local vehicle = vehicles[1]

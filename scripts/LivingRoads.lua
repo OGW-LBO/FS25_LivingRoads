@@ -129,7 +129,7 @@ function LivingRoads:update(dt)
 
     self.roadNetwork:updateBuild()
 
-    local startTime = getTimeSec()
+    local startTime = TrafficTiming.start()
     local numDrives = 0
     for vehicle, driver in pairs(self.drivers) do
         driver:update(dt)
@@ -138,8 +138,8 @@ function LivingRoads:update(dt)
             self.drivers[vehicle] = nil
         end
     end
-    if numDrives > 0 and getTimeSec() - startTime >= TrafficTiming.STEP_LIMIT then
-        TrafficTiming.measure(startTime, string.format("Driving %d combinations", numDrives))
+    if startTime ~= nil and numDrives > 0 and getTimeSec() - startTime >= TrafficTiming.STEP_LIMIT then
+        TrafficTiming.measure(startTime, "Driving %d combinations", numDrives)
     end
 
     if TrafficData.instance ~= nil then
