@@ -30,6 +30,7 @@ source(modDirectory .. "scripts/ai/RoadDriverDebug.lua")
 source(modDirectory .. "scripts/events/LivingRoadsDriveEvent.lua")
 source(modDirectory .. "scripts/events/LivingRoadsAttachEvent.lua")
 source(modDirectory .. "scripts/traffic/TrafficFiles.lua")
+source(modDirectory .. "scripts/traffic/TrafficTiming.lua")
 source(modDirectory .. "scripts/traffic/TrafficSettings.lua")
 source(modDirectory .. "scripts/traffic/TrafficSettingsFiles.lua")
 source(modDirectory .. "scripts/traffic/TrafficWaypoints.lua")
@@ -89,6 +90,7 @@ end
 
 
 function LivingRoads:deleteMap()
+    TrafficTiming.reset()
     removeConsoleCommand("lrDriveTo")
     removeConsoleCommand("lrSetTarget")
     removeConsoleCommand("lrStop")
@@ -120,17 +122,24 @@ function LivingRoads:update(dt)
         traffic.characters:update(dt)
     end
     LivingRoadsAttachEvent.update()
+    TrafficTiming.update()
     if not self.isServer then
         return
     end
 
     self.roadNetwork:updateBuild()
 
+    local startTime = getTimeSec()
+    local numDrives = 0
     for vehicle, driver in pairs(self.drivers) do
         driver:update(dt)
+        numDrives = numDrives + 1
         if driver:getIsFinished() then
             self.drivers[vehicle] = nil
         end
+    end
+    if numDrives > 0 and getTimeSec() - startTime >= TrafficTiming.STEP_LIMIT then
+        TrafficTiming.measure(startTime, string.format("Driving %d combinations", numDrives))
     end
 
     if TrafficData.instance ~= nil then

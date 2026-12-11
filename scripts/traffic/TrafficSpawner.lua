@@ -7,9 +7,12 @@ TrafficSpawner.STATE_LOADING = 1
 TrafficSpawner.STATE_ATTACH = 2
 TrafficSpawner.STATE_READY = 3
 TrafficSpawner.STATE_FAILED = 4
+TrafficSpawner.STATE_IMPLEMENT_WAIT = 5
 
 TrafficSpawner.IMPLEMENT_DISTANCE = 9
 TrafficSpawner.TERRAIN_CLEARANCE = 0.05
+-- the implement starts loading a few frames after the tractor is done, not in the same one
+TrafficSpawner.IMPLEMENT_WAIT_FRAMES = 20
 
 
 function TrafficSpawner.new(catalog)
@@ -80,6 +83,8 @@ function TrafficSpawner:onVehicleLoaded(vehicles, loadingState, arguments)
         return
     end
 
+    TrafficTiming.note(string.format("Combination %d %s loaded", rig.id, rig.tractor == nil and "tractor" or "implement"))
+
     -- borrowed vehicles look used, like the ones of the contracts
     local vehicle = vehicles[1]
     vehicle:addWearAmount(math.random() * 0.3 + 0.1)
@@ -110,7 +115,19 @@ function TrafficSpawner:onTractorLoaded(rig, vehicle, entry)
         return
     end
 
+    rig.state = TrafficSpawner.STATE_IMPLEMENT_WAIT
+    rig.waitFrames = TrafficSpawner.IMPLEMENT_WAIT_FRAMES
+end
+
+
+function TrafficSpawner:updateImplementWait(rig)
+    rig.waitFrames = rig.waitFrames - 1
+    if rig.waitFrames > 0 then
+        return
+    end
+
     -- the implement waits out of physics behind the tractor until it is coupled
+    rig.state = TrafficSpawner.STATE_LOADING
     local place = rig.place
     local x = place.x - math.sin(place.ry) * TrafficSpawner.IMPLEMENT_DISTANCE
     local z = place.z - math.cos(place.ry) * TrafficSpawner.IMPLEMENT_DISTANCE

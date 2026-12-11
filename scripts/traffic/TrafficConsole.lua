@@ -166,6 +166,7 @@ function TrafficConsole.getPoolText(pool)
     local names = {
         [TrafficSpawner.STATE_LOADING] = "loading", [TrafficSpawner.STATE_ATTACH] = "coupling",
         [TrafficSpawner.STATE_READY] = "ready", [TrafficSpawner.STATE_FAILED] = "failed",
+        [TrafficSpawner.STATE_IMPLEMENT_WAIT] = "loading",
         [TrafficPool.STATE_DRIVING] = "driving", [TrafficPool.STATE_PARKED] = "parked", [TrafficPool.STATE_WAITING] = "waiting for a route",
     }
 
