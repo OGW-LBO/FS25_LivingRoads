@@ -6,6 +6,10 @@ RoadNetwork.TARGET_DISTANCE = 60
 -- every node this close to the target counts as arriving there, so a junction line that joins
 -- the road a little beyond the nearest node does not send the vehicle round a long loop
 RoadNetwork.ARRIVAL_DISTANCE = 30
+-- at a join without a fitted line the vehicle starts to turn this far before the corner and may
+-- run this far past it, further out it is off the road (see RoadDriver.MAX_DEVIATION)
+RoadNetwork.CORNER_TURN_IN = 3
+RoadNetwork.CORNER_MAX_OVERSHOOT = 4
 RoadNetwork.SEARCH_LIMIT = 6000
 RoadNetwork.SEARCH_LIMIT_PER_NODE = 4
 
@@ -163,6 +167,13 @@ local function refuse(job, name, fromNode)
 end
 
 
+-- how far a vehicle on its tightest circle runs past the corner between two lanes
+function RoadNetwork.getCornerOvershoot(a, b, turnRadius)
+    local angle = math.acos(math.clamp(a.dirX * b.dirX + a.dirZ * b.dirZ, -1, 1))
+    return turnRadius * math.tan(angle * 0.5) - RoadNetwork.CORNER_TURN_IN
+end
+
+
 -- true or false, nil when a junction still has to be checked and the time is up
 local function canUse(job, fromNode, edge, deadline)
     local profile, vehicleProfile = job.profile, job.vehicleProfile
@@ -192,6 +203,10 @@ local function canUse(job, fromNode, edge, deadline)
     end
     if edge.kind == RoadNetwork.EDGE_SPLINE and nodes[fromNode].radius < profile.minRadius then
         return refuse(job, "tight curves", fromNode)
+    end
+    if (edge.kind == RoadNetwork.EDGE_JOIN or edge.kind == RoadNetwork.EDGE_SEGMENT)
+        and RoadNetwork.getCornerOvershoot(nodes[fromNode], nodes[edge.to], profile.turnRadius) > RoadNetwork.CORNER_MAX_OVERSHOOT then
+        return refuse(job, "sharp corners", fromNode)
     end
 
     return true

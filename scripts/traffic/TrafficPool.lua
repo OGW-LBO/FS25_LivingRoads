@@ -105,9 +105,13 @@ function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance, useSpawnP
         return false, "no neighbour farm"
     end
 
-    -- the regulars of the farm first, a stranger only when they are all out
+    -- the regulars of the farm first, strangers once these have their share
     local catalog = traffic:getCatalog()
-    local regular, vehicleEntry = traffic.regulars:pick(catalog, self.rigs)
+    local hasRegularRoom = traffic.regulars:getHasRoom(self.rigs, traffic.scheduler:getTargetCount())
+    local regular, vehicleEntry
+    if hasRegularRoom then
+        regular, vehicleEntry = traffic.regulars:pick(catalog, self.rigs)
+    end
     if regular == nil then
         vehicleEntry = catalog:pickVehicle()
         if vehicleEntry == nil then
@@ -137,9 +141,10 @@ function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance, useSpawnP
 
     local settings = traffic.settings
     local hopsMin = settings:get("patrolHopsMin")
-    if regular == nil then
+    if regular == nil and hasRegularRoom then
         regular = traffic.regulars:add(vehicleEntry)
     end
+    traffic.regulars.wasLastRegular = regular ~= nil
     local rig = {id = self.nextRigId, farmId = farmId, place = place, vehicleEntry = vehicleEntry, implementEntry = implementEntry,
         regular = regular, hopsLeft = math.random(hopsMin, math.max(hopsMin, settings:get("patrolHopsMax")))}
     self.nextRigId = self.nextRigId + 1

@@ -18,6 +18,8 @@ RoadJunctionYield.MOVING_SPEED = 1.5
 -- the front stops this far before the junction, and has gone in once it is past by COMMIT
 RoadJunctionYield.STOP_MARGIN = 1
 RoadJunctionYield.COMMIT = 1
+-- clear only once no car came for this long, in a queue the next one follows a second or two later
+RoadJunctionYield.CLEAR_TIME = 1000
 -- after this long the junction is taken anyway, the scanners still watch the way
 RoadJunctionYield.MAX_WAIT = 30000
 -- the box beside the front: from FLANK_BACK behind it to FLANK_AHEAD in front, this much wider
@@ -86,7 +88,9 @@ function RoadJunctionYield:update(dt, path, s, lead, speed, isForward, scanner)
     end
 
     local car = self:findCar(path, ahead)
-    if car == nil then
+    if car ~= nil then
+        self.lastCarTime = g_time
+    elseif self.waitStart == nil or g_time - self.lastCarTime >= RoadJunctionYield.CLEAR_TIME then
         if self.waitStart ~= nil and LivingRoads.debug then
             print(string.format("[LivingRoads] Junction clear after %.1f s", (g_time - self.waitStart) / 1000))
         end

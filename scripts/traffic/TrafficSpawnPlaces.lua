@@ -1,4 +1,5 @@
 -- Where a combination is loaded: a spawn point set by an admin, else a straight piece of road.
+-- With a player close to all spawn points the road further away has to do.
 -- It is loaded right there, clients on a dedicated server would see a later move as a flight.
 TrafficSpawnPlaces = {}
 local TrafficSpawnPlaces_mt = Class(TrafficSpawnPlaces)
@@ -24,6 +25,7 @@ function TrafficSpawnPlaces.new()
 
     self.reservations = {}
     self.warnedSpawnPoints = {}
+    self.lastBlockedText = nil
     self.freeMask = CollisionFlag.VEHICLE + CollisionFlag.DYNAMIC_OBJECT + CollisionFlag.PLAYER + CollisionFlag.TREE
         + CollisionFlag.BUILDING + CollisionFlag.TRAFFIC_VEHICLE
 
@@ -148,7 +150,8 @@ function TrafficSpawnPlaces.getSpawnPointNodes(network, waypoint)
 end
 
 
--- the drive can only start on a lane, so a spawn point loads on the road next to it
+-- The drive can only start on a lane, so a spawn point loads on the road next to it. The second
+-- value is true while a point was used a moment ago and only has to be waited for.
 function TrafficSpawnPlaces:findSpawnPoint(network, waypoints)
     local candidates = {}
     for _, waypoint in ipairs(waypoints.waypoints) do
@@ -164,24 +167,48 @@ function TrafficSpawnPlaces:findSpawnPoint(network, waypoints)
         end
     end
 
+    local isReserved, numSeen = false, 0
     for _, candidate in ipairs(shuffle(candidates)) do
-        if not self:getIsReserved(candidate.waypoint.x, candidate.waypoint.z) then
+        if self:getIsReserved(candidate.waypoint.x, candidate.waypoint.z) then
+            isReserved = true
+        else
+            local isSeen = false
             for _, entry in ipairs(candidate.nodes) do
-                local place = self:getRoadPlace(network, entry.index)
+                local place, isNodeSeen = self:getRoadPlace(network, entry.index)
                 if place ~= nil then
                     place.isSpawnPoint = true
                     place.spawnPoint = candidate.waypoint
+                    self.lastBlockedText = nil
                     return place
                 end
+                isSeen = isSeen or isNodeSeen
+            end
+            if isSeen then
+                numSeen = numSeen + 1
             end
         end
     end
 
-    return nil, #candidates
+    if #candidates > 0 and not isReserved then
+        self:printBlocked(#candidates, numSeen)
+    end
+
+    return nil, isReserved
 end
 
 
--- a node of the main network whose lane runs straight before and after it
+-- told again only when it changes, the search runs every few minutes
+function TrafficSpawnPlaces:printBlocked(numPoints, numSeen)
+    local text = string.format("%d in sight of a player, %d without room", numSeen, numPoints - numSeen)
+    if text ~= self.lastBlockedText then
+        self.lastBlockedText = text
+        print(string.format("[LivingRoads] None of the %d spawn points is free (%s), looking for a place on the road", numPoints, text))
+    end
+end
+
+
+-- a node of the main network whose lane runs straight before and after it; without a place the
+-- second value tells whether a player is in the way
 function TrafficSpawnPlaces:getRoadPlace(network, index)
     local nodes = network.nodes
     local node = nodes[index]
@@ -195,8 +222,10 @@ function TrafficSpawnPlaces:getRoadPlace(network, index)
     if inX * outX + inZ * outZ < TrafficSpawnPlaces.STRAIGHT_DOT then
         return nil
     end
-    if self:getIsReserved(node.x, node.z) or TrafficSpawnPlaces.getIsNearPlayer(node.x, node.z)
-        or TrafficSpawnPlaces.getIsNearTraffic(node.x, node.z) or (self.isHiddenOnly and TrafficScheduler.getIsSeen(node.x, node.z)) then
+    if TrafficSpawnPlaces.getIsNearPlayer(node.x, node.z) or (self.isHiddenOnly and TrafficScheduler.getIsSeen(node.x, node.z)) then
+        return nil, true
+    end
+    if self:getIsReserved(node.x, node.z) or TrafficSpawnPlaces.getIsNearTraffic(node.x, node.z) then
         return nil
     end
 
@@ -244,14 +273,14 @@ function TrafficSpawnPlaces:findRoadPlace(network, centerX, centerZ, minDistance
 end
 
 
--- with usable spawn points set by an admin the traffic only starts there, unless the caller
--- wants a place near the centre (the test command)
+-- spawn points set by an admin come first, unless the caller wants a place near the centre
+-- (the test command)
 function TrafficSpawnPlaces:find(network, waypoints, centerX, centerZ, minDistance, maxDistance, useSpawnPoints)
-    local place, numSpawnPoints
+    local place, isReserved
     if useSpawnPoints then
-        place, numSpawnPoints = self:findSpawnPoint(network, waypoints)
+        place, isReserved = self:findSpawnPoint(network, waypoints)
     end
-    if place == nil and (numSpawnPoints or 0) == 0 then
+    if place == nil and not isReserved then
         place = self:findRoadPlace(network, centerX, centerZ, minDistance, maxDistance)
     end
 
