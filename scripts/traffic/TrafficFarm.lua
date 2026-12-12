@@ -94,7 +94,7 @@ end
 
 -- trains and other things of nobody belong to the spectator farm as well, the neighbours drive
 -- borrowed vehicles
-local function getIsNeighbourVehicle(vehicle, farmId)
+function TrafficFarm.getIsNeighbourVehicle(vehicle, farmId)
     return vehicle.propertyState == VehiclePropertyState.MISSION and vehicle:getOwnerFarmId() == farmId
 end
 
@@ -102,7 +102,7 @@ end
 -- the tractors of the neighbour farm, implements ride along with them
 function TrafficFarm.getIsNeighbourTractor(vehicle, farmId)
     return not vehicle.isDeleted and (vehicle.rootVehicle == nil or vehicle.rootVehicle == vehicle)
-        and vehicle.spec_motorized ~= nil and getIsNeighbourVehicle(vehicle, farmId)
+        and vehicle.spec_motorized ~= nil and TrafficFarm.getIsNeighbourVehicle(vehicle, farmId)
 end
 
 
@@ -121,7 +121,7 @@ function TrafficFarm.getIsNeighbourHotspot(hotspot)
     end
     vehicle = vehicle.rootVehicle or vehicle
 
-    return getIsNeighbourVehicle(vehicle, traffic.farmId)
+    return TrafficFarm.getIsNeighbourVehicle(vehicle, traffic.farmId)
 end
 
 
