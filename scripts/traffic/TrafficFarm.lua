@@ -1,96 +1,108 @@
--- The neighbour vehicles belong to a farm without players. It is chosen once per session on
--- the server, the clients learn it with the settings sync and hide those vehicles on the map.
+-- The neighbour vehicles belong to an empty farm, one without players, land and buildings, or to
+-- the spectator farm. The server chooses it and moves them away as soon as the farm is no longer
+-- empty. The clients learn it with the settings sync and hide those vehicles on the map.
 TrafficFarm = {}
 
 TrafficFarm.MAX_FARM_ID = 16
 
 
-local function getFarmInfo(farmId)
-    local farm = g_farmManager:getFarmById(farmId)
-    if type(farm) ~= "table" then
-        return nil
-    end
-
-    local info = {farmId = farmId, name = tostring(farm.name), hasPlayers = false, isKnown = false, numFarmlands = 0, numPlaceables = 0}
+-- a farm that does not tell its players counts as used
+local function getHasPlayers(farmId, farm)
+    local isKnown = false
     for _, listName in ipairs({"players", "userIds", "activeUsers"}) do
         local list = farm[listName]
         if type(list) == "table" then
-            info.isKnown = true
+            isKnown = true
             if next(list) ~= nil then
-                info.hasPlayers = true
+                return true
             end
         end
     end
 
-    local farmlands = g_farmlandManager:getOwnedFarmlandIdsByFarmId(farmId)
-    if type(farmlands) == "table" then
-        info.numFarmlands = #farmlands
-    end
-    for _, placeable in ipairs(g_currentMission.placeableSystem.placeables) do
-        if placeable:getOwnerFarmId() == farmId then
-            info.numPlaceables = info.numPlaceables + 1
+    local playerSystem = g_currentMission.playerSystem
+    for _, player in pairs(playerSystem ~= nil and playerSystem.players or {}) do
+        if player.farmId == farmId then
+            return true
         end
     end
 
-    return info
+    return not isKnown
 end
 
 
--- the farm from the server config, else an empty farm, else any farm without players. A single
--- player game often has no second farm, then the spectator farm owns the vehicles: the drives
--- need no helper job and so no farm that pays for one.
+-- why the neighbours cannot use a farm, nil for an empty one
+function TrafficFarm.getReasonAgainst(farmId)
+    local farm = g_farmManager:getFarmById(farmId)
+    if type(farm) ~= "table" then
+        return "does not exist"
+    end
+    if getHasPlayers(farmId, farm) or g_currentMission.getFarmId ~= nil and g_currentMission:getFarmId() == farmId then
+        return "has players"
+    end
+
+    local farmlands = g_farmlandManager:getOwnedFarmlandIdsByFarmId(farmId)
+    if type(farmlands) == "table" and #farmlands > 0 then
+        return "owns land"
+    end
+    for _, placeable in ipairs(g_currentMission.placeableSystem.placeables) do
+        if placeable:getOwnerFarmId() == farmId then
+            return "owns buildings"
+        end
+    end
+
+    return nil
+end
+
+
+-- the farm from the server config if it is empty, else any empty farm, else the spectator farm:
+-- the drives need no helper job and so no farm that pays for one
 function TrafficFarm.resolve(configFarmId)
-    local ownFarmId
-    if g_currentMission.getFarmId ~= nil then
-        ownFarmId = g_currentMission:getFarmId()
+    if configFarmId > 0 then
+        local reason = TrafficFarm.getReasonAgainst(configFarmId)
+        if reason == nil then
+            print(string.format("[LivingRoads] Neighbour farm %d (server config)", configFarmId))
+            return configFarmId
+        end
+        print(string.format("[LivingRoads] Warning: farm %d from the server config is not used, it %s", configFarmId, reason))
     end
 
-    local candidates = {}
-    for farmId = 1, TrafficFarm.MAX_FARM_ID do
-        if farmId ~= FarmManager.SPECTATOR_FARM_ID and farmId ~= ownFarmId then
-            local info = getFarmInfo(farmId)
-            if info ~= nil and info.isKnown and not info.hasPlayers then
-                table.insert(candidates, info)
-            end
+    for farmId = TrafficFarm.MAX_FARM_ID, 1, -1 do
+        if farmId ~= FarmManager.SPECTATOR_FARM_ID and TrafficFarm.getReasonAgainst(farmId) == nil then
+            print(string.format("[LivingRoads] Neighbour farm %d (empty farm)", farmId))
+            return farmId
         end
     end
 
-    local chosen, reason
-    for _, info in ipairs(candidates) do
-        if info.farmId == configFarmId then
-            chosen, reason = info, "server config"
+    print("[LivingRoads] No empty farm, the neighbour vehicles belong to the spectator farm")
+    return FarmManager.SPECTATOR_FARM_ID
+end
+
+
+-- hands all neighbour vehicles to another farm, also those a player took over; returns how many
+function TrafficFarm.moveVehicles(fromFarmId, toFarmId)
+    local count = 0
+    for _, vehicle in pairs(g_currentMission.vehicleSystem.vehicles) do
+        if vehicle.isLivingRoadsVehicle and not vehicle.isDeleted and vehicle:getOwnerFarmId() == fromFarmId then
+            vehicle:setOwnerFarmId(toFarmId)
+            count = count + 1
         end
     end
-    if chosen == nil and configFarmId > 0 then
-        print(string.format("[LivingRoads] Warning: farm %d from the server config is missing or has players", configFarmId))
-    end
-    if chosen == nil then
-        for _, info in ipairs(candidates) do
-            if info.numFarmlands == 0 and info.numPlaceables == 0 then
-                chosen, reason = info, "empty farm"
-            end
-        end
-    end
-    if chosen == nil and #candidates > 0 then
-        chosen, reason = candidates[#candidates], "farm without players"
-    end
 
-    if chosen == nil then
-        print("[LivingRoads] No farm without players, the neighbour vehicles belong to the spectator farm")
-        return FarmManager.SPECTATOR_FARM_ID
-    end
+    return count
+end
 
-    print(string.format("[LivingRoads] Neighbour farm %d '%s' (%s, %d farmlands, %d buildings)",
-        chosen.farmId, chosen.name, reason, chosen.numFarmlands, chosen.numPlaceables))
 
-    return chosen.farmId
+-- trains and other things of nobody belong to the spectator farm as well, the neighbours drive
+-- borrowed vehicles
+local function getIsNeighbourVehicle(vehicle, farmId)
+    return vehicle.propertyState == VehiclePropertyState.MISSION and vehicle:getOwnerFarmId() == farmId
 end
 
 
 -- the tractors of the neighbour farm, implements ride along with them
 function TrafficFarm.getIsNeighbourTractor(vehicle, farmId)
     return not vehicle.isDeleted and (vehicle.rootVehicle == nil or vehicle.rootVehicle == vehicle)
-        and vehicle.spec_motorized ~= nil and vehicle:getOwnerFarmId() == farmId
+        and vehicle.spec_motorized ~= nil and getIsNeighbourVehicle(vehicle, farmId)
 end
 
 
@@ -109,7 +121,7 @@ function TrafficFarm.getIsNeighbourHotspot(hotspot)
     end
     vehicle = vehicle.rootVehicle or vehicle
 
-    return vehicle:getOwnerFarmId() == traffic.farmId
+    return getIsNeighbourVehicle(vehicle, traffic.farmId)
 end
 
 

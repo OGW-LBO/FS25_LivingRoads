@@ -87,6 +87,11 @@ function TrafficSpawner:onVehicleLoaded(vehicles, loadingState, arguments)
 
     -- borrowed vehicles look used, like the ones of the contracts
     local vehicle = vehicles[1]
+    vehicle.isLivingRoadsVehicle = true
+    -- the neighbour farm may have changed during the load
+    if vehicle:getOwnerFarmId() ~= rig.farmId then
+        vehicle:setOwnerFarmId(rig.farmId)
+    end
     vehicle:addWearAmount(math.random() * 0.3 + 0.1)
     vehicle:setOperatingTime(1000 * 60 * 60 * (math.random() * 40 + 30))
 

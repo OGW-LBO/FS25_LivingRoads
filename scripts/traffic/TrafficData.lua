@@ -8,6 +8,7 @@ TrafficData.instance = nil
 
 -- a dedicated server without players clears its combinations after this long, real ms
 TrafficData.EMPTY_SERVER_TIME = 60000
+TrafficData.FARM_CHECK_INTERVAL = 1000
 
 
 function TrafficData.new(directory, isServer)
@@ -21,6 +22,7 @@ function TrafficData.new(directory, isServer)
     self.viewIndex = 0
     -- the neighbour farm, on clients as far as the server told it
     self.farmId = nil
+    self.farmCheckTime = 0
 
     return self
 end
@@ -53,6 +55,7 @@ function TrafficData:load()
         self.pool = TrafficPool.new(self)
         self.scheduler = TrafficScheduler.new(self)
         g_messageCenter:subscribe(MessageType.PERIOD_CHANGED, self.onPeriodChanged, self)
+        g_messageCenter:subscribe(MessageType.PLAYER_FARM_CHANGED, self.onPlayerFarmChanged, self)
     end
 
     if not self.isDedicated then
@@ -64,6 +67,7 @@ end
 function TrafficData:delete()
     g_messageCenter:unsubscribe(MessageType.OWN_PLAYER_ENTERED, self)
     g_messageCenter:unsubscribe(MessageType.PERIOD_CHANGED, self)
+    g_messageCenter:unsubscribe(MessageType.PLAYER_FARM_CHANGED, self)
     if self.pool ~= nil then
         self.pool:delete()
     end
@@ -149,7 +153,7 @@ function TrafficData:getCatalog()
 end
 
 
--- chosen on first use and then kept for the session
+-- chosen on first use and kept as long as the farm stays empty
 function TrafficData:getFarmId()
     if not self.isFarmResolved then
         self.isFarmResolved = true
@@ -158,6 +162,40 @@ function TrafficData:getFarmId()
     end
 
     return self.farmId
+end
+
+
+function TrafficData:onPlayerFarmChanged()
+    self.farmCheckTime = 0
+end
+
+
+-- somebody joined the neighbour farm, or it got land or buildings: its vehicles must not become
+-- theirs
+function TrafficData:updateFarm(dt)
+    if self.farmId == nil or self.farmId == FarmManager.SPECTATOR_FARM_ID then
+        return
+    end
+    self.farmCheckTime = self.farmCheckTime - dt
+    if self.farmCheckTime > 0 then
+        return
+    end
+    self.farmCheckTime = TrafficData.FARM_CHECK_INTERVAL
+
+    local reason = TrafficFarm.getReasonAgainst(self.farmId)
+    if reason == nil then
+        return
+    end
+
+    local oldFarmId = self.farmId
+    print(string.format("[LivingRoads] Neighbour farm %d is no longer empty, it %s", oldFarmId, reason))
+    self.farmId = TrafficFarm.resolve(self.settings:get("farmId"))
+    for _, rig in ipairs(self.pool.rigs) do
+        rig.farmId = self.farmId
+    end
+    local count = TrafficFarm.moveVehicles(oldFarmId, self.farmId)
+    g_server:broadcastEvent(LivingRoadsSettingsEvent.newSync(self.settings, self.farmId))
+    print(string.format("[LivingRoads] %d neighbour vehicles moved from farm %d to farm %d", count, oldFarmId, self.farmId))
 end
 
 
@@ -174,6 +212,7 @@ function TrafficData:update(dt)
         return
     end
     if self.pool ~= nil then
+        self:updateFarm(dt)
         self.pool:update(dt)
     end
     if self.scheduler ~= nil then
