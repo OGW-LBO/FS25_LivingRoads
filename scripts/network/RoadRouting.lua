@@ -174,6 +174,29 @@ function RoadNetwork.getCornerOvershoot(a, b, turnRadius)
 end
 
 
+local function getIsCorner(edge)
+    return edge ~= nil and (edge.kind == RoadNetwork.EDGE_JOIN or edge.kind == RoadNetwork.EDGE_SEGMENT)
+end
+
+
+-- two corners right behind each other count as one: out onto a road and straight back again
+-- is a turn on the spot
+local function getIsDoubleCorner(job, fromNode, edge)
+    local before = job.cameBy[fromNode]
+    if not getIsCorner(edge) or not getIsCorner(before) then
+        return false
+    end
+    local nodes, turnRadius = job.nodes, job.profile.turnRadius
+    local node = nodes[fromNode]
+    if before.kind == RoadNetwork.EDGE_SEGMENT
+        and MathUtil.vector2Length(node.x - before.footX, node.z - before.footZ) > turnRadius * 2 then
+        return false
+    end
+
+    return RoadNetwork.getCornerOvershoot(nodes[job.cameFrom[fromNode]], nodes[edge.to], turnRadius) > RoadNetwork.CORNER_MAX_OVERSHOOT
+end
+
+
 -- true or false, nil when a junction still has to be checked and the time is up
 local function canUse(job, fromNode, edge, deadline)
     local profile, vehicleProfile = job.profile, job.vehicleProfile
@@ -207,6 +230,9 @@ local function canUse(job, fromNode, edge, deadline)
     if (edge.kind == RoadNetwork.EDGE_JOIN or edge.kind == RoadNetwork.EDGE_SEGMENT)
         and RoadNetwork.getCornerOvershoot(nodes[fromNode], nodes[edge.to], profile.turnRadius) > RoadNetwork.CORNER_MAX_OVERSHOOT then
         return refuse(job, "sharp corners", fromNode)
+    end
+    if getIsDoubleCorner(job, fromNode, edge) then
+        return refuse(job, "double corners", fromNode)
     end
 
     return true

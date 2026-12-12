@@ -127,6 +127,7 @@ function RoadDriver:startDriving()
     self.junctionYield = RoadJunctionYield.new(vehicle, self.profile)
     self.lights = RoadLights.new(vehicle)
     self.encounter = RoadEncounter.new(self)
+    self.recovery = RoadRecovery.new(self)
     self.noEncounter = {offset = 0}
     self.isWaiting = false
     self.isOnPath = false
@@ -218,6 +219,9 @@ function RoadDriver:updateDriving(dt)
     end
     if self.encounter.role ~= nil and self.encounter.role ~= RoadEncounter.ROLE_BLOCKED then
         self.progressTime = g_time
+    end
+    if self.recovery:update(dt, s, leg, speed) then
+        return
     end
     if pass.backS ~= nil then
         self.encounter.yield:updateBackOff(dt, s, pass.backS, pass.offset)
@@ -341,6 +345,14 @@ function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg, pass)
             break
         end
         limit = math.min(limit, math.sqrt(path.speed[i] * path.speed[i] + 2 * deceleration * math.max(0, distance)))
+    end
+    -- and no faster before the rear is out of the curve as well
+    if leg.isForward then
+        local i = index
+        while i > leg.first and path.s[i] > s + self.profile.back do
+            limit = math.min(limit, path.speed[i])
+            i = i - 1
+        end
     end
 
     -- the end of the route and every turning point is a stop, a turning point exactly
