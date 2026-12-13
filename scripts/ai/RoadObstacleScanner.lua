@@ -9,6 +9,8 @@ RoadObstacleScanner.BOX_LENGTH = 4
 RoadObstacleScanner.BOX_HEIGHT = 2.6
 RoadObstacleScanner.GROUND_CLEARANCE = 0.4
 RoadObstacleScanner.SIDE_MARGIN = 0.3
+-- metres to the side for each metre ahead while the vehicle changes over to another line
+RoadObstacleScanner.SHIFT_SLOPE = 0.22
 
 RoadObstacleScanner.HIT_PLAYER = "player"
 RoadObstacleScanner.HIT_VEHICLE = "vehicle"
@@ -32,9 +34,10 @@ end
 
 -- lead is the distance from the path position to the leading end of the vehicle, the
 -- front or in reverse the back. Boxes are not placed beyond maxS and follow the line moved
--- by sideOffset to the right. The passing vehicle is left out, its way past is clear; what it
--- tows is not, a trailer that did not get over to the side has to be seen.
-function RoadObstacleScanner:update(dt, path, s, range, lead, maxS, sideOffset, passing)
+-- by sideOffset to the right, further ahead the one it is on its way to. The passing vehicle
+-- is left out, its way past is clear; what it tows is not, a trailer that did not get over to
+-- the side has to be seen.
+function RoadObstacleScanner:update(dt, path, s, range, lead, maxS, sideOffset, passing, targetOffset)
     self.timer = self.timer - dt
     if self.timer > 0 then
         return self.distance
@@ -45,6 +48,7 @@ function RoadObstacleScanner:update(dt, path, s, range, lead, maxS, sideOffset, 
     self.hitKind, self.hitVehicle = nil, nil
     self.passing = passing
     sideOffset = sideOffset or 0
+    targetOffset = targetOffset or sideOffset
     local boxLength = RoadObstacleScanner.BOX_LENGTH
     local halfWidth = self.profile.width * 0.5 + RoadObstacleScanner.SIDE_MARGIN
     local halfHeight = RoadObstacleScanner.BOX_HEIGHT * 0.5
@@ -59,7 +63,9 @@ function RoadObstacleScanner:update(dt, path, s, range, lead, maxS, sideOffset, 
 
         local x, y, z, dirX, dirZ, index = RoadNetwork.getPathPoint(path, centerS, hint)
         hint = index
-        x, z = x - dirZ * sideOffset, z + dirX * sideOffset
+        local reach = (centerS - startS) * RoadObstacleScanner.SHIFT_SLOPE
+        local offset = sideOffset + math.clamp(targetOffset - sideOffset, -reach, reach)
+        x, z = x - dirZ * offset, z + dirX * offset
         y = math.max(y, getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z))
 
         self.hasHit = false

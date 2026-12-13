@@ -129,6 +129,7 @@ function RoadDriver:startDriving()
     self.encounter = RoadEncounter.new(self)
     self.recovery = RoadRecovery.new(self)
     self.standoff = RoadStandoff.new(self)
+    self.deadlock = RoadDeadlock.new(self)
     self.noEncounter = {offset = 0}
     self.isWaiting = false
     self.isOnPath = false
@@ -218,10 +219,11 @@ function RoadDriver:updateDriving(dt)
     else
         self.encounter.offset = 0
     end
-    if self.encounter.role ~= nil and self.encounter.role ~= RoadEncounter.ROLE_BLOCKED then
+    if self.encounter:getIsHolding() then
         self.progressTime = g_time
     end
     self.standoff:update(s, leg)
+    self.deadlock:update(s, leg, speed)
     if self.recovery:update(dt, s, leg, speed) then
         self.gameTraffic:update(path, s, index, self.profile.front, 0, true)
         self.gameTraffic:askForWay(nil)
@@ -372,7 +374,9 @@ function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg, pass)
     end
     local scanRange = math.clamp(limit * limit / (2 * deceleration) + RoadDriver.STOP_GAP + RoadObstacleScanner.BOX_LENGTH,
         RoadDriver.SCAN_RANGE_MIN, RoadDriver.SCAN_RANGE_MAX)
-    local obstacle = self.scanner:update(dt, path, s, scanRange, lead, path.s[leg.last] + lead, pass.offset, pass.ignore)
+    -- looked at from where the vehicle really is, it may lag behind the line it was given
+    local obstacle = self.scanner:update(dt, path, s, scanRange, lead, path.s[leg.last] + lead, math.min(pass.offset, self.deviation), pass.ignore,
+        pass.targetOffset)
     -- at a junction the cars of the game go first, and nothing may stand beside the front
     local yieldS, isFlankBlocked = self.junctionYield:update(dt, path, s, lead, self.vehicle:getLastSpeed() / 3.6, leg.isForward, self.scanner)
     if yieldS ~= nil then

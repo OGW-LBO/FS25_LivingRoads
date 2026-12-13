@@ -299,11 +299,14 @@ function RoadYield:findSpot(fromS, toS, separation, isBackwards)
                 end
             end
             if isWide then
-                local verge = math.huge
+                local verge, otherVerge = math.huge, math.huge
                 for m = j - stationsBack, j do
                     verge = math.min(verge, stations[m].verge)
+                    otherVerge = math.min(otherVerge, stations[m].otherVerge)
                 end
-                return station.s, math.max(0, verge)
+                -- no further onto the verge than needed, the one passing moves over a bit as well
+                local share = math.clamp(otherVerge, 0, RoadEncounter.PASS_SHARE)
+                return station.s, math.clamp(separation - share, 0, math.max(0, verge))
             end
         end
     end
