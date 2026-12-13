@@ -216,7 +216,7 @@ function TrafficData:update(dt)
         self.pool:update(dt)
     end
     if self.scheduler ~= nil then
-        self.scheduler:update(dt)
+        TrafficGuard.runPart(TrafficGuard.PART_SCHEDULER, self.scheduler.update, self.scheduler, dt)
     end
 end
 

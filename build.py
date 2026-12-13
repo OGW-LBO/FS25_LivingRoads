@@ -50,6 +50,7 @@ DATEIEN = [
     "scripts/events/LivingRoadsAttachEvent.lua",
     "scripts/traffic/TrafficFiles.lua",
     "scripts/traffic/TrafficTiming.lua",
+    "scripts/traffic/TrafficGuard.lua",
     "scripts/traffic/TrafficSettings.lua",
     "scripts/traffic/TrafficSettingsFiles.lua",
     "scripts/traffic/TrafficWaypoints.lua",

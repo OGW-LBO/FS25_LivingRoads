@@ -65,7 +65,17 @@ end
 function TrafficSpawner:onVehicleLoaded(vehicles, loadingState, arguments)
     local rig = arguments.rig
     rig.loadingData = nil
+    -- not part of the combination yet, an error in between must not leave them behind
+    rig.newVehicles = vehicles
 
+    local level = TrafficGuard.enter(TrafficGuard.RIG, rig)
+    self:takeOver(rig, vehicles, loadingState, arguments)
+    TrafficGuard.leave(level)
+    rig.newVehicles = nil
+end
+
+
+function TrafficSpawner:takeOver(rig, vehicles, loadingState, arguments)
     if rig.isRemoved or loadingState ~= VehicleLoadingState.OK or vehicles[1] == nil then
         for _, vehicle in ipairs(vehicles) do
             vehicle:delete()
@@ -260,4 +270,10 @@ function TrafficSpawner.deleteRig(rig)
         end
     end
     rig.vehicles = {}
+    for _, vehicle in ipairs(rig.newVehicles or {}) do
+        if not vehicle.isDeleted then
+            vehicle:delete()
+        end
+    end
+    rig.newVehicles = nil
 end

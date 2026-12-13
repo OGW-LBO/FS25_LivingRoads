@@ -73,7 +73,9 @@ function TrafficPool:wakeParked(isForced)
         return false, "nothing parked whose break is over"
     end
 
+    local level = TrafficGuard.enter(TrafficGuard.RIG, chosen)
     self:sendOff(chosen)
+    TrafficGuard.leave(level)
 
     return true, string.format("Combination %d sets off again", chosen.id)
 end

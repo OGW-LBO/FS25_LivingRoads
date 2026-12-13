@@ -150,7 +150,9 @@ function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance, useSpawnP
     self.nextRigId = self.nextRigId + 1
     table.insert(self.rigs, rig)
     startTime = TrafficTiming.start()
+    local level = TrafficGuard.enter(TrafficGuard.RIG, rig)
     traffic.spawner:start(rig)
+    TrafficGuard.leave(level)
     TrafficTiming.measure(startTime, "Combination %d load start", rig.id)
 
     local implementText = implementEntry ~= nil and (" with " .. implementEntry.filename) or ""
@@ -366,6 +368,7 @@ function TrafficPool:update(dt)
     for i = #self.rigs, 1, -1 do
         local rig = self.rigs[i]
         local state = rig.state
+        local level = TrafficGuard.enter(TrafficGuard.RIG, rig)
 
         if state == TrafficSpawner.STATE_FAILED then
             self:removeRig(rig, rig.failReason)
@@ -402,11 +405,13 @@ function TrafficPool:update(dt)
                 self:sendOff(rig)
             end
         end
+        TrafficGuard.leave(level)
     end
 end
 
 
 function TrafficPool:removeRig(rig, reason)
+    local level = TrafficGuard.enter(TrafficGuard.RIG, rig, TrafficGuard.STAGE_REMOVE)
     -- a route search still running ends with the combination
     rig.routeJob = nil
     rig.pendingTargets = nil
@@ -423,6 +428,7 @@ function TrafficPool:removeRig(rig, reason)
     TrafficSpawner.deleteRig(rig)
     TrafficTiming.measure(startTime, "Combination %d delete", rig.id)
     table.removeElement(self.rigs, rig)
+    TrafficGuard.leave(level)
     print(string.format("[LivingRoads] Combination %d removed: %s", rig.id, tostring(reason)))
 end
 

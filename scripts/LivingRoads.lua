@@ -31,6 +31,7 @@ source(modDirectory .. "scripts/events/LivingRoadsDriveEvent.lua")
 source(modDirectory .. "scripts/events/LivingRoadsAttachEvent.lua")
 source(modDirectory .. "scripts/traffic/TrafficFiles.lua")
 source(modDirectory .. "scripts/traffic/TrafficTiming.lua")
+source(modDirectory .. "scripts/traffic/TrafficGuard.lua")
 source(modDirectory .. "scripts/traffic/TrafficSettings.lua")
 source(modDirectory .. "scripts/traffic/TrafficSettingsFiles.lua")
 source(modDirectory .. "scripts/traffic/TrafficWaypoints.lua")
@@ -91,6 +92,7 @@ end
 
 function LivingRoads:deleteMap()
     TrafficTiming.reset()
+    TrafficGuard.reset()
     removeConsoleCommand("lrDriveTo")
     removeConsoleCommand("lrSetTarget")
     removeConsoleCommand("lrStop")
@@ -127,23 +129,26 @@ function LivingRoads:update(dt)
         return
     end
 
-    self.roadNetwork:updateBuild()
+    TrafficGuard.handleAborted()
+    TrafficGuard.runPart(TrafficGuard.PART_NETWORK, self.roadNetwork.updateBuild, self.roadNetwork)
 
     local startTime = TrafficTiming.start()
     local numDrives = 0
     for vehicle, driver in pairs(self.drivers) do
+        local level = TrafficGuard.enter(TrafficGuard.DRIVE, vehicle)
         driver:update(dt)
         numDrives = numDrives + 1
         if driver:getIsFinished() then
             self.drivers[vehicle] = nil
         end
+        TrafficGuard.leave(level)
     end
     if startTime ~= nil and numDrives > 0 and getTimeSec() - startTime >= TrafficTiming.STEP_LIMIT then
         TrafficTiming.measure(startTime, "Driving %d combinations", numDrives)
     end
 
-    if TrafficData.instance ~= nil then
-        TrafficData.instance:update(dt)
+    if traffic ~= nil then
+        TrafficGuard.runPart(TrafficGuard.PART_TRAFFIC, traffic.update, traffic, dt)
     end
 end
 
