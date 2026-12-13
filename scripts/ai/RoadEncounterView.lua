@@ -90,7 +90,7 @@ function RoadEncounter:findOncoming(path, s, index, range)
 
             if bestI ~= nil then
                 local dirX, dirZ = RoadNetwork.getPathHeading(path, bestI)
-                local lateral = (other.x - path.x[bestI]) * -dirZ + (other.z - path.z[bestI]) * dirX
+                local lateral = RoadSide.getLateral(other.x - path.x[bestI], other.z - path.z[bestI], dirX, dirZ)
                 local separation = (profile.width + other.width) * 0.5 + RoadEncounter.GAP
                 local distance = path.s[bestI] - s
                 if other.dirX * dirX + other.dirZ * dirZ < RoadEncounter.ONCOMING_DOT and bestDistance < separation + RoadEncounter.NEAR_PATH
@@ -110,7 +110,7 @@ function RoadEncounter:findOncoming(path, s, index, range)
 end
 
 
--- how far the line of the other one lies to the right of ours where it is now. What it has
+-- how far the line of the other one lies to the own side of ours where it is now. What it has
 -- moved over so far is left out, the two would chase each other's movements otherwise.
 function RoadEncounter:getLineLateral(path, index, other)
     local driver = other.driver
@@ -121,5 +121,5 @@ function RoadEncounter:getLineLateral(path, index, other)
     local dirX, dirZ = RoadNetwork.getPathHeading(path, index)
     local x, _, z = RoadNetwork.getPathPoint(driver.path, driver.pathS, driver.pathIndex)
 
-    return (x - path.x[index]) * -dirZ + (z - path.z[index]) * dirX
+    return RoadSide.getLateral(x - path.x[index], z - path.z[index], dirX, dirZ)
 end

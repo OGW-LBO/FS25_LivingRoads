@@ -116,7 +116,7 @@ function RoadEncounter:updateTurnClaim(path, s)
 end
 
 
--- stops before a junction somebody else turns in, over to the right where there is room
+-- stops before a junction somebody else turns in, over to the side where there is room
 function RoadEncounter:checkTurnClaims(s)
     local claims = self.turnStops or {}
     local stops = {}

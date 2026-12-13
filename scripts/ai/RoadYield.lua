@@ -2,7 +2,8 @@
 -- tractor to such a place.
 
 -- Sides: along the path (-dirZ, dirX) points to the right hand side of the direction of travel.
--- measureClearance gives that side as freeLeft, roadLeft and asphaltLeft.
+-- measureClearance gives that side as freeLeft, roadLeft and asphaltLeft. The own side is the
+-- one the traffic keeps to, see RoadSide.
 
 -- The navigation map only knows what the map marks as blocking for the AI, roadside trees
 -- often are not. So the verge is also checked for trees, buildings and other fixed objects.
@@ -186,14 +187,14 @@ function RoadYield:getStations(fromS, toS)
             local i = k - offset
             local x, z = points[i][1], points[i][2]
             local dirX, dirZ = directions[i][1], directions[i][2]
-            local rightFree, isRightHit = self:probeSide(x, z, dirX, dirZ, 1, clearance.freeLeft[i])
-            local leftFree, isLeftHit = self:probeSide(x, z, dirX, dirZ, -1, clearance.freeRight[i])
-            local rightEdge, kind = self:getTyreEdge(x, z, dirX, dirZ, 1, clearance.isAsphalt[i], clearance.asphaltLeft[i], clearance.roadLeft[i])
-            local leftEdge = self:getTyreEdge(x, z, dirX, dirZ, -1, clearance.isAsphalt[i], clearance.asphaltRight[i], clearance.roadRight[i])
-            local right = self:getSideRoom(rightFree, isRightHit, rightEdge)
-            local left = self:getSideRoom(leftFree, isLeftHit, leftEdge)
-            self.stations[k] = {s = k * step, x = x, z = z, road = right.road, verge = right.verge, otherVerge = left.verge,
-                navFree = clearance.freeLeft[i], obstacle = isRightHit and rightFree or nil, tyreEdge = rightEdge, kind = kind}
+            local right = self:measureSide(x, z, dirX, dirZ, 1, clearance.isAsphalt[i], clearance.freeLeft[i], clearance.asphaltLeft[i], clearance.roadLeft[i])
+            local left = self:measureSide(x, z, dirX, dirZ, -1, clearance.isAsphalt[i], clearance.freeRight[i], clearance.asphaltRight[i], clearance.roadRight[i])
+            local own, other = right, left
+            if RoadSide.sign == RoadSide.LEFT then
+                own, other = left, right
+            end
+            self.stations[k] = {s = k * step, x = x, z = z, road = own.road, verge = own.verge, otherVerge = other.verge,
+                navFree = own.navFree, obstacle = own.obstacle, tyreEdge = own.tyreEdge, kind = own.kind}
         end
     end
 
@@ -203,6 +204,16 @@ function RoadYield:getStations(fromS, toS)
     end
 
     return list
+end
+
+
+function RoadYield:measureSide(x, z, dirX, dirZ, side, isAsphalt, navFree, asphaltEdge, roadEdge)
+    local free, isObject = self:probeSide(x, z, dirX, dirZ, side, navFree)
+    local tyreEdge, kind = self:getTyreEdge(x, z, dirX, dirZ, side, isAsphalt, asphaltEdge, roadEdge)
+    local room = self:getSideRoom(free, isObject, tyreEdge)
+    room.navFree, room.obstacle, room.tyreEdge, room.kind = navFree, isObject and free or nil, tyreEdge, kind
+
+    return room
 end
 
 
@@ -281,7 +292,7 @@ function RoadYield:getStationText(s)
 end
 
 
--- room to the right over a stretch: with the tyres on the roadway, and with them on the verge
+-- room to the own side over a stretch: with the tyres on the roadway, and with them on the verge
 function RoadYield:getRoom(fromS, toS)
     local road, verge = math.huge, math.huge
     for _, station in ipairs(self:getStations(fromS, toS)) do
@@ -294,7 +305,7 @@ end
 
 
 -- the first place between fromS and toS where the whole combination can stand far enough to
--- the right that the other one gets past, with a few metres before it to move over; the front
+-- the side that the other one gets past, with a few metres before it to move over; the front
 -- of the vehicle at the returned position. Both together have to make up separation. A place
 -- inside a junction is only taken if there is no other.
 function RoadYield:findSpot(fromS, toS, separation, isBackwards)
@@ -368,7 +379,7 @@ function RoadYield:updateBackOff(dt, s, backS, sideOffset)
     end
 
     local tx, ty, tz, dirX, dirZ = RoadNetwork.getPathPoint(path, math.max(backS, s - RoadYield.BACK_LOOK_AHEAD), driver.pathIndex)
-    tx, tz = tx - dirZ * sideOffset, tz + dirX * sideOffset
+    tx, tz = RoadSide.getShifted(tx, tz, dirX, dirZ, sideOffset)
     RoadSteering.driveTo(driver, dt, tx, ty, tz, false, RoadYield.BACK_SPEED)
 
     return false

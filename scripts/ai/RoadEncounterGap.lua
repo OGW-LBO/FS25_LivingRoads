@@ -10,7 +10,7 @@ RoadEncounter.SHIFT_TOLERANCE = 0.5
 RoadEncounter.LATE_DISTANCE = 15
 
 
--- how far a point lies to the right of the path, searched around the index
+-- how far a point lies to the own side of the path, searched around the index
 local function getLateral(path, x, z, index)
     local s = path.s[index]
     local first, last = index, index
@@ -28,7 +28,7 @@ local function getLateral(path, x, z, index)
             bestDistance = distance
             local dirX, dirZ = RoadNetwork.getPathHeading(path, i)
             local px, pz = path.x[i] + (path.x[i + 1] - path.x[i]) * f, path.z[i] + (path.z[i + 1] - path.z[i]) * f
-            lateral = (x - px) * -dirZ + (z - pz) * dirX
+            lateral = RoadSide.getLateral(x - px, z - pz, dirX, dirZ)
         end
     end
 
@@ -36,7 +36,7 @@ local function getLateral(path, x, z, index)
 end
 
 
--- how far we have to be over to the right to get past the vehicle and everything it tows
+-- how far we have to be over to the side to get past the vehicle and everything it tows
 -- the way it stands now
 function RoadEncounter:measureShift(path, index, vehicle)
     local halfWidth = self.driver.profile.width * 0.5 + RoadEncounter.STANDING_GAP
@@ -71,7 +71,7 @@ function RoadEncounter:measureShift(path, index, vehicle)
 end
 
 
--- metres until this one and everything it tows is over to the right by that much
+-- metres until this one and everything it tows is over to the side by that much
 function RoadEncounter:getWayToShift(shift)
     local profile = self.driver.profile
     local way = 0

@@ -34,7 +34,7 @@ end
 
 -- lead is the distance from the path position to the leading end of the vehicle, the
 -- front or in reverse the back. Boxes are not placed beyond maxS and follow the line moved
--- by sideOffset to the right, further ahead the one it is on its way to. The passing vehicle
+-- by sideOffset to the own side, further ahead the one it is on its way to. The passing vehicle
 -- is left out, its way past is clear; what it tows is not, a trailer that did not get over to
 -- the side has to be seen.
 function RoadObstacleScanner:update(dt, path, s, range, lead, maxS, sideOffset, passing, targetOffset)
@@ -70,7 +70,7 @@ function RoadObstacleScanner:getFreeDistance(path, startS, range, sideOffset, ta
         hint = index
         local reach = (centerS - startS) * RoadObstacleScanner.SHIFT_SLOPE
         local offset = sideOffset + math.clamp(targetOffset - sideOffset, -reach, reach)
-        x, z = x - dirZ * offset, z + dirX * offset
+        x, z = RoadSide.getShifted(x, z, dirX, dirZ, offset)
         y = math.max(y, getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z))
 
         self.hasHit = false

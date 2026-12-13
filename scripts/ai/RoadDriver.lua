@@ -216,7 +216,7 @@ function RoadDriver:updateDriving(dt)
 
     local speed = vehicle:getLastSpeed() / 3.6
 
-    -- oncoming traffic moves the line to the right, only while driving forwards
+    -- oncoming traffic moves the line to the own side, only while driving forwards
     local pass = self.noEncounter
     if leg.isForward then
         pass = self.encounter:update(dt, path, s, index, speed)

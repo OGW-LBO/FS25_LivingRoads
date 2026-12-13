@@ -44,10 +44,10 @@ end
 
 function RoadEncounter:printRole(spotS)
     local names = {"waits", "backs up", "is stuck", "passes"}
-    print(string.format("[LivingRoads] %s %s for %s, %.1f m to the right", self.driver.vehicle:getName(), names[self.role],
-        self.roleVehicle:getName(), self.roleOffset))
+    print(string.format("[LivingRoads] %s %s for %s, %.1f m to the %s", self.driver.vehicle:getName(), names[self.role],
+        self.roleVehicle:getName(), self.roleOffset, RoadSide.getName()))
     if spotS ~= nil then
-        print("[LivingRoads]   right side " .. self.yield:getStationText(spotS))
+        print("[LivingRoads]   own side " .. self.yield:getStationText(spotS))
     end
 end
 

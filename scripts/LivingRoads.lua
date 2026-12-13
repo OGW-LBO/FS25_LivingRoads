@@ -18,9 +18,11 @@ source(modDirectory .. "scripts/network/RoadPath.lua")
 source(modDirectory .. "scripts/network/RoadNetworkDump.lua")
 source(modDirectory .. "scripts/network/RoadBuild.lua")
 source(modDirectory .. "scripts/network/RoadMapProfile.lua")
+source(modDirectory .. "scripts/network/RoadTrafficLightProbe.lua")
 source(modDirectory .. "scripts/vehicle/RoadVehicleChain.lua")
 source(modDirectory .. "scripts/vehicle/RoadArticulation.lua")
 source(modDirectory .. "scripts/RoadVehicleProfile.lua")
+source(modDirectory .. "scripts/ai/RoadSide.lua")
 source(modDirectory .. "scripts/ai/RoadObstacleScanner.lua")
 source(modDirectory .. "scripts/ai/RoadYield.lua")
 source(modDirectory .. "scripts/ai/RoadGameTraffic.lua")
@@ -97,6 +99,7 @@ function LivingRoads:loadMap(filename)
     addConsoleCommand("lrStop", "Stops the Living Roads drive of the current vehicle, outside a vehicle all drives", "consoleCommandStop", self)
     addConsoleCommand("lrMeet", "Sends two vehicles towards each other, enter it in the first and then in the second vehicle [any]", "consoleCommandMeet", self)
     addConsoleCommand("lrSettings", "Shows the traffic settings or sets one [name value]", "consoleCommandSettings", TrafficConsole)
+    addConsoleCommand("lrTrafficLights", "Writes to the log what can be read from the traffic lights near the player", "consoleCommandTrafficLights", self)
     addConsoleCommand("lrTrafficMap", "Shows the neighbour combinations on the map, admins only", "consoleCommandTrafficMap", TrafficConsole)
 
     TrafficData.installHooks()
@@ -114,6 +117,8 @@ function LivingRoads:deleteMap()
     removeConsoleCommand("lrMeet")
     removeConsoleCommand("lrSettings")
     removeConsoleCommand("lrTrafficMap")
+    removeConsoleCommand("lrTrafficLights")
+    self.trafficLightProbe = nil
     if TrafficData.instance ~= nil then
         TrafficData.instance:delete()
         TrafficData.instance = nil
@@ -140,6 +145,9 @@ function LivingRoads:update(dt)
     end
     LivingRoadsAttachEvent.update()
     TrafficTiming.update()
+    if self.trafficLightProbe ~= nil and self.trafficLightProbe:update(dt) then
+        self.trafficLightProbe = nil
+    end
     if not self.isServer then
         return
     end

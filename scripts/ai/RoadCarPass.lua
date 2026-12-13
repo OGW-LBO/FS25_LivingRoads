@@ -1,6 +1,6 @@
 -- Getting past a car of the game that stands with one side in our way: on a road whose lanes
 -- lie close together, or waiting for somebody at a junction. The way past is measured with the
--- boxes of the obstacle scanner. If moving over to the right is enough, the vehicle creeps by
+-- boxes of the obstacle scanner. If moving over to the own side is enough, the vehicle creeps by
 -- with less room to the side than usual. A car in front of us in our own lane is waited for,
 -- it is not overtaken.
 RoadCarPass = {}
@@ -93,7 +93,7 @@ local function getSwingLength(profile)
 end
 
 
--- how far to the right the whole way past is free, and where the last car ends on the path;
+-- how far to the own side the whole way past is free, and where the last car ends on the path;
 -- nil where that is further than allowed
 function RoadCarPass:measure(frontS, index, maxShift)
     local driver = self.driver
@@ -112,8 +112,10 @@ function RoadCarPass:measure(frontS, index, maxShift)
         local halfWidth = profile.width * 0.5 + RoadCarPass.CLEARANCE + swing
         if scanner:getIsBoxBlocked(x, y, z, dirX, dirZ, halfWidth, halfLength) then
             lastS = s + halfLength
-            while scanner:getIsBoxBlocked(x - dirZ * shift, y, z + dirX * shift, dirX, dirZ, halfWidth, halfLength) do
+            local boxX, boxZ = RoadSide.getShifted(x, z, dirX, dirZ, shift)
+            while scanner:getIsBoxBlocked(boxX, y, boxZ, dirX, dirZ, halfWidth, halfLength) do
                 shift = shift + RoadCarPass.SHIFT_STEP
+                boxX, boxZ = RoadSide.getShifted(x, z, dirX, dirZ, shift)
                 if shift > maxShift then
                     return nil
                 end
@@ -182,8 +184,8 @@ end
 function RoadCarPass:start(s)
     self.isActive = true
     self.driver.scanner.sideMargin = RoadCarPass.SIDE_MARGIN
-    print(string.format("[LivingRoads] %s drives past a standing car of the game at %.0f %.0f, %.1f m to the right for %.0f m",
-        self.driver.vehicle:getName(), self.carX, self.carZ, self.offset, self.endS - s))
+    print(string.format("[LivingRoads] %s drives past a standing car of the game at %.0f %.0f, %.1f m to the %s for %.0f m",
+        self.driver.vehicle:getName(), self.carX, self.carZ, self.offset, RoadSide.getName(), self.endS - s))
 end
 
 

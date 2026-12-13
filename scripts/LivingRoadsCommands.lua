@@ -148,6 +148,28 @@ function LivingRoads:consoleCommandDumpNetwork(x, z)
 end
 
 
+-- stand or drive up to a traffic light first
+function LivingRoads:consoleCommandTrafficLights()
+    local player = g_localPlayer
+    if player == nil then
+        return "No local player"
+    end
+    if self.trafficLightProbe ~= nil then
+        return "Already looking at the traffic lights"
+    end
+
+    local x, z = player:getMapPositionAndLookYaw()
+    local vehicle = LivingRoads.getControlledVehicle()
+    if vehicle ~= nil then
+        local vx, _, vz = getWorldTranslation(vehicle.rootNode)
+        x, z = vx, vz
+    end
+    self.trafficLightProbe = RoadTrafficLightProbe.new(x, z)
+
+    return "Looking at the traffic lights for a minute, see the log"
+end
+
+
 function LivingRoads:consoleCommandNetworkInfo()
     self.roadNetwork:ensureBuilt()
 

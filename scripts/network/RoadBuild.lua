@@ -21,7 +21,8 @@ function RoadNetwork:getBuildStages()
         {name = "junction detours", step = function() return work.detourNext() end},
         {name = "junction fitting", step = function() return work.fitNext() end, finish = function() work.finish() self.groundCache = nil end},
         {name = "turning places", start = function() self.stats.turns = 0 end, count = getNodeCount, unit = function(i) self:connectTurnNode(i) end},
-        {name = "lanes", start = function() self:startLanes() end, count = getNodeCount, unit = function(i) self:detectLaneNode(i) end},
+        {name = "lanes", start = function() self:startLanes() end, count = getNodeCount, unit = function(i) self:detectLaneNode(i) end,
+            finish = function() RoadSide.measure(self) end},
         {name = "main network", start = function() search = self:newMainNetworkSearch() end, step = function() return search.step() end,
             finish = function() self:printBuildStats() end}
     }

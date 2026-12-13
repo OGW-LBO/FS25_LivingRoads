@@ -47,7 +47,9 @@ function RoadSteering.getTarget(driver, s, index, leg, speed, sideOffset)
         x, z = x + endDirX * overshoot, z + endDirZ * overshoot
     end
 
-    return x - dirZ * sideOffset, y, z + dirX * sideOffset, lookAhead
+    x, z = RoadSide.getShifted(x, z, dirX, dirZ, sideOffset)
+
+    return x, y, z, lookAhead
 end
 
 

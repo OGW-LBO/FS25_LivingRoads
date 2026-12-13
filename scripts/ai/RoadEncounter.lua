@@ -1,4 +1,4 @@
--- Oncoming traffic. Two vehicles that would touch when they meet both move over to their right
+-- Oncoming traffic. Two vehicles that would touch when they meet both move over to their own side
 -- hand side and slow down while they pass: on the roadway where it is wide enough, with the
 -- wheels on the verge at walking pace where it is not. Where even that is too narrow, one of
 -- them waits at a wider place ahead, or a tractor without trailer backs up to one. A vehicle
@@ -79,7 +79,7 @@ function RoadEncounter:clearRole()
 end
 
 
--- how far to the right the vehicle should be, the speed it may pass with, where it has to
+-- how far to its own side the vehicle should be, the speed it may pass with, where it has to
 -- stop or back up to, and the vehicle the obstacle scanner may leave out
 function RoadEncounter:update(dt, path, s, index, speed)
     self.timer = self.timer - dt
@@ -272,8 +272,8 @@ function RoadEncounter:plan(path, s, index, speed)
         end
     end
     if passState ~= self.passState and passState ~= nil and LivingRoads.debug then
-        print(string.format("[LivingRoads] %s %s %s, needs %.1f m to the right, room %.1f m", self.driver.vehicle:getName(), passState,
-            partner.vehicle:getName(), share, self.vergeRoom))
+        print(string.format("[LivingRoads] %s %s %s, needs %.1f m to the %s, room %.1f m", self.driver.vehicle:getName(), passState,
+            partner.vehicle:getName(), share, RoadSide.getName(), self.vergeRoom))
     end
     self.passState = passState
     self:checkPassStuck(passState, partner, other)
@@ -298,13 +298,13 @@ function RoadEncounter:getPartnerFront(partner)
 end
 
 
--- metres it takes to get over to the right by that much
+-- metres it takes to get over to the side by that much
 function RoadEncounter:getShiftWay(shift)
     return math.max(RoadYield.SHIFT_LENGTH, RoadEncounter.SHIFT_RUN_IN + shift * RoadEncounter.SHIFT_SLOPE)
 end
 
 
--- waiting or backing up: over to the right once at the waiting place, which was checked to be
+-- waiting or backing up: over to the side once at the waiting place, which was checked to be
 -- wide enough from a few metres before it; stuck: as far as the road allows
 function RoadEncounter:planMakingWay(s)
     local shift = RoadYield.SHIFT_LENGTH

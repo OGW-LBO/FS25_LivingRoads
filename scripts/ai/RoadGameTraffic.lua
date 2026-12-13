@@ -158,5 +158,6 @@ function RoadGameTraffic:update(path, s, index, lead, sideOffset, isGivingWay, m
     local frontS = s + lead
     local pointS = math.min(frontS + ahead, math.max(frontS, maxS or path.length), path.length)
     local x, y, z, dirX, dirZ = RoadNetwork.getPathPoint(path, pointS, index)
-    setWorldTranslation(self.leadNode, x - dirZ * sideOffset, y, z + dirX * sideOffset)
+    x, z = RoadSide.getShifted(x, z, dirX, dirZ, sideOffset)
+    setWorldTranslation(self.leadNode, x, y, z)
 end
