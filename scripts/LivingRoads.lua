@@ -15,6 +15,7 @@ source(modDirectory .. "scripts/network/RoadTurnLines.lua")
 source(modDirectory .. "scripts/network/RoadStart.lua")
 source(modDirectory .. "scripts/network/RoadRouting.lua")
 source(modDirectory .. "scripts/network/RoadPath.lua")
+source(modDirectory .. "scripts/network/RoadMapJunctions.lua")
 source(modDirectory .. "scripts/network/RoadNetworkDump.lua")
 source(modDirectory .. "scripts/network/RoadBuild.lua")
 source(modDirectory .. "scripts/network/RoadMapProfile.lua")
@@ -118,7 +119,10 @@ function LivingRoads:deleteMap()
     removeConsoleCommand("lrSettings")
     removeConsoleCommand("lrTrafficMap")
     removeConsoleCommand("lrTrafficLights")
-    self.trafficLightProbe = nil
+    if self.trafficLightProbe ~= nil then
+        self.trafficLightProbe:stopListening()
+        self.trafficLightProbe = nil
+    end
     if TrafficData.instance ~= nil then
         TrafficData.instance:delete()
         TrafficData.instance = nil

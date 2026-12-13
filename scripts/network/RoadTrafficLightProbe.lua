@@ -14,6 +14,11 @@ RoadTrafficLightProbe.WATCH_TIME = 60000
 RoadTrafficLightProbe.INTERVAL = 250
 -- a value that changes more often than this is a timer
 RoadTrafficLightProbe.MAX_CHANGES = 12
+-- a whole group of lamps may be switched at once, its node can sit anywhere on the map
+RoadTrafficLightProbe.MAX_GROUP_LEVELS = 4
+-- these are listened to for the minute, if the game has them
+RoadTrafficLightProbe.METHODS = {"setMovementState", "setMovementBlocker", "setPhase"}
+RoadTrafficLightProbe.MAX_CALLS = 60
 
 
 local function log(text, ...)
@@ -26,8 +31,9 @@ function RoadTrafficLightProbe.new(x, z)
 
     self.x, self.z = x, z
     self.stack = {{node = getRootNode(), isLight = false}}
-    self.nodes = {}
+    self.nodes, self.isKnown = {}, {}
     self.numNodes, self.numLightNodes = 0, 0
+    self.methods, self.numCalls = {}, 0
     self.objects = {}
     self.values, self.changes = {}, {}
     self.timer = 0
@@ -169,6 +175,16 @@ function RoadTrafficLightProbe:addNode(node)
     local x, _, z = getWorldTranslation(node)
     if #self.nodes < RoadTrafficLightProbe.MAX_NODES and MathUtil.vector2Length(x - self.x, z - self.z) < RoadTrafficLightProbe.RANGE then
         table.insert(self.nodes, node)
+        self.isKnown[node] = true
+        local group = getParent(node)
+        for _ = 1, RoadTrafficLightProbe.MAX_GROUP_LEVELS do
+            if group == nil or group == 0 or group == getRootNode() or self.isKnown[group] then
+                break
+            end
+            table.insert(self.nodes, group)
+            self.isKnown[group] = true
+            group = getParent(group)
+        end
     end
 end
 
@@ -201,6 +217,7 @@ function RoadTrafficLightProbe:getState()
         if entityExists(node) then
             local name = string.format("node%d %s", i, getName(node))
             fields.values[name .. " visible"] = tostring(getVisibility(node))
+            fields.values[name .. " shown"] = tostring(getEffectiveVisibility(node))
             if name:lower():find("blocker", 1, true) ~= nil then
                 fields.values[name .. " blocks"] = tostring(self:getIsBlocking(node))
             end
@@ -237,6 +254,59 @@ function RoadTrafficLightProbe:noteChanges()
 end
 
 
+local function getArgumentText(value)
+    if type(value) ~= "table" then
+        return tostring(value)
+    end
+
+    local parts = {}
+    for _, key in ipairs(getSortedKeys(value)) do
+        local entry = value[key]
+        if type(entry) ~= "table" and type(entry) ~= "function" then
+            table.insert(parts, key .. "=" .. tostring(entry))
+        end
+    end
+
+    return "{" .. table.concat(parts, " ") .. "}"
+end
+
+
+-- notes what the game tells its traffic lights to do
+function RoadTrafficLightProbe:listen()
+    local class = _G["TrafficLight"]
+    if type(class) ~= "table" then
+        return
+    end
+
+    for _, name in ipairs(RoadTrafficLightProbe.METHODS) do
+        local method = class[name]
+        if type(method) == "function" then
+            self.methods[name] = method
+            class[name] = function(object, ...)
+                self.numCalls = self.numCalls + 1
+                if self.numCalls <= RoadTrafficLightProbe.MAX_CALLS then
+                    local texts = {}
+                    for i = 1, select("#", ...) do
+                        table.insert(texts, getArgumentText((select(i, ...))))
+                    end
+                    log("after %.1f s %s(%s) of %s", (g_time - self.startTime) / 1000, name, table.concat(texts, ", "), getArgumentText(object))
+                end
+
+                return method(object, ...)
+            end
+        end
+    end
+end
+
+
+function RoadTrafficLightProbe:stopListening()
+    for name, method in pairs(self.methods) do
+        _G["TrafficLight"][name] = method
+    end
+    self.methods = {}
+end
+
+
 -- true once it is done
 function RoadTrafficLightProbe:update(dt)
     if self.startTime == nil then
@@ -251,6 +321,7 @@ function RoadTrafficLightProbe:update(dt)
             log("%s = %s", name, self.values[name])
         end
         self.startTime = g_time
+        self:listen()
         return false
     end
 
@@ -260,7 +331,8 @@ function RoadTrafficLightProbe:update(dt)
         self:noteChanges()
     end
     if g_time - self.startTime > RoadTrafficLightProbe.WATCH_TIME then
-        log("done")
+        self:stopListening()
+        log("done, %d calls", self.numCalls)
         return true
     end
 

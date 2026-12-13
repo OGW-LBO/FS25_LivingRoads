@@ -178,23 +178,26 @@ function RoadJunctionLanes.getTrack(network, x, y, z, dirX, dirZ, distance)
 end
 
 
--- how far along the track it first comes within the margin of the junction line, or nil
+-- how far along the track it first comes within the margin of the junction line, and the path
+-- position it does so at, or nil
 function RoadJunctionLanes.getContactDistance(junction, track, margin)
     local travelled = 0
     for k = 1, math.max(1, #track - 1) do
         local a = track[k]
         local b = track[k + 1] or a
-        local firstF = nil
+        local firstF, firstS = nil, nil
         for _, point in ipairs(junction.line) do
             local distance, f = RoadNetwork.getDistanceToSegment(point.x, point.z, a.x, a.z, b.x, b.z)
             if distance < margin and math.abs(point.y - a.y) < RoadJunctionLanes.HEIGHT then
-                firstF = math.min(firstF or f, f)
+                if firstF == nil or f < firstF then
+                    firstF, firstS = f, point.s
+                end
             end
         end
 
         local length = MathUtil.vector2Length(b.x - a.x, b.z - a.z)
         if firstF ~= nil then
-            return travelled + length * firstF
+            return travelled + length * firstF, firstS
         end
         travelled = travelled + length
     end

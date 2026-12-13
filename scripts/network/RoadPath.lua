@@ -145,6 +145,8 @@ function RoadNetwork:createPath(route, edges, profile, start)
     RoadNetwork.updatePathDistances(path)
     self:updatePathSpeeds(path, profile)
 
+    self:addMapJunctions(path)
+
     -- where the path leaves its lane for another: there the cars of the game have the right of way
     for _, junction in ipairs(path.junctions) do
         junction.startS = path.s[junction.first]

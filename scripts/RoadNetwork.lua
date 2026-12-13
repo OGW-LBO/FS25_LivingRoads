@@ -139,6 +139,7 @@ function RoadNetwork:beginBuild()
     self.nodes = {}
     self.edges = {}
     self.edgeKeys = {}
+    self.connections = nil
     self.grid = {}
     self.mainNetwork = {}
     self.laneCuts = {}

@@ -11,7 +11,7 @@ RoadJunctionYield.INTERVAL = 300
 -- how far before the junction the cars are looked for, besides the braking distance
 RoadJunctionYield.CHECK_DISTANCE = 20
 -- cars are searched this far around the junction. They are followed for the time the front
--- needs to the other lane, plus this many seconds for the car to brake
+-- needs to the lane they are on, plus this many seconds for the car to brake
 RoadJunctionYield.RANGE = 90
 RoadJunctionYield.RANGE_HEIGHT = 15
 RoadJunctionYield.ACCELERATION = 1.2
@@ -147,7 +147,7 @@ function RoadJunctionYield:update(dt, path, s, lead, speed, isForward, scanner)
     end
     RoadJunctionLanes.prepare(LivingRoads.roadNetwork, path, ahead, self.profile, RoadJunctionYield.COMMIT)
     self.commitS = ahead.commitS
-    self.timeAhead = RoadJunctionYield.getTimeAhead(ahead.commitS - frontS, speed)
+    self.frontS, self.speed = frontS, speed
 
     if ahead ~= self.takenJunction and self:getHasToWait(path, ahead, frontS, speed) then
         self.stopS = ahead.startS - lead - RoadJunctionYield.STOP_MARGIN
@@ -275,8 +275,8 @@ function RoadJunctionYield:getIsComing(path, junction, car)
     end
 
     local dirX, dirZ = car.vx / speed, car.vz / speed
-    local time, margin = self.timeAhead, RoadJunctionYield.CAR_MARGIN
-    local track, splineIndex = RoadJunctionLanes.getTrack(LivingRoads.roadNetwork, car.x, car.y, car.z, dirX, dirZ, speed * time)
+    local margin = RoadJunctionYield.CAR_MARGIN
+    local track, splineIndex = RoadJunctionLanes.getTrack(LivingRoads.roadNetwork, car.x, car.y, car.z, dirX, dirZ, speed * RoadJunctionYield.TIME_MAX)
 
     -- a car behind the front going our way on the own road follows us
     if splineIndex == nil or junction.isOwnLane[splineIndex] then
@@ -288,10 +288,18 @@ function RoadJunctionYield:getIsComing(path, junction, car)
     end
 
     if splineIndex == nil then
-        time, margin = math.min(time, RoadJunctionYield.TIME_OFF_LANE), RoadJunctionYield.MARGIN_OFF_LANE
+        margin = RoadJunctionYield.MARGIN_OFF_LANE
     end
-    local distance = RoadJunctionLanes.getContactDistance(junction, track, halfWidth + margin)
+    local distance, contactS = RoadJunctionLanes.getContactDistance(junction, track, halfWidth + margin)
     if distance == nil then
+        return false
+    end
+    -- the lanes further across are reached later than the first one
+    local time = RoadJunctionYield.getTimeAhead(math.max(junction.commitS, contactS) - self.frontS, self.speed)
+    if splineIndex == nil then
+        time = math.min(time, RoadJunctionYield.TIME_OFF_LANE)
+    end
+    if distance >= speed * time then
         return false
     end
     if splineIndex ~= nil and self.asks ~= nil then
