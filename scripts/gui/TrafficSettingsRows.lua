@@ -1,11 +1,13 @@
 -- The rows of the sub tab "Living Roads": texts, callbacks and the shown state. The settings
 -- are the synced lrSettings; waypoints and vehicle classes come from TrafficWaypoints.
 
+TrafficSettingsPage.TRAILER_SIZE_TEXTS = {"NF_trailerSize_aus", "NF_trailerSize_klein", "NF_trailerSize_mittel", "NF_trailerSize_alles"}
 -- bool settings get an on/off switch, ints with texts a choice, other ints a number range
 TrafficSettingsPage.SETTING_ROWS = {
     {name = "active"},
+    {name = "automatik"},
     {name = "trafficLimit"},
-    {name = "trafficTrailerSize", texts = {"NF_trailerSize_aus", "NF_trailerSize_klein", "NF_trailerSize_mittel", "NF_trailerSize_alles"}},
+    {name = "trafficTrailerSize", texts = TrafficSettingsPage.TRAILER_SIZE_TEXTS},
     {name = "engeMap"},
     {name = "parkenAktiv"},
     {name = "debugLog"},
@@ -99,6 +101,18 @@ function TrafficSettingsPage:setupRows()
 end
 
 
+-- the tooltip of "automatic" ends with what suits this map, also while it is off
+function TrafficSettingsPage:updateMapText(settings)
+    local text = TrafficData.getText("NF_automatik_long")
+    local mapValues = settings.mapValues
+    if mapValues ~= nil then
+        local sizeText = TrafficData.getText(TrafficSettingsPage.TRAILER_SIZE_TEXTS[mapValues.trafficTrailerSize + 1])
+        text = text .. " " .. TrafficData.getText("NF_automatik_map", mapValues.trafficLimit, sizeText)
+    end
+    getChild(self.lr_automatik, "fs25_multiTextOptionTooltip"):setText(text)
+end
+
+
 -- dark and darker rows like the settings of the game, starting anew below each section title
 function TrafficSettingsPage:updateAlternating()
     local colors = InGameMenuSettingsFrame.COLOR_ALTERNATING
@@ -174,8 +188,9 @@ function TrafficSettingsPage:refresh()
         else
             entry.option:setState(getSettingState(entry, value))
         end
-        setLocked(entry.option, not isAdmin)
+        setLocked(entry.option, not isAdmin or traffic.settings:getIsFromMap(entry.name))
     end
+    self:updateMapText(traffic.settings)
 
     local waypoints = traffic.waypoints.waypoints
     self.selectedIndex = math.max(1, math.min(self.selectedIndex, #waypoints))

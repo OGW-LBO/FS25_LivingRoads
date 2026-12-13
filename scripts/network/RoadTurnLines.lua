@@ -86,7 +86,16 @@ local function getLines(turn)
         return nil
     end
 
-    local lines = {x = x, z = z, s = {}, t = {}}
+    -- The drive comes in over the start of S and goes on over the end of T. With the crossing in
+    -- the gap before or behind them the manoeuvre has to reach at least that far, else the line
+    -- would jump back to a point the vehicle has already passed.
+    local lines = {x = x, z = z, s = {}, t = {}, minS = 0, minT = 0}
+    if s0.prevNode == nil and i == 1 then
+        lines.minS = MathUtil.vector2Length(s0.x - x, s0.z - z)
+    end
+    if t1.nextNode == nil and k == #lineT - 1 then
+        lines.minT = MathUtil.vector2Length(t1.x - x, t1.z - z)
+    end
     for n = i + 1, #lineS do
         table.insert(lines.s, lineS[n])
     end
@@ -127,23 +136,24 @@ function RoadNetwork.getTurnOnLanes(turn, profile)
 
     local x, z = lines.x, lines.z
     local sDirX, sDirZ, tDirX, tDirZ = turn.sDirX, turn.sDirZ, turn.tDirX, turn.tDirZ
-    local startT, endT
+    local startX, startZ, startT, backX, backZ, endT
     for _ = 1, RoadNetwork.TURN_LINE_ROUNDS do
         local reach = RoadNetwork.getTurnReach(sDirX, sDirZ, tDirX, tDirZ, profile)
-        local startX, startZ, backX, backZ
-        startX, startZ, startT = getPointAt(lines.s, x, z, reach)
-        backX, backZ, endT = getPointAt(lines.t, x, z, reach)
+        local reachS, reachT = math.max(reach, lines.minS), math.max(reach, lines.minT)
+        startX, startZ, startT = getPointAt(lines.s, x, z, reachS)
+        backX, backZ, endT = getPointAt(lines.t, x, z, reachT)
         if startX == nil or backX == nil then
             return nil
         end
-        sDirX, sDirZ = (startX - x) / reach, (startZ - z) / reach
-        tDirX, tDirZ = (x - backX) / reach, (z - backZ) / reach
+        sDirX, sDirZ = (startX - x) / reachS, (startZ - z) / reachS
+        tDirX, tDirZ = (x - backX) / reachT, (z - backZ) / reachT
     end
 
     local geometry = RoadNetwork.makeTurnGeometry({x = x, z = z, sDirX = sDirX, sDirZ = sDirZ, tDirX = tDirX, tDirZ = tDirZ,
         a = 0, lengthS = math.huge, backRoom = math.huge}, profile)
     if geometry ~= nil then
-        geometry.startT, geometry.endT = startT, endT
+        geometry.startX, geometry.startZ, geometry.startT = startX, startZ, startT
+        geometry.endX, geometry.endZ, geometry.endT = backX, backZ, endT
     end
 
     return geometry

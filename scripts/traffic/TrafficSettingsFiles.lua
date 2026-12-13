@@ -47,6 +47,9 @@ function TrafficSettings:loadServerConfig(directory, waypoints)
             else
                 value = getXMLInt(xmlFile, key)
             end
+            if value == nil then
+                value = definition.missing
+            end
             configValues[definition.name] = self:set(definition.name, value)
         end
     end
@@ -86,7 +89,7 @@ function TrafficSettings:writeConfigTemplate(path, waypoints, values)
         return
     end
 
-    setXMLString(xmlFile, root .. ".hinweis", "Server settings of FS25_LivingRoads, they take effect after a restart of the server")
+    setXMLString(xmlFile, root .. ".hinweis", "Server settings of FS25_LivingRoads, they take effect after a restart of the server. With automatik = true the number and size of the combinations follow the map.")
     for _, definition in ipairs(TrafficSettings.DEFINITIONS) do
         if definition.inConfig then
             local key = root .. "." .. definition.name
@@ -143,6 +146,9 @@ function TrafficSettings.readSavegame(savegameDirectory)
                 else
                     saved[definition.name] = getXMLInt(xmlFile, key .. "#" .. definition.name)
                 end
+                if saved[definition.name] == nil then
+                    saved[definition.name] = definition.missing
+                end
             end
         end
     end
@@ -198,11 +204,16 @@ function TrafficSettings:loadFallbackFile(directory)
     for _, definition in ipairs(TrafficSettings.DEFINITIONS) do
         if definition.isSaved and definition.name ~= "debugLog" then
             local key = TrafficSettings.FALLBACK_ROOT .. (definition.fallbackKey or ("." .. definition.name .. "#value"))
+            local value
             if definition.kind == "bool" then
-                self:set(definition.name, getXMLBool(xmlFile, key))
+                value = getXMLBool(xmlFile, key)
             else
-                self:set(definition.name, getXMLInt(xmlFile, key))
+                value = getXMLInt(xmlFile, key)
             end
+            if value == nil then
+                value = definition.missing
+            end
+            self:set(definition.name, value)
         end
     end
 

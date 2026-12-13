@@ -24,6 +24,14 @@ local function getTrafficSystemId()
 end
 
 
+-- whether the map has cars of the game and they are switched on
+function RoadGameTraffic.getIsActive()
+    local missionInfo = g_currentMission.missionInfo
+
+    return getTrafficSystemId() ~= nil and (missionInfo == nil or missionInfo.trafficEnabled ~= false)
+end
+
+
 local function setTrafficPlayer(vehicle, isAdded)
     local trafficSystemId = getTrafficSystemId()
     if trafficSystemId == nil or vehicle.components == nil or vehicle.components[1] == nil then

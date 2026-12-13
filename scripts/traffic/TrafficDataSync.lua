@@ -76,7 +76,7 @@ function TrafficData:applySettingEdit(name, value)
 
     if name == "debugLog" then
         LivingRoads.debug = value
-    elseif name == "trafficTrailerSize" or name == "engeMap" then
+    elseif name == "trafficTrailerSize" or name == "engeMap" or name == "automatik" then
         self.catalog.isBuilt = false
     end
     if not self.isDedicated then
@@ -84,9 +84,23 @@ function TrafficData:applySettingEdit(name, value)
     end
     g_server:broadcastEvent(LivingRoadsSettingsEvent.newSync(self.settings, self.farmId))
     TrafficSettingsPage.onDataChanged()
-    print(string.format("[LivingRoads] Setting %s = %s", name, tostring(value)))
+    print(string.format("[LivingRoads] Setting %s = %s%s", name, tostring(value),
+        self.settings:getIsFromMap(name) and ", in use once automatik is off" or ""))
 
     return value
+end
+
+
+-- server only, what suits the map was found or has changed
+function TrafficData:applyMapValues(values)
+    local settings = self.settings
+    local trailerSize, isNarrow = settings:get("trafficTrailerSize"), settings:get("engeMap")
+    settings.mapValues = values
+    if settings:get("trafficTrailerSize") ~= trailerSize or settings:get("engeMap") ~= isNarrow then
+        self.catalog.isBuilt = false
+    end
+    g_server:broadcastEvent(LivingRoadsSettingsEvent.newSync(self.settings, self.farmId))
+    TrafficSettingsPage.onDataChanged()
 end
 
 
@@ -97,6 +111,7 @@ function TrafficData:onSettingsSynced(settings, farmId)
             self.settings.values[definition.name] = settings.values[definition.name]
         end
     end
+    self.settings.mapValues = settings.mapValues
     TrafficSettingsPage.onDataChanged()
 
     -- the settings come right after the waypoints, the first ones answer the request on joining

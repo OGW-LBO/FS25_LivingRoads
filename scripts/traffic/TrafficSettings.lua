@@ -9,9 +9,12 @@ TrafficSettings.FALLBACK_FILENAME = "NachbarFelderSetting.xml"
 TrafficSettings.FALLBACK_ROOT = "NachbarFelderSetting"
 
 -- isSaved: savegame and NachbarFelderSetting.xml, isSynced: sent to the clients and editable
--- in game, inConfig: read from the server config
+-- in game, inConfig: read from the server config, missing: the value where a file from an older
+-- version does not have the entry yet
 TrafficSettings.DEFINITIONS = {
     {name = "active", kind = "bool", default = true, isSaved = true, isSynced = true, fallbackKey = ".mod#active"},
+    -- older files hold values somebody chose by hand, these stay in use
+    {name = "automatik", kind = "bool", default = true, missing = false, isSaved = true, isSynced = true, inConfig = true},
     {name = "trafficLimit", kind = "int", default = 4, min = 0, max = 12, isSaved = true, isSynced = true, inConfig = true},
     {name = "trafficTrailerSize", kind = "int", default = 2, min = 0, max = 3, isSaved = true, isSynced = true, inConfig = true},
     {name = "engeMap", kind = "bool", default = true, isSaved = true, isSynced = true, inConfig = true},
@@ -48,13 +51,25 @@ function TrafficSettings.new()
         self.definitions[definition.name] = definition
         self.values[definition.name] = definition.default
     end
+    -- what suits the map, see TrafficMapAdvice, nil until it is known
+    self.mapValues = nil
 
     return self
 end
 
 
+-- the value in use: with "automatic" on the one for the map, the own one stays stored
 function TrafficSettings:get(name)
+    if self:getIsFromMap(name) then
+        return self.mapValues[name]
+    end
+
     return self.values[name]
+end
+
+
+function TrafficSettings:getIsFromMap(name)
+    return self.values.automatik and self.mapValues ~= nil and self.mapValues[name] ~= nil
 end
 
 
@@ -100,7 +115,7 @@ end
 
 
 function TrafficSettings:getEffectiveTrafficLimit(hour)
-    local limit = self.values.trafficLimit
+    local limit = self:get("trafficLimit")
     if not self.values.dayRhythm or hour == nil then
         return limit
     end
@@ -126,6 +141,13 @@ function TrafficSettings:writeStream(streamId)
             end
         end
     end
+
+    local mapValues = self.mapValues
+    if streamWriteBool(streamId, mapValues ~= nil) then
+        streamWriteUInt8(streamId, mapValues.trafficLimit)
+        streamWriteUInt8(streamId, mapValues.trafficTrailerSize)
+        streamWriteBool(streamId, mapValues.engeMap)
+    end
 end
 
 
@@ -139,6 +161,15 @@ function TrafficSettings:readStream(streamId)
             end
         end
     end
+
+    self.mapValues = nil
+    if streamReadBool(streamId) then
+        self.mapValues = {
+            trafficLimit = streamReadUInt8(streamId),
+            trafficTrailerSize = streamReadUInt8(streamId),
+            engeMap = streamReadBool(streamId),
+        }
+    end
 end
 
 
@@ -146,7 +177,8 @@ function TrafficSettings:getText(onlySynced)
     local lines = {}
     for _, definition in ipairs(TrafficSettings.DEFINITIONS) do
         if definition.isSynced or not onlySynced then
-            table.insert(lines, string.format("%s = %s", definition.name, tostring(self.values[definition.name])))
+            table.insert(lines, string.format("%s = %s%s", definition.name, tostring(self:get(definition.name)),
+                self:getIsFromMap(definition.name) and " (for this map)" or ""))
         end
     end
 

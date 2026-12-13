@@ -54,6 +54,7 @@ function TrafficData:load()
         self.spawner = TrafficSpawner.new(self.catalog)
         self.pool = TrafficPool.new(self)
         self.scheduler = TrafficScheduler.new(self)
+        self.mapAdvice = TrafficMapAdvice.new(self)
         g_messageCenter:subscribe(MessageType.PERIOD_CHANGED, self.onPeriodChanged, self)
         g_messageCenter:subscribe(MessageType.PLAYER_FARM_CHANGED, self.onPlayerFarmChanged, self)
     end
@@ -200,6 +201,9 @@ end
 
 
 function TrafficData:update(dt)
+    if self.mapAdvice ~= nil then
+        self.mapAdvice:update(dt)
+    end
     -- also on an empty server, the first player should not wait for it
     local catalog = self.catalog
     if catalog ~= nil and not catalog.isWarm and LivingRoads.roadNetwork:getIsReady() then

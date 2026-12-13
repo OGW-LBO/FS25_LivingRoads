@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>OGW</author>
-    <version>2.0.0.58</version>
+    <version>2.0.0.59</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -17,13 +17,14 @@ Die Einstellungen und Wegpunkte findest du im ESC-Menü unter Einstellungen im R
 
 Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server. Ist auf dem Server niemand online, räumt sie ihre Gespanne nach einer Minute ab und schickt sie wieder los, sobald jemand beitritt.
 
-Changelog 2.0.0.58:
+Changelog 2.0.0.59:
 - Die Feldarbeit der Nachbarn ist entfallen, ab 2.0 kümmert sich die Mod nur noch um den Straßenverkehr
 - Neuer Fahrkern auf dem KI-Straßennetz der Karte, mit der echten Fahrphysik der Fahrzeuge
 - Straßen auf Brücken und Straßen darunter werden getrennt behandelt, auch in engen Kehren finden die Gespanne ihren Startplatz
 - Enge Kurven und Wendemanöver werden sauberer gefahren, auch mit Radladern und anderen Knicklenkern
 - Ragt ein stehendes Auto des Spiels etwas in die Spur, fahren die Nachbarn langsam rechts daran vorbei, wenn der Platz reicht
 - Der Motorklang stottert nicht mehr, wenn im Spiel der automatische Motorstart eingeschaltet ist
+- Neue Einstellung „Automatisch“: Die Mod misst das Straßennetz der Karte und wählt Anzahl und Größe der Gespanne passend dazu. Eigene Werte aus bestehenden Spielständen bleiben in Kraft, bis du sie einschaltest
 - Begegnungen: nach rechts ausweichen, an breiteren Stellen warten, auf engen Straßen zurücksetzen
 - Begegnungen zu dritt und zu viert: Wer vorbeifährt, wartet, bis der Weg an allen vorbei frei ist. Wendet jemand an einer Kreuzung, bleiben die anderen davor stehen
 - An Kreuzungen haben die Autos des Spiels Vorfahrt, bei Dauerverkehr lassen sie den Nachbarn nach einer Weile durch
@@ -43,13 +44,14 @@ Settings and waypoints are in the ESC menu under Settings, tab "Living Roads", o
 
 The mod works in single player, multiplayer and on dedicated servers. When nobody is online, it clears its combinations after a minute and sends them out again as soon as someone joins.
 
-Changelog 2.0.0.58:
+Changelog 2.0.0.59:
 - The neighbours no longer work the fields, from 2.0 on the mod is all about road traffic
 - New driving core on the map's AI road network, with the real physics of the vehicles
 - Roads on bridges and the roads below them are kept apart, and combinations find their starting place in tight bends as well
 - Tight bends and turning manoeuvres are driven more cleanly, also with wheel loaders and other articulated vehicles
 - Where a standing car of the game sticks out into the lane, the neighbours pass it slowly on the right if there is enough room
 - The engine sound no longer stutters when the automatic motor start of the game is switched on
+- New setting Automatic: the mod measures the road network of the map and picks the number and size of the combinations to suit it. Your own values from existing savegames stay in use until you switch it on
 - Encounters: moving over to the right, waiting at wider spots, backing up on narrow roads
 - Encounters of three or four: the one passing waits until the way past all of them is clear. While somebody turns at a junction, the others stop before it
 - The cars of the game have the right of way at junctions, in endless traffic they let the neighbour through after a while
@@ -69,13 +71,14 @@ Les réglages et les points de passage se trouvent dans le menu ÉCHAP, sous Par
 
 Le mod fonctionne en solo, en multijoueur et sur serveur dédié. Quand personne n'est connecté, il retire ses attelages au bout d'une minute et les renvoie dès que quelqu'un se connecte.
 
-Changelog 2.0.0.58:
+Changelog 2.0.0.59:
 - Les voisins ne travaillent plus les champs, à partir de la 2.0 le mod se consacre entièrement au trafic routier
 - Nouveau moteur de conduite sur le réseau routier IA de la carte, avec la vraie physique des véhicules
 - Les routes sur les ponts et celles qui passent dessous sont séparées, et les attelages trouvent leur point de départ même dans les virages serrés
 - Les virages serrés et les demi-tours sont mieux négociés, y compris avec les chargeuses et autres véhicules articulés
 - Quand une voiture du jeu arrêtée dépasse un peu sur la voie, les voisins la dépassent lentement par la droite si la place suffit
 - Le son du moteur ne saccade plus quand le démarrage automatique du moteur est activé dans le jeu
+- Nouveau réglage Automatique : le mod mesure le réseau routier de la carte et choisit le nombre et la taille des attelages en conséquence. Tes propres valeurs des sauvegardes existantes restent en vigueur tant que tu ne l'actives pas
 - Croisements : se serrer à droite, attendre à un endroit plus large, reculer sur les routes étroites
 - Croisements à trois ou quatre : celui qui passe attend que la voie soit libre devant tous les autres. Si quelqu'un fait demi-tour à un carrefour, les autres s'arrêtent avant
 - Aux carrefours, les voitures du jeu ont la priorité ; si le trafic ne s'arrête pas, elles finissent par laisser passer le voisin
@@ -292,6 +295,21 @@ github.com/OGW-LBO/FS25_LivingRoads
             <en>Switches the neighbours' traffic on or off. Off = no new combinations, the ones on the road disappear as soon as nobody sees them.</en>
             <de>Schaltet den Verkehr der Nachbarn ein oder aus. Aus = keine neuen Gespanne, die unterwegs verschwinden, sobald sie niemand sieht.</de>
             <fr>Active ou désactive la circulation des voisins. Désactivé = plus de nouveaux attelages, ceux en route disparaissent dès que personne ne les voit.</fr>
+        </text>
+        <text name="NF_automatik_short">
+            <en>Automatic</en>
+            <de>Automatisch</de>
+            <fr>Automatique</fr>
+        </text>
+        <text name="NF_automatik_long">
+            <en>Sets the number and size of the combinations to suit the map: by the length and width of its roads, tight bends and blocked junctions. With the traffic of the game switched on, fewer neighbours drive. Off = your own values below apply.</en>
+            <de>Stellt Anzahl und Größe der Gespanne passend zur Karte ein: nach Länge und Breite der Straßen, engen Kurven und blockierten Kreuzungen. Ist der Verkehr des Spiels eingeschaltet, fahren weniger Nachbarn. Aus = es gelten deine eigenen Werte darunter.</de>
+            <fr>Règle le nombre et la taille des attelages selon la carte : longueur et largeur des routes, virages serrés et carrefours bloqués. Si la circulation du jeu est activée, moins de voisins roulent. Désactivé = tes propres valeurs ci-dessous s'appliquent.</fr>
+        </text>
+        <text name="NF_automatik_map">
+            <en>For this map: %d vehicles, implements &amp; trailers '%s'.</en>
+            <de>Für diese Karte: %d Fahrzeuge, Geräte &amp; Anhänger „%s“.</de>
+            <fr>Pour cette carte : %d véhicules, outils et remorques « %s ».</fr>
         </text>
         <text name="NF_trafficLimit_short">
             <en>Vehicles at the same time</en>
@@ -594,9 +612,9 @@ github.com/OGW-LBO/FS25_LivingRoads
             <fr>Réglages</fr>
         </text>
         <text name="NF_help_settings_text1">
-            <en>The traffic settings sit at the top of the same tab. They apply to all players, only admins can change them. Traffic active switches the neighbours on or off, Vehicles at the same time sets how many can be out at most (0 to 12).</en>
-            <de>Im selben Reiter stehen oben die Einstellungen für den Verkehr. Sie gelten für alle Spieler, ändern dürfen sie nur Admins. „Verkehr aktiv“ schaltet die Nachbarn ein oder aus, „Fahrzeuge gleichzeitig“ legt fest, wie viele höchstens unterwegs sind (0 bis 12).</de>
-            <fr>Les réglages de la circulation se trouvent en haut du même onglet. Ils valent pour tous les joueurs, seuls les admins peuvent les modifier. Circulation active allume ou éteint les voisins, Véhicules simultanés fixe combien roulent au plus en même temps (0 à 12).</fr>
+            <en>The traffic settings sit at the top of the same tab. They apply to all players, only admins can change them. Traffic active switches the neighbours on or off, Vehicles at the same time sets how many can be out at most (0 to 12). With Automatic on, the mod picks the number and size of the combinations to suit the map; the rows for them are then locked and show the values in use.</en>
+            <de>Im selben Reiter stehen oben die Einstellungen für den Verkehr. Sie gelten für alle Spieler, ändern dürfen sie nur Admins. „Verkehr aktiv“ schaltet die Nachbarn ein oder aus, „Fahrzeuge gleichzeitig“ legt fest, wie viele höchstens unterwegs sind (0 bis 12). Steht „Automatisch“ auf an, wählt die Mod Anzahl und Größe der Gespanne passend zur Karte; die Zeilen dafür sind dann gesperrt und zeigen die benutzten Werte.</de>
+            <fr>Les réglages de la circulation se trouvent en haut du même onglet. Ils valent pour tous les joueurs, seuls les admins peuvent les modifier. Circulation active allume ou éteint les voisins, Véhicules simultanés fixe combien roulent au plus en même temps (0 à 12). Avec Automatique, le mod choisit le nombre et la taille des attelages selon la carte ; ces lignes sont alors verrouillées et montrent les valeurs utilisées.</fr>
         </text>
         <text name="NF_help_settings_text2">
             <en>Implements and trailers limits what the tractors pull: off, small, medium or everything. Narrow map leaves out the large tractors and allows medium trailers at most. With Park at waypoints the neighbours stop at your points, without it they just drive through. The debug log writes a lot into the log.txt for tracking down problems.</en>

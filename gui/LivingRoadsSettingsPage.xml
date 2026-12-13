@@ -19,6 +19,12 @@
                     <Text profile="fs25_settingsMultiTextOptionTitle" />
                 </Bitmap>
                 <Bitmap profile="fs25_multiTextOptionContainer">
+                    <BinaryOption profile="fs25_settingsBinaryOption" id="lr_automatik">
+                        <Text profile="fs25_multiTextOptionTooltip" name="ignore" />
+                    </BinaryOption>
+                    <Text profile="fs25_settingsMultiTextOptionTitle" />
+                </Bitmap>
+                <Bitmap profile="fs25_multiTextOptionContainer">
                     <MultiTextOption profile="fs25_settingsMultiTextOption" id="lr_trafficLimit">
                         <Text profile="fs25_multiTextOptionTooltip" name="ignore" />
                     </MultiTextOption>
