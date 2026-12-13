@@ -129,6 +129,7 @@ function RoadDriver:startDriving()
     self.pathIndex, self.pathS = RoadNetwork.projectOnPath(path, x, z, 1, RoadDriver.SEARCH_WINDOW, leg.first, leg.last, headingX, headingZ)
     self.scanner = RoadObstacleScanner.new(vehicle, self.profile)
     self.junctionYield = RoadJunctionYield.new(vehicle, self.profile)
+    self.lightStop = RoadLightStop.new(self)
     self.lights = RoadLights.new(vehicle)
     self.encounter = RoadEncounter.new(self)
     self.recovery = RoadRecovery.new(self)
@@ -354,8 +355,15 @@ function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg, pass)
     -- looked at from where the vehicle really is, it may lag behind the line it was given
     local obstacle = self.scanner:update(dt, path, s, scanRange, lead, path.s[leg.last] + lead, math.min(pass.offset, self.deviation), pass.ignore,
         pass.targetOffset)
-    -- at a junction the cars of the game go first, and nothing may stand beside the front
-    local yieldS, isFlankBlocked = self.junctionYield:update(dt, path, s, lead, self.vehicle:getLastSpeed() / 3.6, leg.isForward, self.scanner)
+    -- at a junction the cars of the game go first, and nothing may stand beside the front; what
+    -- lies behind a red light is looked at once it is green
+    local speed = self.vehicle:getLastSpeed() / 3.6
+    local lightS = self.lightStop:update(dt, path, s, lead, speed, leg.isForward)
+    local holdS = lightS ~= nil and lightS + lead or nil
+    local yieldS, isFlankBlocked = self.junctionYield:update(dt, path, s, lead, speed, leg.isForward, self.scanner, holdS)
+    if lightS ~= nil then
+        yieldS = math.min(yieldS or lightS, lightS)
+    end
     if yieldS ~= nil then
         limit = math.min(limit, math.sqrt(2 * deceleration * math.max(0, yieldS - s)))
         self.progressTime = g_time
@@ -393,12 +401,12 @@ function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg, pass)
     self.gameTraffic:update(path, s, index, lead, pass.offset or 0, yieldS ~= nil or isWaiting, self.junctionYield.commitS)
     self.gameTraffic:askForWay(self.junctionYield.asks)
 
-    local speed = limit * 3.6
-    if speed < 1.5 then
+    local maxSpeed = limit * 3.6
+    if maxSpeed < 1.5 then
         return RoadDriver.STOP_SPEED
     end
 
-    return speed
+    return maxSpeed
 end
 
 

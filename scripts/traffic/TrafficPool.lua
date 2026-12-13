@@ -346,14 +346,16 @@ function TrafficPool:getIsTipped(rig)
 end
 
 
+-- waiting for a red light does not count
 function TrafficPool:getIsStuck(rig)
     local pathS = rig.driver.pathS or 0
+    local closedTime = rig.driver.lightStop ~= nil and rig.driver.lightStop.closedTime or 0
     if rig.movedTime == nil or pathS > rig.bestPathS + TrafficPool.STUCK_DISTANCE then
-        rig.bestPathS, rig.movedTime = pathS, g_time
+        rig.bestPathS, rig.movedTime, rig.closedTime = pathS, g_time, closedTime
         return false
     end
 
-    return g_time - rig.movedTime > TrafficPool.STUCK_TIME
+    return g_time - rig.movedTime - (closedTime - rig.closedTime) > TrafficPool.STUCK_TIME
 end
 
 

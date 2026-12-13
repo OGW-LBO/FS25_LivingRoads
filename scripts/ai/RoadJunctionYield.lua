@@ -107,9 +107,10 @@ function RoadJunctionYield:setJunction(junction)
 end
 
 
--- lead is the distance from the path position to the front. Returns the path position to stop
--- at, or nil, and whether something stands beside the front.
-function RoadJunctionYield:update(dt, path, s, lead, speed, isForward, scanner)
+-- lead is the distance from the path position to the front, holdS where the front stops for a
+-- traffic light. Returns the path position to stop at, or nil, and whether something stands
+-- beside the front.
+function RoadJunctionYield:update(dt, path, s, lead, speed, isForward, scanner, holdS)
     self.timer = self.timer - dt
     if self.timer > 0 then
         return self.stopS, self.isFlankBlocked
@@ -127,6 +128,13 @@ function RoadJunctionYield:update(dt, path, s, lead, speed, isForward, scanner)
     local ahead, inside = findJunctions(path, frontS)
     if inside ~= nil then
         self.isFlankBlocked = self:getIsFlankBlocked(scanner)
+    end
+    -- the wait for the cars starts anew once the light is green
+    if holdS ~= nil and ahead ~= nil and (ahead.commitS or ahead.startS + RoadJunctionYield.COMMIT) > holdS then
+        if ahead == self.junction then
+            self:setJunction(nil)
+        end
+        ahead = nil
     end
     -- across, the cars may go on
     if self.asks ~= nil and frontS > self.askEndS then

@@ -57,7 +57,8 @@ end
 function RoadCarPass:getIsCarStanding(leg)
     local driver = self.driver
     local scanner = driver.scanner
-    if not leg.isForward or not driver.isWaiting or scanner.hitKind ~= RoadObstacleScanner.HIT_TRAFFIC then
+    -- a car before a red light waits for the light
+    if not leg.isForward or not driver.isWaiting or scanner.hitKind ~= RoadObstacleScanner.HIT_TRAFFIC or driver.lightStop.isQueueing then
         self.since = nil
         return false
     end

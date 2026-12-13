@@ -22,14 +22,21 @@ function RoadDeadlock.new(driver)
     self.tries = 0
     self.triedS = nil
     self.standingSince = nil
+    self.closedTime = 0
     self.isBacking = false
 
     return self
 end
 
 
+-- waiting for a red light does not count
 function RoadDeadlock:getIsStanding()
-    return self.standingSince ~= nil and g_time - self.standingSince > RoadDeadlock.STANDING_TIME
+    if self.standingSince == nil then
+        return false
+    end
+    local closedTime = self.driver.lightStop.closedTime - self.closedTime
+
+    return g_time - self.standingSince - closedTime > RoadDeadlock.STANDING_TIME
 end
 
 
@@ -62,6 +69,7 @@ function RoadDeadlock:update(s, leg, speed)
         self.standingSince = nil
     elseif self.standingSince == nil then
         self.standingSince = g_time
+        self.closedTime = driver.lightStop.closedTime
     end
     if self.isBacking then
         self.isBacking = driver.recovery:getIsBacking()
