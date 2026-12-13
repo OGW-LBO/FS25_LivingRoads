@@ -128,6 +128,7 @@ function RoadDriver:startDriving()
     self.lights = RoadLights.new(vehicle)
     self.encounter = RoadEncounter.new(self)
     self.recovery = RoadRecovery.new(self)
+    self.standoff = RoadStandoff.new(self)
     self.noEncounter = {offset = 0}
     self.isWaiting = false
     self.isOnPath = false
@@ -220,7 +221,10 @@ function RoadDriver:updateDriving(dt)
     if self.encounter.role ~= nil and self.encounter.role ~= RoadEncounter.ROLE_BLOCKED then
         self.progressTime = g_time
     end
+    self.standoff:update(s, leg)
     if self.recovery:update(dt, s, leg, speed) then
+        self.gameTraffic:update(path, s, index, self.profile.front, 0, true)
+        self.gameTraffic:askForWay(nil)
         return
     end
     if pass.backS ~= nil then
@@ -405,7 +409,8 @@ function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg, pass)
     self.isWaiting = isWaiting
     -- standing for whatever reason the point ahead stays at the front, a car of the game that
     -- braked for it could wait for us for ever
-    self.gameTraffic:update(path, s, index, lead, pass.offset or 0, yieldS ~= nil or isWaiting)
+    self.gameTraffic:update(path, s, index, lead, pass.offset or 0, yieldS ~= nil or isWaiting, self.junctionYield.commitS)
+    self.gameTraffic:askForWay(self.junctionYield.asks)
 
     local speed = limit * 3.6
     if speed < 1.5 then

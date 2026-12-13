@@ -3,6 +3,7 @@
 -- up its vehicles and a point that runs ahead of its front along the path, so the cars stop
 -- where the combination is about to be and not only short of its middle. While the
 -- combination gives way at a junction the point stays at its front, so the cars drive through.
+-- After a long wait it asks for the way with a point of its own on every lane it has to cross.
 -- Server only.
 RoadGameTraffic = {}
 local RoadGameTraffic_mt = Class(RoadGameTraffic)
@@ -59,6 +60,7 @@ function RoadGameTraffic.new(vehicle)
 
     self.vehicle = vehicle
     self.isSignedUp = false
+    self.askNodes = {}
 
     return self
 end
@@ -94,6 +96,7 @@ end
 
 
 function RoadGameTraffic:delete(isVehicleGone)
+    self:askForWay(nil)
     if self.isSignedUp then
         self:signOff(isVehicleGone)
     end
@@ -104,9 +107,37 @@ function RoadGameTraffic:delete(isVehicleGone)
 end
 
 
+-- points the cars are to stop before, one per lane, or nil to let them go on
+function RoadGameTraffic:askForWay(points)
+    local trafficSystemId = getTrafficSystemId()
+    if trafficSystemId == nil then
+        return
+    end
+
+    for key, node in pairs(self.askNodes) do
+        if points == nil or points[key] == nil then
+            removeTrafficSystemPlayer(trafficSystemId, node)
+            delete(node)
+            self.askNodes[key] = nil
+        end
+    end
+    for key, point in pairs(points or {}) do
+        local node = self.askNodes[key]
+        if node == nil then
+            node = createTransformGroup("livingRoadsTrafficAsk")
+            link(getRootNode(), node)
+            setWorldTranslation(node, point.x, point.y, point.z)
+            addTrafficSystemPlayer(trafficSystemId, node)
+            self.askNodes[key] = node
+        end
+    end
+end
+
+
 -- s is the path position of the vehicle, lead the distance to its leading end and index the
--- path point near s
-function RoadGameTraffic:update(path, s, index, lead, sideOffset, isGivingWay)
+-- path point near s. The point does not run ahead beyond maxS, the other lane of a junction
+-- the front has not reached yet: a car would stop for it right on our way.
+function RoadGameTraffic:update(path, s, index, lead, sideOffset, isGivingWay, maxS)
     if self.leadNode == nil then
         return
     end
@@ -116,6 +147,8 @@ function RoadGameTraffic:update(path, s, index, lead, sideOffset, isGivingWay)
         local speed = self.vehicle:getLastSpeed() / 3.6
         ahead = math.clamp(speed * RoadGameTraffic.LEAD_TIME, RoadGameTraffic.LEAD_MIN, RoadGameTraffic.LEAD_MAX)
     end
-    local x, y, z, dirX, dirZ = RoadNetwork.getPathPoint(path, math.min(s + lead + ahead, path.length), index)
+    local frontS = s + lead
+    local pointS = math.min(frontS + ahead, math.max(frontS, maxS or path.length), path.length)
+    local x, y, z, dirX, dirZ = RoadNetwork.getPathPoint(path, pointS, index)
     setWorldTranslation(self.leadNode, x - dirZ * sideOffset, y, z + dirX * sideOffset)
 end

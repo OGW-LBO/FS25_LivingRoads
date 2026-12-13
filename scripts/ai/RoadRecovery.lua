@@ -39,12 +39,23 @@ function RoadRecovery:getIsFree(s)
 end
 
 
--- how far it can back up, never beyond the start of the leg
-function RoadRecovery:getFreeDistance(s, leg)
+function RoadRecovery:getIsBacking()
+    return self.backS ~= nil
+end
+
+
+function RoadRecovery:startBacking(s, distance)
+    self.backS = s - distance
+    self.backTime = g_time
+end
+
+
+-- how far of the wanted distance it can back up, never beyond the start of the leg
+function RoadRecovery:getFreeDistance(s, leg, wanted)
     local driver = self.driver
     local step = RoadYield.STATION_STEP
     local rearS = s + driver.profile.back
-    local reach = math.min(RoadRecovery.BACK_DISTANCE + RoadRecovery.SAFETY_DISTANCE, rearS - driver.path.s[leg.first])
+    local reach = math.min(wanted + RoadRecovery.SAFETY_DISTANCE, rearS - driver.path.s[leg.first])
     local free = 0
     while free < reach do
         if not self:getIsFree(rearS - free - step * 0.5) then
@@ -82,14 +93,13 @@ function RoadRecovery:update(dt, s, leg, speed)
     end
 
     self.checkTime = g_time + RoadRecovery.CHECK_INTERVAL
-    local distance = self:getFreeDistance(s, leg)
+    local distance = self:getFreeDistance(s, leg, RoadRecovery.BACK_DISTANCE)
     if distance < RoadRecovery.MIN_DISTANCE then
         return false
     end
 
     self.triedS = s
-    self.backS = s - distance
-    self.backTime = g_time
+    self:startBacking(s, distance)
     local vehicle = self.driver.vehicle
     local x, _, z = getWorldTranslation(vehicle:getAIRootNode())
     print(string.format("[LivingRoads] %s got caught at %.0f %.0f, backs up %.1f m for another try", vehicle:getName(), x, z, distance))
