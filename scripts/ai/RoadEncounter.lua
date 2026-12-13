@@ -495,6 +495,9 @@ function RoadEncounter:setRole(role, vehicle, offset, spotS)
     self.roleOffset = offset
     self.stopS = role == RoadEncounter.ROLE_WAIT and spotS or nil
     self.backS = role == RoadEncounter.ROLE_BACK and spotS or nil
+    -- where it was stopped belongs to the place it waited at before
+    self.nearTime = 0
+    self.haltS = nil
 
     if isNew and LivingRoads.debug then
         self:printRole(spotS)
