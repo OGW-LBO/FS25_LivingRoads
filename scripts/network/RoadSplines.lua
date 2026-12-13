@@ -7,6 +7,8 @@ RoadNetwork.JOIN_SEGMENT_DISTANCE = 10
 RoadNetwork.GAP_DISTANCE = 30
 RoadNetwork.GAP_DOT = 0.95
 RoadNetwork.JOIN_MIN_REST = 5
+-- a road on a bridge is not joined to the one below, a gap in a steep road still is
+RoadNetwork.JOIN_MAX_SLOPE = 0.25
 RoadNetwork.OPPOSITE_DOT = -0.3
 -- a join turning more than 45 degrees is a corner, its line is fitted like a bridged junction
 RoadNetwork.JOIN_MAX_TURN_DOT = math.cos(math.rad(45))
@@ -155,6 +157,11 @@ function RoadNetwork:addCornerJoin(from, to, cost, kind, laneStart, footX, footZ
 end
 
 
+local function getIsSameLevel(y0, y1, distance)
+    return math.abs(y1 - y0) <= math.max(RoadNetwork.JUNCTION_HEIGHT, distance * RoadNetwork.JOIN_MAX_SLOPE)
+end
+
+
 -- AI splines are one-way lanes. Two splines are joined where one runs into the other,
 -- either at a node or anywhere along a segment. Junctions rarely sit exactly on a node,
 -- so testing segments keeps the join distance small and parallel roads stay apart.
@@ -182,7 +189,7 @@ function RoadNetwork:joinSplineNode(i, joinDistance)
 
             -- joining a lane at its very end leaves nothing to drive on it, chained with
             -- the next join that is a hairpin on the spot instead of a turn
-            if (distance <= joinDistance or isGap) and b.nextNode ~= nil
+            if (distance <= joinDistance or isGap) and b.nextNode ~= nil and getIsSameLevel(a.y, b.y, distance)
                 and getIsJoinForward(a.dirX, a.dirZ, a.x, a.z, b.x, b.z, b.dirX, b.dirZ) then
                 local cost = distance + RoadNetwork.JOIN_COST + getTurnCost(a.dirX, a.dirZ, a.x, a.z, b.x, b.z, b.dirX, b.dirZ)
                 if a.dirX * b.dirX + a.dirZ * b.dirZ < RoadNetwork.JOIN_MAX_TURN_DOT and (a.nextNode == nil or b.prevNode == nil) then
@@ -203,7 +210,7 @@ function RoadNetwork:joinSplineNode(i, joinDistance)
                 -- there, at a bend that is the opposite lane and the join a hairpin on the spot
                 local isHairpin = rest < RoadNetwork.JOIN_SEGMENT_DISTANCE and a.dirX * c.dirX + a.dirZ * c.dirZ <= RoadNetwork.OPPOSITE_DOT
                 if segmentDistance <= RoadNetwork.JOIN_SEGMENT_DISTANCE and (c.nextNode ~= nil or rest >= RoadNetwork.JOIN_MIN_REST)
-                    and segmentLength > 0.01 and not isHairpin
+                    and segmentLength > 0.01 and not isHairpin and getIsSameLevel(a.y, b.y + (c.y - b.y) * f, segmentDistance)
                     and getIsJoinForward(a.dirX, a.dirZ, a.x, a.z, footX, footZ, (c.x - b.x) / segmentLength, (c.z - b.z) / segmentLength) then
                     local cost = segmentDistance + rest + RoadNetwork.JOIN_COST
                         + getTurnCost(a.dirX, a.dirZ, a.x, a.z, footX, footZ, (c.x - b.x) / segmentLength, (c.z - b.z) / segmentLength)

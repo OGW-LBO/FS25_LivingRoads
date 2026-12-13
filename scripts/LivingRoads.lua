@@ -11,6 +11,7 @@ source(modDirectory .. "scripts/network/RoadDetour.lua")
 source(modDirectory .. "scripts/network/RoadSweep.lua")
 source(modDirectory .. "scripts/network/RoadJunctionFit.lua")
 source(modDirectory .. "scripts/network/RoadTurns.lua")
+source(modDirectory .. "scripts/network/RoadStart.lua")
 source(modDirectory .. "scripts/network/RoadRouting.lua")
 source(modDirectory .. "scripts/network/RoadPath.lua")
 source(modDirectory .. "scripts/network/RoadNetworkDump.lua")
@@ -198,10 +199,10 @@ function LivingRoads:startDriveSearch(vehicle, x, z, ignoreProfile, connection)
     local profile = RoadVehicleProfile.new(vehicle)
     self.lastDriveVehicle = vehicle
     local node = vehicle:getAIRootNode()
-    local vx, _, vz = getWorldTranslation(node)
+    local vx, vy, vz = getWorldTranslation(node)
     local dirX, _, dirZ = localDirectionToWorld(node, 0, 0, 1)
 
-    local job, reason = self.roadNetwork:startPathSearch(vx, vz, dirX, dirZ, x, z, profile, ignoreProfile)
+    local job, reason = self.roadNetwork:startPathSearch(vx, vz, dirX, dirZ, x, z, profile, ignoreProfile, vy)
     if job == nil then
         return nil, string.format("No route for %s (%s): %s", vehicle:getName(), profile:toString(), reason)
     end

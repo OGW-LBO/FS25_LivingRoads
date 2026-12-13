@@ -1,7 +1,5 @@
--- Start, target and route search over the road network.
+-- Target and route search over the road network.
 
-RoadNetwork.START_DISTANCE = 20
-RoadNetwork.START_DOT = 0.8
 RoadNetwork.TARGET_DISTANCE = 60
 -- every node this close to the target counts as arriving there, so a junction line that joins
 -- the road a little beyond the nearest node does not send the vehicle round a long loop
@@ -24,49 +22,6 @@ function RoadNetwork:getNearestNode(x, z, maxDistance)
     end)
 
     return bestIndex, bestDistance
-end
-
-
--- The path starts beside the vehicle on the segment it is facing, not at the nearest node:
--- at a fork that node may well belong to the branching road.
-function RoadNetwork:getStartSegment(x, z, dirX, dirZ)
-    local nodes = self.nodes
-    local bestIndex, bestDistance, bestF = nil, RoadNetwork.START_DISTANCE, 0
-
-    self:forEachNodeNear(x, z, RoadNetwork.START_DISTANCE + self.spacing, function(index, a)
-        if a.nextNode == nil then
-            return
-        end
-
-        local b = nodes[a.nextNode]
-        local sx, sz = b.x - a.x, b.z - a.z
-        local length = MathUtil.vector2Length(sx, sz)
-        if length < 0.01 or (sx * dirX + sz * dirZ) / length < RoadNetwork.START_DOT then
-            return
-        end
-
-        local distance, f = RoadNetwork.getDistanceToSegment(x, z, a.x, a.z, b.x, b.z)
-        if distance < bestDistance then
-            bestIndex, bestDistance, bestF = index, distance, f
-        end
-    end)
-
-    return bestIndex, bestF, bestDistance
-end
-
-
--- why no lane was found to start on: the nearest one, how far and in which direction
-function RoadNetwork:getNoStartText(x, z, dirX, dirZ)
-    local text = string.format("no road ahead of the vehicle at %.0f %.0f", x, z)
-    local index, distance = self:getNearestNode(x, z, RoadNetwork.START_DISTANCE * 5)
-    if index == nil then
-        return text .. ", no lane within 100 m"
-    end
-
-    local node = self.nodes[index]
-    local angle = math.deg(math.acos(math.clamp(node.dirX * dirX + node.dirZ * dirZ, -1, 1)))
-    return string.format("%s, nearest lane %.0f m away at %.0f %.0f, %.0f degrees off the heading%s", text, distance, node.x, node.z, angle,
-        node.nextNode == nil and ", it ends there" or "")
 end
 
 
@@ -318,12 +273,12 @@ end
 
 -- a path search from a position to a target: start it, then carry it on frame by frame. It
 -- returns nil and the reason when there is nothing to search.
-function RoadNetwork:startPathSearch(startX, startZ, dirX, dirZ, targetX, targetZ, profile, ignoreProfile)
+function RoadNetwork:startPathSearch(startX, startZ, dirX, dirZ, targetX, targetZ, profile, ignoreProfile, startY)
     if not self:getIsReady() then
         return nil, "no road network"
     end
 
-    local segmentIndex, f, startDistance = self:getStartSegment(startX, startZ, dirX, dirZ)
+    local segmentIndex, f, startDistance = self:getStartSegment(startX, startZ, dirX, dirZ, startY)
     if segmentIndex == nil then
         return nil, self:getNoStartText(startX, startZ, dirX, dirZ)
     end
@@ -331,13 +286,8 @@ function RoadNetwork:startPathSearch(startX, startZ, dirX, dirZ, targetX, target
     local a = self.nodes[segmentIndex]
     local fromIndex = a.nextNode
     local b = self.nodes[fromIndex]
-    local start = {
-        spline = a.spline,
-        t = a.t + (b.t - a.t) * f,
-        x = a.x + (b.x - a.x) * f,
-        y = a.y + (b.y - a.y) * f,
-        z = a.z + (b.z - a.z) * f
-    }
+    local start = {spline = a.spline, t = a.t + (b.t - a.t) * f}
+    start.x, start.y, start.z = getSplinePosition(start.spline, start.t)
 
     local arrivals = self:getArrivals(targetX, targetZ)
     if arrivals == nil then

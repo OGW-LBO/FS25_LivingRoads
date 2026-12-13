@@ -230,7 +230,7 @@ function TrafficSpawnPlaces:getRoadPlace(network, index)
     end
 
     -- the drive has to start on the main network, as the routing will see it from there
-    local segmentIndex = network:getStartSegment(node.x, node.z, outX, outZ)
+    local segmentIndex = network:getStartSegment(node.x, node.z, outX, outZ, node.y)
     if segmentIndex == nil or not network.mainNetwork[segmentIndex] or not network.mainNetwork[nodes[segmentIndex].nextNode] then
         return nil
     end
