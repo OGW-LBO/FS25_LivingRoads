@@ -275,7 +275,8 @@ end
 
 -- the first place between fromS and toS where the whole combination can stand far enough to
 -- the right that the other one gets past, with a few metres before it to move over; the front
--- of the vehicle at the returned position. Both together have to make up separation.
+-- of the vehicle at the returned position. Both together have to make up separation. A place
+-- inside a junction is only taken if there is no other.
 function RoadYield:findSpot(fromS, toS, separation, isBackwards)
     local profile = self.driver.profile
     local runUp = self:getRunUp()
@@ -284,6 +285,7 @@ function RoadYield:findSpot(fromS, toS, separation, isBackwards)
     local stationsBack = math.ceil((profile.length + runUp) / step)
     local stationsAhead = math.ceil(RoadYield.SPOT_MARGIN / step)
 
+    local junctionS, junctionShift
     local first, last, direction = 1, #stations, 1
     if isBackwards then
         first, last, direction = #stations, 1, -1
@@ -306,12 +308,31 @@ function RoadYield:findSpot(fromS, toS, separation, isBackwards)
                 end
                 -- no further onto the verge than needed, the one passing moves over a bit as well
                 local share = math.clamp(otherVerge, 0, RoadEncounter.PASS_SHARE)
-                return station.s, math.clamp(separation - share, 0, math.max(0, verge))
+                local shift = math.clamp(separation - share, 0, math.max(0, verge))
+                if not self:getIsInJunction(station.s) then
+                    return station.s, shift
+                end
+                if junctionS == nil then
+                    junctionS, junctionShift = station.s, shift
+                end
             end
         end
     end
 
-    return nil
+    return junctionS, junctionShift
+end
+
+
+-- whether the combination would stand in a junction with its front there
+function RoadYield:getIsInJunction(s)
+    local profile = self.driver.profile
+    for _, junction in ipairs(self.driver.path.junctions or {}) do
+        if s + profile.front > junction.startS and s + profile.front - profile.length < junction.endS then
+            return true
+        end
+    end
+
+    return false
 end
 
 
