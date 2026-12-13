@@ -9,9 +9,9 @@ RoadSweep.SIDE_STEP = 1
 RoadSweep.RUN_IN = 2
 RoadSweep.LOOK_AHEAD_MIN = 5
 RoadSweep.LOOK_AHEAD_MAX = 20
-RoadSweep.LOOK_AHEAD_TIME = 1.0
-RoadSweep.LOOK_AHEAD_CURVE_MIN = 3
-RoadSweep.LOOK_AHEAD_CURVE_FACTOR = 0.6
+RoadSweep.LOOK_AHEAD_TIME = 0.8
+RoadSweep.LOOK_AHEAD_CURVE_MIN = 3.5
+RoadSweep.LOOK_AHEAD_CURVE_FACTOR = 0.3
 -- ground is read in cells of one metre, an edge lies anywhere within the cell
 RoadSweep.CELL_TOLERANCE = 0.5
 

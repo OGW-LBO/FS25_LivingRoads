@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>OGW</author>
-    <version>2.0.0.57</version>
+    <version>2.0.0.58</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -17,10 +17,13 @@ Die Einstellungen und Wegpunkte findest du im ESC-Menü unter Einstellungen im R
 
 Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server. Ist auf dem Server niemand online, räumt sie ihre Gespanne nach einer Minute ab und schickt sie wieder los, sobald jemand beitritt.
 
-Changelog 2.0.0.57:
+Changelog 2.0.0.58:
 - Die Feldarbeit der Nachbarn ist entfallen, ab 2.0 kümmert sich die Mod nur noch um den Straßenverkehr
 - Neuer Fahrkern auf dem KI-Straßennetz der Karte, mit der echten Fahrphysik der Fahrzeuge
 - Straßen auf Brücken und Straßen darunter werden getrennt behandelt, auch in engen Kehren finden die Gespanne ihren Startplatz
+- Enge Kurven und Wendemanöver werden sauberer gefahren, auch mit Radladern und anderen Knicklenkern
+- Ragt ein stehendes Auto des Spiels etwas in die Spur, fahren die Nachbarn langsam rechts daran vorbei, wenn der Platz reicht
+- Der Motorklang stottert nicht mehr, wenn im Spiel der automatische Motorstart eingeschaltet ist
 - Begegnungen: nach rechts ausweichen, an breiteren Stellen warten, auf engen Straßen zurücksetzen
 - Begegnungen zu dritt und zu viert: Wer vorbeifährt, wartet, bis der Weg an allen vorbei frei ist. Wendet jemand an einer Kreuzung, bleiben die anderen davor stehen
 - An Kreuzungen haben die Autos des Spiels Vorfahrt, bei Dauerverkehr lassen sie den Nachbarn nach einer Weile durch
@@ -40,10 +43,13 @@ Settings and waypoints are in the ESC menu under Settings, tab "Living Roads", o
 
 The mod works in single player, multiplayer and on dedicated servers. When nobody is online, it clears its combinations after a minute and sends them out again as soon as someone joins.
 
-Changelog 2.0.0.57:
+Changelog 2.0.0.58:
 - The neighbours no longer work the fields, from 2.0 on the mod is all about road traffic
 - New driving core on the map's AI road network, with the real physics of the vehicles
 - Roads on bridges and the roads below them are kept apart, and combinations find their starting place in tight bends as well
+- Tight bends and turning manoeuvres are driven more cleanly, also with wheel loaders and other articulated vehicles
+- Where a standing car of the game sticks out into the lane, the neighbours pass it slowly on the right if there is enough room
+- The engine sound no longer stutters when the automatic motor start of the game is switched on
 - Encounters: moving over to the right, waiting at wider spots, backing up on narrow roads
 - Encounters of three or four: the one passing waits until the way past all of them is clear. While somebody turns at a junction, the others stop before it
 - The cars of the game have the right of way at junctions, in endless traffic they let the neighbour through after a while
@@ -63,10 +69,13 @@ Les réglages et les points de passage se trouvent dans le menu ÉCHAP, sous Par
 
 Le mod fonctionne en solo, en multijoueur et sur serveur dédié. Quand personne n'est connecté, il retire ses attelages au bout d'une minute et les renvoie dès que quelqu'un se connecte.
 
-Changelog 2.0.0.57:
+Changelog 2.0.0.58:
 - Les voisins ne travaillent plus les champs, à partir de la 2.0 le mod se consacre entièrement au trafic routier
 - Nouveau moteur de conduite sur le réseau routier IA de la carte, avec la vraie physique des véhicules
 - Les routes sur les ponts et celles qui passent dessous sont séparées, et les attelages trouvent leur point de départ même dans les virages serrés
+- Les virages serrés et les demi-tours sont mieux négociés, y compris avec les chargeuses et autres véhicules articulés
+- Quand une voiture du jeu arrêtée dépasse un peu sur la voie, les voisins la dépassent lentement par la droite si la place suffit
+- Le son du moteur ne saccade plus quand le démarrage automatique du moteur est activé dans le jeu
 - Croisements : se serrer à droite, attendre à un endroit plus large, reculer sur les routes étroites
 - Croisements à trois ou quatre : celui qui passe attend que la voie soit libre devant tous les autres. Si quelqu'un fait demi-tour à un carrefour, les autres s'arrêtent avant
 - Aux carrefours, les voitures du jeu ont la priorité ; si le trafic ne s'arrête pas, elles finissent par laisser passer le voisin

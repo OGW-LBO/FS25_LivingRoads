@@ -10,7 +10,6 @@ RoadDriver.STATE_DRIVE = 2
 RoadDriver.STATE_STOPPING = 3
 RoadDriver.STATE_FINISHED = 4
 
-RoadDriver.LOOK_AHEAD_REVERSE = 4
 RoadDriver.DECELERATION = 1.5
 RoadDriver.STOP_GAP = 4
 RoadDriver.SCAN_RANGE_MIN = 8
@@ -18,6 +17,7 @@ RoadDriver.SCAN_RANGE_MAX = 40
 RoadDriver.FINISH_DISTANCE = 2
 RoadDriver.LEG_END_DISTANCE = 0.6
 RoadDriver.LEG_END_TIMEOUT = 4000
+RoadDriver.LEG_END_NEAR = 4
 RoadDriver.SEARCH_WINDOW = 25
 RoadDriver.STUCK_TIMEOUT = 60000
 RoadDriver.STOPPING_TIMEOUT = 8000
@@ -96,10 +96,14 @@ function RoadDriver:keepVehicleRunning()
         vehicle:startMotor()
     end
 
-    -- the motor stops by itself when no player is near and no helper is active
+    -- the game stops the motor of a vehicle nobody sits in: a while after the last player is
+    -- gone, with the automatic motor start at once. Started again every time it only stutters.
     local motorSpec = vehicle.spec_motorized
     if motorSpec ~= nil and motorSpec.motorStopTimerDuration ~= nil then
         motorSpec.motorStopTimer = motorSpec.motorStopTimerDuration
+    end
+    if motorSpec ~= nil and motorSpec.motorNotRequiredTimer ~= nil then
+        motorSpec.motorNotRequiredTimer = 0
     end
 end
 
@@ -130,6 +134,7 @@ function RoadDriver:startDriving()
     self.recovery = RoadRecovery.new(self)
     self.standoff = RoadStandoff.new(self)
     self.deadlock = RoadDeadlock.new(self)
+    self.carPass = RoadCarPass.new(self)
     self.noEncounter = {offset = 0}
     self.isWaiting = false
     self.isOnPath = false
@@ -210,7 +215,6 @@ function RoadDriver:updateDriving(dt)
     end
 
     local speed = vehicle:getLastSpeed() / 3.6
-    local legEndS = path.s[leg.last]
 
     -- oncoming traffic moves the line to the right, only while driving forwards
     local pass = self.noEncounter
@@ -222,6 +226,7 @@ function RoadDriver:updateDriving(dt)
     if self.encounter:getIsHolding() then
         self.progressTime = g_time
     end
+    self.carPass:update(s, index, leg)
     self.standoff:update(s, leg)
     self.deadlock:update(s, leg, speed)
     if self.recovery:update(dt, s, leg, speed) then
@@ -233,8 +238,10 @@ function RoadDriver:updateDriving(dt)
         self.encounter.yield:updateBackOff(dt, s, pass.backS, pass.offset)
         return
     end
-    local sideOffset = pass.offset
-    local remaining = legEndS - s
+    local remaining = path.s[leg.last] - s
+    if not isLastLeg then
+        remaining = RoadSteering.getRemaining(path, leg, s, x, z)
+    end
 
     if isLastLeg then
         if remaining < RoadDriver.FINISH_DISTANCE then
@@ -246,39 +253,9 @@ function RoadDriver:updateDriving(dt)
         return
     end
 
-    -- the same look ahead RoadSweep checked the junctions with
-    local lookAhead = RoadDriver.LOOK_AHEAD_REVERSE
-    if leg.isForward then
-        local reach = RoadSweep.getLookAhead(speed, 0)
-        local curvature = 0
-        local i = index
-        while i <= path.numPoints and path.s[i] <= s + reach do
-            curvature = math.max(curvature, math.abs(RoadNetwork.getPathCurvature(path, i)))
-            i = i + 1
-        end
-        lookAhead = RoadSweep.getLookAhead(speed, curvature)
-    end
-
-    -- beyond the end of a leg the target runs on straight, so the steering stays calm
-    -- while the vehicle comes to a stop
-    local tx, ty, tz, targetDirX, targetDirZ = RoadNetwork.getPathPoint(path, math.min(s + lookAhead, legEndS), index)
-
-    local overshoot = s + lookAhead - legEndS
-    if overshoot > 0 then
-        local _, _, _, endDirX, endDirZ = RoadNetwork.getPathPoint(path, legEndS - 0.1, leg.last - 1)
-        tx, tz = tx + endDirX * overshoot, tz + endDirZ * overshoot
-    end
-    tx, tz = tx - targetDirZ * sideOffset, tz + targetDirX * sideOffset
-
+    local tx, ty, tz, lookAhead = RoadSteering.getTarget(self, s, index, leg, speed, pass.offset)
     local maxSpeed = self:getAllowedSpeed(dt, s, index, remaining, leg, pass)
-    -- forwards the steering aims from the centre the tractor turns about, so the rear axle keeps
-    -- to the line the way RoadSweep expects it
-    local steerNode = vehicle:getAIRootNode()
-    if leg.isForward and self.profile.steerNode ~= nil then
-        steerNode = self.profile.steerNode
-    end
-    local lx, _, lz = worldToLocal(steerNode, tx, ty, tz)
-    AIVehicleUtil.driveToPoint(vehicle, dt, 1, true, leg.isForward, lx, lz, maxSpeed, false)
+    RoadSteering.driveTo(self, dt, tx, ty, tz, leg.isForward, maxSpeed)
 
     if LivingRoads.debug then
         self:drawDebug(x, z, index, s, tx, ty, tz, leg)

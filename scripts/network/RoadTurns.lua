@@ -59,6 +59,7 @@ function RoadNetwork:connectTurnNode(i)
             end
 
             local turn = {
+                nodeS0 = s0, nodeS1 = s1, nodeT0 = p, nodeT1 = u, nodeBefore = nodes[p.prevNode],
                 x = s0.x + sDirX * a, z = s0.z + sDirZ * a,
                 sDirX = sDirX, sDirZ = sDirZ, tDirX = tDirX, tDirZ = tDirZ,
                 a = a, lengthS = lengthS,
@@ -88,7 +89,7 @@ function RoadNetwork.getTurnGeometry(turn, profile)
     end
     local geometry = turn.fit[key]
     if geometry == nil then
-        geometry = RoadNetwork.makeTurnGeometry(turn, profile)
+        geometry = RoadNetwork.getTurnOnLanes(turn, profile)
         if geometry ~= nil and not RoadNetwork.getIsTurnGroundSafe(geometry, profile) then
             geometry = nil
         end
@@ -129,21 +130,26 @@ function RoadNetwork.getIsTurnGroundSafe(geometry, profile)
 end
 
 
+-- how far the manoeuvre reaches along both lanes, and the angle between them
+function RoadNetwork.getTurnReach(sDirX, sDirZ, tDirX, tDirZ, profile)
+    local alpha = math.acos(math.clamp(-sDirX * tDirX - sDirZ * tDirZ, -1, 1))
+    local tangent = profile.turnRadius * RoadNetwork.TURN_RADIUS_FACTOR / math.max(math.tan(alpha * 0.5), 0.001)
+
+    return tangent + RoadNetwork.TURN_MARGIN, alpha, tangent
+end
+
+
 function RoadNetwork.makeTurnGeometry(turn, profile)
     local radius = profile.turnRadius * RoadNetwork.TURN_RADIUS_FACTOR
     local r1x, r1z = turn.sDirX, turn.sDirZ
     local r2x, r2z = -turn.tDirX, -turn.tDirZ
-    local alpha = math.acos(math.clamp(r1x * r2x + r1z * r2z, -1, 1))
-    local tangent = radius / math.tan(alpha * 0.5)
-
-    local forward = tangent + RoadNetwork.TURN_MARGIN
-    local back = tangent + RoadNetwork.TURN_MARGIN
+    local forward, alpha, tangent = RoadNetwork.getTurnReach(r1x, r1z, turn.tDirX, turn.tDirZ, profile)
+    local back = forward
     if turn.a + forward > turn.lengthS or back > turn.backRoom then
         return nil
     end
 
     local geometry = {
-        f = (turn.a + forward) / turn.lengthS,
         startX = turn.x + r1x * forward, startZ = turn.z + r1z * forward,
         endX = turn.x + r2x * back, endZ = turn.z + r2z * back,
         points = {}

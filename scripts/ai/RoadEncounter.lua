@@ -89,13 +89,14 @@ function RoadEncounter:update(dt, path, s, index, speed)
     end
 
     local step = RoadEncounter.SHIFT_RATE * dt * 0.001
-    local targetOffset = math.max(self.targetOffset, self.turnOffset)
+    local carPass = self.driver.carPass
+    local targetOffset = math.max(self.targetOffset, self.turnOffset, carPass.offset)
     self.offset = self.offset + math.clamp(targetOffset - self.offset, -step, step)
 
     local result = self.result
     result.offset = self.offset
     result.targetOffset = targetOffset
-    result.speed = self.speed
+    result.speed = self.speed or carPass.isActive and RoadCarPass.SPEED or nil
     result.stopS = self.stopS or self.holdS
     -- stopped short of the shift it may roll on into the margin of the wider place
     if self.role == RoadEncounter.ROLE_WAIT and not self:getIsShifted() then

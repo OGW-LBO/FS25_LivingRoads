@@ -51,13 +51,54 @@ def make_network(path=None):
     getTerrainAttributesAtWorldPos = function(t, x, y, z) return 0, 0, 0, depthPy(x, z), 0 end
     """)
 
-    # splines from the points of the dump, t runs over the length
+    # splines from the points of the dump; the time of the game does not run evenly over the
+    # length, the nodes tell where it stands at their place
     splines = {}
+    ends = {node['spline']: (node['x'], node['z']) for node in N.values() if node['t'] > 1 - 1e-4}
     for s, pts in P.items():
+        # the dump steps in whole metres and leaves out the rest up to the end
+        if s in ends and 0.01 < math.hypot(pts[-1][0] - ends[s][0], pts[-1][1] - ends[s][1]) < 1.5:
+            pts = list(pts) + [ends[s]]
         acc = [0.0]
         for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
             acc.append(acc[-1] + math.hypot(x1 - x0, z1 - z0))
         splines[s] = (pts, acc)
+
+    times = {}
+    for node in N.values():
+        times.setdefault(node['spline'], []).append((node['t'], node['x'], node['z']))
+    for s, (pts, acc) in splines.items():
+        pairs, start = [(0.0, 0.0)], 0
+        for t, x, z in sorted(times.get(s, [])):
+            best = None
+            for k in range(start, len(pts) - 1):
+                (x0, z0), (x1, z1) = pts[k], pts[k + 1]
+                dx, dz = x1 - x0, z1 - z0
+                ll = dx * dx + dz * dz
+                f = max(0.0, min(1.0, ((x - x0) * dx + (z - z0) * dz) / ll)) if ll > 0 else 0
+                q = math.hypot(x0 + dx * f - x, z0 + dz * f - z)
+                if best is None or q < best[0] - 0.01:
+                    best = (q, acc[k] + (acc[k + 1] - acc[k]) * f, k)
+            if best is not None and t > pairs[-1][0] + 1e-6 and best[1] > pairs[-1][1] + 0.01 and t < 1 - 1e-6:
+                pairs.append((t, best[1]))
+                start = best[2]
+        pairs = [p for p in pairs if p[1] < acc[-1] - 0.01 or p[0] == 0]
+        pairs.append((1.0, max(acc[-1], 0.01)))
+        times[s] = pairs
+
+    def convert(s, value, a, b):
+        pairs = times[s]
+        for k in range(1, len(pairs)):
+            if value <= pairs[k][a] or k == len(pairs) - 1:
+                p, q = pairs[k - 1], pairs[k]
+                f = (value - p[a]) / (q[a] - p[a]) if q[a] > p[a] else 0
+                return p[b] + (q[b] - p[b]) * f
+
+    def to_length(s, t):
+        return convert(s, t, 0, 1)
+
+    def to_time(s, d):
+        return convert(s, d, 1, 0)
 
     def pos_at(s, d):
         pts, acc = splines[s]
@@ -75,15 +116,15 @@ def make_network(path=None):
 
     def spline_with_distance(s, t, dist):
         length = splines[s][1][-1]
-        d = t * length + dist
+        d = to_length(s, t) + dist
         if d > length:
             return None
         x, z = pos_at(s, d)
-        return lua.table(x, 0.0, z, d / length)
+        return lua.table(x, 0.0, z, to_time(s, d))
 
     g.splineWithDistancePy = spline_with_distance
     g.splineLengthPy = lambda s: splines[s][1][-1]
-    g.splinePositionPy = lambda s, t: lua.table(*(lambda p: (p[0], 0.0, p[1]))(pos_at(s, t * splines[s][1][-1])))
+    g.splinePositionPy = lambda s, t: lua.table(*(lambda p: (p[0], 0.0, p[1]))(pos_at(s, to_length(s, t))))
     lua.execute("""
     function getSplinePositionWithDistance(s, t, d) local r = splineWithDistancePy(s, t, d) if r == nil then return nil end return r[1], r[2], r[3], r[4] end
     function getSplineLength(s) return splineLengthPy(s) end

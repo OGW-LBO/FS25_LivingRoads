@@ -333,7 +333,7 @@ function RoadJunctionYield:getIsFlankBlocked(scanner)
 
     local back, ahead = RoadJunctionYield.FLANK_BACK, RoadJunctionYield.FLANK_AHEAD
     local centre = self.profile.front + (ahead - back) * 0.5
-    local halfWidth = self.profile.width * 0.5 + RoadJunctionYield.FLANK_MARGIN
+    local halfWidth = self.profile.width * 0.5 + (scanner.sideMargin or RoadJunctionYield.FLANK_MARGIN)
 
     return scanner:getIsBoxBlocked(x + dirX * centre, y, z + dirZ * centre, dirX, dirZ, halfWidth, (back + ahead) * 0.5)
 end

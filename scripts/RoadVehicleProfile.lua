@@ -41,7 +41,9 @@ function RoadVehicleProfile.new(vehicle)
     end
 
     local units, steerNode, steerOffset = RoadVehicleChain.read(rootVehicle)
-    local self = RoadVehicleProfile.newFromUnits(units, rootVehicle.maxTurningRadius or RoadVehicleProfile.DEFAULT_TURN_RADIUS, width, front - back)
+    local turnRadius, steerFactor = RoadArticulation.read(rootVehicle)
+    local self = RoadVehicleProfile.newFromUnits(units, turnRadius, width, front - back)
+    self.steerFactor = steerFactor
     self.front = front
     self.back = back
     self.steerNode = steerNode
@@ -61,6 +63,7 @@ function RoadVehicleProfile.newFromUnits(units, turnRadius, width, length)
     self.front = length * 0.5
     self.back = -length * 0.5
     self.steerOffset = 0
+    self.steerFactor = 1
     self.turnRadius = turnRadius
 
     -- anything rolling behind the tractor rules out reversing

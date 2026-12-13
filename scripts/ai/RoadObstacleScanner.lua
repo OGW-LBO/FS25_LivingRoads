@@ -44,20 +44,25 @@ function RoadObstacleScanner:update(dt, path, s, range, lead, maxS, sideOffset, 
     end
     self.timer = RoadObstacleScanner.INTERVAL
 
-    self.distance = math.huge
-    self.hitKind, self.hitVehicle = nil, nil
+    self.hitKind, self.hitVehicle, self.hitNode = nil, nil, nil
     self.passing = passing
     sideOffset = sideOffset or 0
-    targetOffset = targetOffset or sideOffset
+    local halfWidth = self.profile.width * 0.5 + (self.sideMargin or RoadObstacleScanner.SIDE_MARGIN)
+    self.distance = self:getFreeDistance(path, s + lead, math.min(range, maxS - s - lead), sideOffset, targetOffset or sideOffset, halfWidth)
+
+    return self.distance
+end
+
+
+-- metres along the path until something stands in the way, endless if nothing does
+function RoadObstacleScanner:getFreeDistance(path, startS, range, sideOffset, targetOffset, halfWidth)
     local boxLength = RoadObstacleScanner.BOX_LENGTH
-    local halfWidth = self.profile.width * 0.5 + RoadObstacleScanner.SIDE_MARGIN
     local halfHeight = RoadObstacleScanner.BOX_HEIGHT * 0.5
-    local startS = s + lead
     local hint
 
     for k = 1, math.ceil(range / boxLength) do
         local centerS = startS + (k - 0.5) * boxLength
-        if centerS > math.min(path.length, maxS) then
+        if centerS > path.length then
             break
         end
 
@@ -73,12 +78,11 @@ function RoadObstacleScanner:update(dt, path, s, range, lead, maxS, sideOffset, 
             halfWidth, halfHeight, boxLength * 0.5, "onObstacleOverlap", self, self.mask, true, true, true, true)
 
         if self.hasHit then
-            self.distance = (k - 1) * boxLength
-            break
+            return (k - 1) * boxLength
         end
     end
 
-    return self.distance
+    return math.huge
 end
 
 
@@ -118,7 +122,7 @@ end
 -- what stands in the way, for the log, a vehicle also for the encounter
 function RoadObstacleScanner:setHit(kind, nodeId)
     self.hasHit = true
-    self.hitKind = kind
+    self.hitKind, self.hitNode = kind, nodeId
     local x, _, z = getWorldTranslation(nodeId)
     self.hitX, self.hitZ = x, z
 end

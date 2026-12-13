@@ -64,6 +64,11 @@ function RoadStandoff:update(s, leg)
         driver.junctionYield:giveWayAgain(self.junction)
     end
 
+    if driver.carPass.isActive or driver.recovery:getIsBacking() then
+        self:reset()
+        return
+    end
+
     if not self:getIsStandoff(leg) or g_time < self.checkTime then
         return
     end

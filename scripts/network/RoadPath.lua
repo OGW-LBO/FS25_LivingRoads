@@ -112,8 +112,7 @@ function RoadNetwork:createPath(route, edges, profile, start)
                 return nil, "turning place does not fit this vehicle"
             end
 
-            local nodeS1 = nodes[nodeA.nextNode]
-            addSpline(nodeA.spline, nodeA.t, nodeA.t + (nodeS1.t - nodeA.t) * geometry.f, a)
+            addSpline(nodeA.spline, nodeA.t, geometry.startT, a)
             isFixed = true
             add(geometry.startX, nodeA.y, geometry.startZ, a)
 
@@ -126,8 +125,8 @@ function RoadNetwork:createPath(route, edges, profile, start)
             addLine(lastX, lastZ, geometry.endX, geometry.endZ, nodeA.y, a)
 
             startLeg(true)
-            addLine(geometry.endX, geometry.endZ, nodeB.x, nodeB.z, nodeB.y, b)
             isFixed = false
+            addSpline(nodeB.spline, geometry.endT, nodeB.t, b)
             path.numTurns = path.numTurns + 1
         else
             path.numJoins = path.numJoins + 1

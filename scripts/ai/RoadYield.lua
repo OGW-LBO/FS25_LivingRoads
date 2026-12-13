@@ -341,7 +341,6 @@ function RoadYield:updateBackOff(dt, s, backS, sideOffset)
     local driver = self.driver
     local vehicle = driver.vehicle
     local path = driver.path
-    local node = vehicle:getAIRootNode()
 
     if s <= backS + RoadYield.BACK_END_DISTANCE then
         AIVehicleUtil.driveToPoint(vehicle, dt, 1, true, true, 0, 5, RoadDriver.STOP_SPEED, false)
@@ -350,8 +349,7 @@ function RoadYield:updateBackOff(dt, s, backS, sideOffset)
 
     local tx, ty, tz, dirX, dirZ = RoadNetwork.getPathPoint(path, math.max(backS, s - RoadYield.BACK_LOOK_AHEAD), driver.pathIndex)
     tx, tz = tx - dirZ * sideOffset, tz + dirX * sideOffset
-    local lx, _, lz = worldToLocal(node, tx, ty, tz)
-    AIVehicleUtil.driveToPoint(vehicle, dt, 1, true, false, lx, lz, RoadYield.BACK_SPEED, false)
+    RoadSteering.driveTo(driver, dt, tx, ty, tz, false, RoadYield.BACK_SPEED)
 
     return false
 end
