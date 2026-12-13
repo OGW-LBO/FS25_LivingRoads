@@ -23,7 +23,8 @@ RoadYield.PROBE_STEP = 0.5
 RoadYield.PROBE_GAP = 0.5
 RoadYield.ROAD_STEP = 0.5
 RoadYield.ROAD_REACH = 5
-RoadYield.TRACK_HALF_WIDTH = 1.75
+RoadYield.ROAD_HALF_WIDTH = 1.75
+RoadYield.PAINT_TOLERANCE = 1
 RoadYield.PROBE_BOTTOM = 0.4
 RoadYield.PROBE_HEIGHT = 2.6
 
@@ -69,11 +70,26 @@ function RoadYield:getIsRoadObject(x, z)
 end
 
 
+-- the painted edge of a narrow road is ragged, in places the line runs just beside the tarmac
+function RoadYield:getIsNextToAsphalt(x, z, dirX, dirZ)
+    local network = LivingRoads.roadNetwork
+    for d = RoadYield.ROAD_STEP, RoadYield.PAINT_TOLERANCE, RoadYield.ROAD_STEP do
+        for side = -1, 1, 2 do
+            if network:getGroundCell(math.floor(x - dirZ * side * d), math.floor(z + dirX * side * d)).isRoad then
+                return true
+            end
+        end
+    end
+
+    return false
+end
+
+
 -- how far from the line the tyres may go without leaving the road: the tarmac painted on the
--- terrain, a road object, else a farm track of usual width
+-- terrain, but at least half the width of a usual road, a road object, else a farm track
 function RoadYield:getTyreEdge(x, z, dirX, dirZ, side, isAsphalt, asphaltEdge, roadEdge)
     if isAsphalt then
-        return asphaltEdge, "tarmac"
+        return math.max(asphaltEdge, RoadYield.ROAD_HALF_WIDTH), "tarmac"
     end
     if self:getIsRoadObject(x, z) then
         local step = RoadYield.ROAD_STEP
@@ -85,7 +101,11 @@ function RoadYield:getTyreEdge(x, z, dirX, dirZ, side, isAsphalt, asphaltEdge, r
         return RoadYield.ROAD_REACH, "road object"
     end
 
-    return math.min(roadEdge, RoadYield.TRACK_HALF_WIDTH), "track"
+    if self:getIsNextToAsphalt(x, z, dirX, dirZ) then
+        return RoadYield.ROAD_HALF_WIDTH, "tarmac"
+    end
+
+    return math.min(roadEdge, RoadYield.ROAD_HALF_WIDTH), "track"
 end
 
 
