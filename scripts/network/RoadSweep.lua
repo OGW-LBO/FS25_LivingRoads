@@ -69,34 +69,11 @@ local function getGuide(guide, profile)
 end
 
 
--- distance to each side of the measured points the combination needs while it drives along
--- guide, once for the bodies and once for the tyres; points is the measured part of the guide.
--- trace, if given, collects every sampled point for the tools on the PC
-function RoadSweep.getEnvelope(guide, points, profile, trace)
-    local n = #points
-    local body = {left = {}, right = {}, leftUnit = {}, rightUnit = {}}
-    local tyres = {left = {}, right = {}, leftUnit = {}, rightUnit = {}}
-    for k = 1, n do
-        body.left[k], body.right[k], tyres.left[k], tyres.right[k] = 0, 0, 0, 0
-    end
-    if #guide < 2 or n < 2 then
-        return body, tyres
-    end
-
-    local gx, gz, gs, gk = getGuide(guide, profile)
+-- The tractor driving along a guide, shared by the sweep and the check of how far it swings
+-- out. step moves it on and is false once the guide is done.
+local function newRun(guide, profile)
+    local gx, gz, gs, gk, runIn = getGuide(guide, profile)
     local numGuide = #gx
-
-    -- direction and spacing of the measured points
-    local dirsX, dirsZ, spacing = {}, {}, math.huge
-    for k = 1, n do
-        local a, b = points[math.max(1, k - 1)], points[math.min(n, k + 1)]
-        local dx, dz = b[1] - a[1], b[2] - a[2]
-        local length = math.max(MathUtil.vector2Length(dx, dz), 0.001)
-        dirsX[k], dirsZ[k] = dx / length, dz / length
-        if k > 1 then
-            spacing = math.min(spacing, math.max(MathUtil.vector2Length(points[k][1] - points[k - 1][1], points[k][2] - points[k - 1][2]), 0.5))
-        end
-    end
 
     local segment = 1
     local function project(x, z)
@@ -134,6 +111,116 @@ function RoadSweep.getEnvelope(guide, points, profile, trace)
             end
         end
         return curvature
+    end
+
+    local maxCurvature = 1 / math.max(profile.turnRadius, 0.1)
+    local lateralAcceleration = profile.lateralAcceleration
+    if profile.hasTrailer then
+        lateralAcceleration = lateralAcceleration * RoadNetwork.TRAILER_CURVE_FACTOR
+    end
+    local maxSpeed = profile.maxSpeed / 3.6
+    local endS = gs[numGuide] - RoadSweep.LOOK_AHEAD_MAX
+    local step = RoadSweep.STEP
+    local stepsLeft = math.ceil(gs[numGuide] / step)
+
+    local run = {startS = runIn, endS = gs[numGuide] - profile.length - RoadSweep.LOOK_AHEAD_MAX - RoadSweep.RUN_IN}
+
+    function run.getStart()
+        local dx, dz = gx[2] - gx[1], gz[2] - gz[1]
+        local length = math.max(MathUtil.vector2Length(dx, dz), 0.001)
+        return {x = gx[1], z = gz[1], dirX = dx / length, dirZ = dz / length}
+    end
+
+    -- where the tractor is along the guide and how far beside it
+    function run.getOffset(tractor)
+        local s = project(tractor.x, tractor.z)
+        local x, z = getPointAt(s)
+        return s, MathUtil.vector2Length(tractor.x - x, tractor.z - z)
+    end
+
+    function run.step(tractor)
+        local s = project(tractor.x, tractor.z)
+        if s >= endS or stepsLeft <= 0 then
+            return false
+        end
+        stepsLeft = stepsLeft - 1
+
+        -- the driver slows down for the bends ahead and looks less far
+        local curvature = getCurvatureAhead(s, s + RoadSweep.getLookAhead(maxSpeed, 0))
+        local speed = maxSpeed
+        if curvature > 0.0001 then
+            speed = math.min(speed, math.sqrt(lateralAcceleration / curvature))
+        end
+        local tx, tz = getPointAt(s + RoadSweep.getLookAhead(speed, curvature) + profile.steerOffset)
+
+        local dx, dz = tx - tractor.x, tz - tractor.z
+        local forward = dx * tractor.dirX + dz * tractor.dirZ
+        local side = dz * tractor.dirX - dx * tractor.dirZ
+        local steer = 0
+        if forward <= 0 then
+            steer = side >= 0 and maxCurvature or -maxCurvature
+        elseif dx * dx + dz * dz > 0.0001 then
+            steer = math.clamp(2 * side / (dx * dx + dz * dz), -maxCurvature, maxCurvature)
+        end
+
+        -- half the turn before the step, half after it
+        local c, sn = math.cos(steer * step * 0.5), math.sin(steer * step * 0.5)
+        tractor.dirX, tractor.dirZ = tractor.dirX * c - tractor.dirZ * sn, tractor.dirZ * c + tractor.dirX * sn
+        tractor.x, tractor.z = tractor.x + tractor.dirX * step, tractor.z + tractor.dirZ * step
+        tractor.dirX, tractor.dirZ = tractor.dirX * c - tractor.dirZ * sn, tractor.dirZ * c + tractor.dirX * sn
+
+        return true
+    end
+
+    return run
+end
+
+
+-- the furthest the rear axle of the tractor gets away from the guide
+function RoadSweep.getSwing(guide, profile)
+    if #guide < 2 then
+        return 0
+    end
+    local run = newRun(guide, profile)
+    local tractor = run.getStart()
+    local swing = 0
+    while run.step(tractor) do
+        local s, offset = run.getOffset(tractor)
+        if s > run.startS and s < run.endS then
+            swing = math.max(swing, offset)
+        end
+    end
+
+    return swing
+end
+
+
+-- distance to each side of the measured points the combination needs while it drives along
+-- guide, once for the bodies and once for the tyres; points is the measured part of the guide.
+-- trace, if given, collects every sampled point for the tools on the PC
+function RoadSweep.getEnvelope(guide, points, profile, trace)
+    local n = #points
+    local body = {left = {}, right = {}, leftUnit = {}, rightUnit = {}}
+    local tyres = {left = {}, right = {}, leftUnit = {}, rightUnit = {}}
+    for k = 1, n do
+        body.left[k], body.right[k], tyres.left[k], tyres.right[k] = 0, 0, 0, 0
+    end
+    if #guide < 2 or n < 2 then
+        return body, tyres
+    end
+
+    local run = newRun(guide, profile)
+
+    -- direction and spacing of the measured points
+    local dirsX, dirsZ, spacing = {}, {}, math.huge
+    for k = 1, n do
+        local a, b = points[math.max(1, k - 1)], points[math.min(n, k + 1)]
+        local dx, dz = b[1] - a[1], b[2] - a[2]
+        local length = math.max(MathUtil.vector2Length(dx, dz), 0.001)
+        dirsX[k], dirsZ[k] = dx / length, dz / length
+        if k > 1 then
+            spacing = math.min(spacing, math.max(MathUtil.vector2Length(points[k][1] - points[k - 1][1], points[k][2] - points[k - 1][2]), 0.5))
+        end
     end
 
     local hints, reaches = {}, {}
@@ -180,12 +267,7 @@ function RoadSweep.getEnvelope(guide, points, profile, trace)
 
     -- the combination starts stretched out on the way in
     local units = profile.units
-    local axles = {{x = gx[1], z = gz[1], dirX = 0, dirZ = 1}}
-    do
-        local dx, dz = gx[2] - gx[1], gz[2] - gz[1]
-        local length = math.max(MathUtil.vector2Length(dx, dz), 0.001)
-        axles[1].dirX, axles[1].dirZ = dx / length, dz / length
-    end
+    local axles = {run.getStart()}
     for j = 2, #units do
         local prev, unit = axles[j - 1], units[j]
         local back = unit.hitch + unit.length
@@ -197,46 +279,8 @@ function RoadSweep.getEnvelope(guide, points, profile, trace)
         reaches[j] = math.ceil(math.max(unit.front, -unit.back, unit.width) / spacing) + 2
     end
 
-    local maxCurvature = 1 / math.max(profile.turnRadius, 0.1)
-    local lateralAcceleration = profile.lateralAcceleration
-    if profile.hasTrailer then
-        lateralAcceleration = lateralAcceleration * RoadNetwork.TRAILER_CURVE_FACTOR
-    end
-    local maxSpeed = profile.maxSpeed / 3.6
-    local endS = gs[numGuide] - RoadSweep.LOOK_AHEAD_MAX
-    local step = RoadSweep.STEP
-
     local tractor = axles[1]
-    for _ = 1, math.ceil(gs[numGuide] / step) do
-        local s = project(tractor.x, tractor.z)
-        if s >= endS then
-            break
-        end
-
-        -- the driver slows down for the bends ahead and looks less far
-        local curvature = getCurvatureAhead(s, s + RoadSweep.getLookAhead(maxSpeed, 0))
-        local speed = maxSpeed
-        if curvature > 0.0001 then
-            speed = math.min(speed, math.sqrt(lateralAcceleration / curvature))
-        end
-        local tx, tz = getPointAt(s + RoadSweep.getLookAhead(speed, curvature) + profile.steerOffset)
-
-        local dx, dz = tx - tractor.x, tz - tractor.z
-        local forward = dx * tractor.dirX + dz * tractor.dirZ
-        local side = dz * tractor.dirX - dx * tractor.dirZ
-        local steer = 0
-        if forward <= 0 then
-            steer = side >= 0 and maxCurvature or -maxCurvature
-        elseif dx * dx + dz * dz > 0.0001 then
-            steer = math.clamp(2 * side / (dx * dx + dz * dz), -maxCurvature, maxCurvature)
-        end
-
-        -- half the turn before the step, half after it
-        local c, sn = math.cos(steer * step * 0.5), math.sin(steer * step * 0.5)
-        tractor.dirX, tractor.dirZ = tractor.dirX * c - tractor.dirZ * sn, tractor.dirZ * c + tractor.dirX * sn
-        tractor.x, tractor.z = tractor.x + tractor.dirX * step, tractor.z + tractor.dirZ * step
-        tractor.dirX, tractor.dirZ = tractor.dirX * c - tractor.dirZ * sn, tractor.dirZ * c + tractor.dirX * sn
-
+    while run.step(tractor) do
         for j = 2, #units do
             local prev, axle, unit = axles[j - 1], axles[j], units[j]
             local hitchX, hitchZ = prev.x - prev.dirX * unit.hitch, prev.z - prev.dirZ * unit.hitch

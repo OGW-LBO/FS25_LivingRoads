@@ -2,7 +2,7 @@
 -- takes a line on which it touches nothing and keeps its tyres on the roadway: of the best
 -- lines that it fits through, the one leaving it the most room. Where every line runs a tyre
 -- off the roadway, it takes the one that does so least; where it touches something on every
--- line, the junction is shut for it.
+-- line or cannot turn tight enough to stay on any, the junction is shut for it.
 
 RoadNetwork.JUNCTION_GOOD_RADIUS = 10
 -- a bend counts once it turns the way by this angle, smaller wiggles are no bend
@@ -173,16 +173,17 @@ function RoadNetwork.rankJunctions(group)
 end
 
 
--- room left to anything blocking and to the edge of the roadway
+-- room left to anything blocking and to the edge of the roadway, and how far the vehicle
+-- swings out
 function RoadNetwork.getJunctionFit(junction, profile)
     local fit = junction.fit[profile.key]
     if fit == nil then
         local free, road = RoadSweep.getMargins(junction, profile)
-        fit = {free = free.margin, road = road.margin, freeWorst = free, roadWorst = road}
+        fit = {free = free.margin, road = road.margin, freeWorst = free, roadWorst = road, swing = RoadNetwork.getJunctionSwing(junction, profile)}
         junction.fit[profile.key] = fit
     end
 
-    return fit.free, fit.road
+    return fit.free, fit.road, fit.swing
 end
 
 
@@ -201,6 +202,8 @@ function RoadNetwork.getJunctionChoice(group, profile, deadline)
         choice = false
         local bestFree, bestRoad, bestRoom = -math.huge, -math.huge, -math.huge
         local closest
+        local bestSwing = math.huge
+        local tightest
         local isOnRoadway = false
         for _, junction in ipairs(group.candidates) do
             if isOnRoadway and not getIsSameKind(junction, choice) then
@@ -212,8 +215,11 @@ function RoadNetwork.getJunctionChoice(group, profile, deadline)
                 end
                 hasChecked = true
             end
-            local free, road = RoadNetwork.getJunctionFit(junction, profile)
-            if free >= 0 then
+            local free, road, swing = RoadNetwork.getJunctionFit(junction, profile)
+            if free >= 0 and swing < bestSwing then
+                bestSwing, tightest = swing, junction
+            end
+            if free >= 0 and swing <= RoadNetwork.SWING_GOOD then
                 if road >= 0 then
                     if not isOnRoadway or math.min(free, road) > bestRoom then
                         choice, bestRoom = junction, math.min(free, road)
@@ -227,9 +233,17 @@ function RoadNetwork.getJunctionChoice(group, profile, deadline)
                 bestFree, closest = free, junction
             end
         end
+        if not choice and bestSwing <= RoadNetwork.SWING_MAX then
+            choice = tightest
+            isOnRoadway = choice.fit[profile.key].road >= 0
+            bestRoad = choice.fit[profile.key].road
+        end
         group.choice[profile.key] = choice
 
-        if not choice then
+        if not choice and bestSwing < math.huge then
+            print(string.format("[LivingRoads] Junction at %.0f %.0f too tight for %s with a turning radius of %.1f m, it would swing out by %.1f m",
+                group.x, group.z, profile.className, profile.turnRadius, bestSwing))
+        elseif not choice then
             print(string.format("[LivingRoads] Junction at %.0f %.0f too tight for %s, %.1f m short: %s", group.x, group.z, profile.className, -bestFree,
                 RoadSweep.getMarginText(closest, closest.fit[profile.key].freeWorst, "body")))
         elseif not isOnRoadway then

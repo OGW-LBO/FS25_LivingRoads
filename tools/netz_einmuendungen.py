@@ -134,7 +134,7 @@ def choice_text(group, profile):
     if not choice:
         best = max(RN.getJunctionFit(c, profile)[0] for c in group.candidates.values())
         return 'GESPERRT %.1f' % best, None
-    free, road = RN.getJunctionFit(choice, profile)
+    free, road, _ = RN.getJunctionFit(choice, profile)
     if road < 0:
         return '#%d Rad %.1f' % (choice.rank, road), choice
     return '#%d ok %.1f' % (choice.rank, min(free, road)), choice

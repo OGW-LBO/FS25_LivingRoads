@@ -423,6 +423,7 @@ function RoadNetwork:startJunctions()
         if entry ~= nil then
             entry.junction.group = group
             entry.junction.entry = entry
+            entry.junction.nodes, entry.junction.from, entry.junction.to = nodes, entry.from, entry.to
             self:prepareJunction(entry.junction, entry.startX, entry.startZ)
             table.insert(group.candidates, entry.junction)
             entryIndex = entryIndex + 1

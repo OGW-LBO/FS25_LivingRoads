@@ -170,7 +170,10 @@ local function canUse(job, fromNode, edge, deadline)
         if choice == false then
             return refuse(job, "junction lines", fromNode)
         end
-        return choice == edge.junction
+        if choice ~= edge.junction then
+            return false
+        end
+        return RoadNetwork.getEdgeSwing(job, fromNode, edge) <= RoadNetwork.SWING_MAX or refuse(job, "tight joins", fromNode)
     end
     if profile == nil then
         return true
@@ -188,6 +191,9 @@ local function canUse(job, fromNode, edge, deadline)
     end
     if getIsDoubleCorner(job, fromNode, edge) then
         return refuse(job, "double corners", fromNode)
+    end
+    if RoadNetwork.getEdgeSwing(job, fromNode, edge) > RoadNetwork.SWING_MAX then
+        return refuse(job, "tight joins", fromNode)
     end
 
     return true
@@ -256,6 +262,9 @@ function RoadNetwork:continueRouteSearch(job, deadline)
                 if isUsable then
                     local j = edge.to
                     local newCost = cost[i] + edge.cost
+                    if job.profile ~= nil then
+                        newCost = newCost + RoadNetwork.getSwingCost(RoadNetwork.getEdgeSwing(job, i, edge))
+                    end
                     if cost[j] == nil or newCost < cost[j] then
                         cost[j] = newCost
                         job.cameFrom[j] = i
