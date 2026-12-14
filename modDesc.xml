@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>OGW</author>
-    <version>2.0.0.69</version>
+    <version>2.0.0.70</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -17,11 +17,11 @@ Die Einstellungen und Wegpunkte findest du im ESC-Menü unter Einstellungen im R
 
 Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server. Ist auf dem Server niemand online, räumt sie ihre Gespanne nach einer Minute ab und schickt sie wieder los, sobald jemand beitritt.
 
-Changelog 2.0.0.69:
+Changelog 2.0.0.70:
 - Die Feldarbeit der Nachbarn ist entfallen, ab 2.0 kümmert sich die Mod nur noch um den Straßenverkehr
 - Neuer Fahrkern auf dem KI-Straßennetz der Karte, mit der echten Fahrphysik der Fahrzeuge
 - Straßen auf Brücken und Straßen darunter werden getrennt behandelt, auch in engen Kehren finden die Gespanne ihren Startplatz
-- Enge Kurven und Wendemanöver werden sauberer gefahren, auch mit Radladern und anderen Knicklenkern
+- Enge Kurven und Wendemanöver werden sauberer gefahren. Radlader und andere Knicklenker biegen ab, ohne danach hin und her zu pendeln
 - Vor dem Abbiegen wird geprüft, ob das Fahrzeug mit seinem Wendekreis herumkommt, sonst nimmt es einen anderen Weg
 - Ragt ein stehendes Auto des Spiels etwas in die Spur, fahren die Nachbarn langsam daran vorbei, wenn der Platz reicht
 - Der Motorklang stottert nicht mehr, wenn im Spiel der automatische Motorstart eingeschaltet ist
@@ -29,7 +29,7 @@ Changelog 2.0.0.69:
 - Karten mit Linksverkehr werden am Straßennetz erkannt, die Nachbarn weichen dort nach links aus
 - Begegnungen: an den Straßenrand ausweichen, an breiteren Stellen warten, auf engen Straßen zurücksetzen
 - Auf schmalen Asphaltstraßen nutzen die Nachbarn beim Ausweichen auch den freien Streifen neben der Fahrbahn
-- Begegnungen zu dritt und zu viert: Wer vorbeifährt, wartet, bis der Weg an allen vorbei frei ist. Wendet jemand an einer Kreuzung, bleiben die anderen davor stehen
+- Begegnungen zu dritt und zu viert: Wer vorbeifährt, wartet, bis der Weg an allen vorbei frei ist. Stecken zwei fest, macht ein Dritter dahinter am Rand Platz. Wendet jemand an einer Kreuzung, bleiben die anderen davor stehen
 - An Kreuzungen haben die Autos des Spiels Vorfahrt, auch dort, wo die Karte eigene Abbiegespuren hat. Bei Dauerverkehr lassen sie den Nachbarn nach einer Weile durch
 - An den Ampeln der Karte halten die Nachbarn bei Rot
 - Die Anbaugeräte passen in Breite und Gewicht zum Trecker
@@ -51,11 +51,11 @@ Settings and waypoints are in the ESC menu under Settings, tab "Living Roads", o
 
 The mod works in single player, multiplayer and on dedicated servers. When nobody is online, it clears its combinations after a minute and sends them out again as soon as someone joins.
 
-Changelog 2.0.0.69:
+Changelog 2.0.0.70:
 - The neighbours no longer work the fields, from 2.0 on the mod is all about road traffic
 - New driving core on the map's AI road network, with the real physics of the vehicles
 - Roads on bridges and the roads below them are kept apart, and combinations find their starting place in tight bends as well
-- Tight bends and turning manoeuvres are driven more cleanly, also with wheel loaders and other articulated vehicles
+- Tight bends and turning manoeuvres are driven more cleanly. Wheel loaders and other articulated vehicles turn without swinging from side to side afterwards
 - Before a turn the vehicle's turning circle is checked, if it does not get round it takes another way
 - Where a standing car of the game sticks out into the lane, the neighbours pass it slowly if there is enough room
 - The engine sound no longer stutters when the automatic motor start of the game is switched on
@@ -63,7 +63,7 @@ Changelog 2.0.0.69:
 - Maps with left-hand traffic are recognised by their road network, the neighbours make way to the left there
 - Encounters: moving over to the roadside, waiting at wider spots, backing up on narrow roads
 - On narrow tarmac roads the neighbours also use the free strip beside the road when they make way
-- Encounters of three or four: the one passing waits until the way past all of them is clear. While somebody turns at a junction, the others stop before it
+- Encounters of three or four: the one passing waits until the way past all of them is clear. If two are stuck, a third one behind them makes room at the edge. While somebody turns at a junction, the others stop before it
 - The cars of the game have the right of way at junctions, also where the map has turning lanes of its own. In endless traffic they let the neighbour through after a while
 - The neighbours stop at the red lights of the map
 - The implements suit the tractor in width and weight
@@ -85,11 +85,11 @@ Les réglages et les points de passage se trouvent dans le menu ÉCHAP, sous Par
 
 Le mod fonctionne en solo, en multijoueur et sur serveur dédié. Quand personne n'est connecté, il retire ses attelages au bout d'une minute et les renvoie dès que quelqu'un se connecte.
 
-Changelog 2.0.0.69:
+Changelog 2.0.0.70:
 - Les voisins ne travaillent plus les champs, à partir de la 2.0 le mod se consacre entièrement au trafic routier
 - Nouveau moteur de conduite sur le réseau routier IA de la carte, avec la vraie physique des véhicules
 - Les routes sur les ponts et celles qui passent dessous sont séparées, et les attelages trouvent leur point de départ même dans les virages serrés
-- Les virages serrés et les demi-tours sont mieux négociés, y compris avec les chargeuses et autres véhicules articulés
+- Les virages serrés et les demi-tours sont mieux négociés. Les chargeuses et autres véhicules articulés tournent sans zigzaguer ensuite
 - Avant de tourner, le rayon de braquage du véhicule est vérifié, s'il ne passe pas il prend un autre chemin
 - Quand une voiture du jeu arrêtée dépasse un peu sur la voie, les voisins la dépassent lentement si la place suffit
 - Le son du moteur ne saccade plus quand le démarrage automatique du moteur est activé dans le jeu
@@ -97,7 +97,7 @@ Changelog 2.0.0.69:
 - Les cartes où l'on roule à gauche sont reconnues à leur réseau routier, les voisins s'y écartent vers la gauche
 - Croisements : se serrer sur le bord de la route, attendre à un endroit plus large, reculer sur les routes étroites
 - Sur les routes goudronnées étroites, les voisins utilisent aussi la bande libre à côté de la chaussée pour se croiser
-- Croisements à trois ou quatre : celui qui passe attend que la voie soit libre devant tous les autres. Si quelqu'un fait demi-tour à un carrefour, les autres s'arrêtent avant
+- Croisements à trois ou quatre : celui qui passe attend que la voie soit libre devant tous les autres. Si deux sont bloqués, un troisième derrière eux se range sur le bord. Si quelqu'un fait demi-tour à un carrefour, les autres s'arrêtent avant
 - Aux carrefours, les voitures du jeu ont la priorité, même là où la carte a ses propres voies pour tourner ; si le trafic ne s'arrête pas, elles finissent par laisser passer le voisin
 - Les voisins s'arrêtent aux feux rouges de la carte
 - Les outils correspondent au tracteur en largeur et en poids

@@ -131,13 +131,13 @@ function RoadEncounter:plan(path, s, index, speed)
     self.turnHoldS = nil
     self.turnOffset = 0
     local deadlock = self.driver.deadlock
-    if deadlock.isBacking or deadlock.leaving ~= nil or self:updateTurnClaim(path, s) then
+    if deadlock.isBacking or deadlock.leaving ~= nil or deadlock.roomS ~= nil or self:updateTurnClaim(path, s) then
         self.partner = nil
         self.isTight, self.usesVerge = false, false
         self.roadRoom, self.vergeRoom = math.huge, math.huge
-        self.speed, self.holdS = nil, nil
+        self.speed, self.holdS = nil, deadlock.roomS
         self.targetOffset = 0
-        if deadlock.leaving ~= nil then
+        if deadlock.leaving ~= nil or deadlock.roomS ~= nil then
             self.speed = RoadEncounter.VERGE_SPEED
             self.targetOffset = self.offset
         end

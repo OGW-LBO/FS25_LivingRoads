@@ -41,9 +41,10 @@ function RoadVehicleProfile.new(vehicle)
     end
 
     local units, steerNode, steerOffset = RoadVehicleChain.read(rootVehicle)
-    local turnRadius, steerFactor = RoadArticulation.read(rootVehicle)
+    local turnRadius, steerFactor, joint = RoadArticulation.read(rootVehicle)
     local self = RoadVehicleProfile.newFromUnits(units, turnRadius, width, front - back)
     self.steerFactor = steerFactor
+    self.joint = joint
     self.front = front
     self.back = back
     self.steerNode = steerNode

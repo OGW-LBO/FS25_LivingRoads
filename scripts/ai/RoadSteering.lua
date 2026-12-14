@@ -1,7 +1,7 @@
 -- Where the vehicle steers to: a point on the line ahead of it, closer in tight bends, as far
 -- away as RoadSweep reckons with when it checks a junction.
--- Some vehicles turn less than their wheels promise, loaders that bend in the middle or
--- motorbikes. The steering watches how far they really turn and asks for that much more.
+-- Some vehicles turn less than their wheels promise. The steering watches how far they really
+-- turn and asks for that much more. How much it takes with a joint in the middle is known.
 
 RoadSteering = {}
 RoadSteering.LOOK_AHEAD_REVERSE = 4
@@ -92,6 +92,12 @@ end
 function RoadSteering.driveTo(driver, dt, x, y, z, isForward, maxSpeed)
     local vehicle = driver.vehicle
     local profile = driver.profile
+    if profile.joint ~= nil then
+        local lx, lz = RoadArticulation.toLocal(profile.joint, x, z)
+        AIVehicleUtil.driveToPoint(vehicle, dt, 1, true, isForward, lx / profile.steerFactor, lz / profile.steerFactor, maxSpeed, false)
+        return
+    end
+
     local node = vehicle:getAIRootNode()
     if isForward and profile.steerNode ~= nil then
         node = profile.steerNode
