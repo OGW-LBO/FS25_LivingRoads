@@ -131,7 +131,7 @@ end
 
 -- settled with a third one already, that comes first
 function RoadEncounter:getIsBound(vehicle)
-    if self.driver.deadlock.isBacking then
+    if self.driver.deadlock.isBacking or self.driver.deadlock.leaving ~= nil then
         return true
     end
 

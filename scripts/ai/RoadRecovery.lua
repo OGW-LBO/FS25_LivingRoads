@@ -26,10 +26,12 @@ function RoadRecovery.new(driver)
 end
 
 
--- neither vehicles and players nor fixed objects within the box, its middle at s on the line
-function RoadRecovery:getIsFree(s)
+-- neither vehicles and players nor fixed objects within the box, its middle at s on the line,
+-- or beside it by the offset towards the own edge of the road
+function RoadRecovery:getIsFree(s, offset)
     local driver = self.driver
     local x, y, z, dirX, dirZ = RoadNetwork.getPathPoint(driver.path, s, driver.pathIndex)
+    x, z = RoadSide.getShifted(x, z, dirX, dirZ, offset or 0)
     local halfWidth = driver.profile.width * 0.5
     if driver.scanner:getIsBoxBlocked(x, y, z, dirX, dirZ, halfWidth + RoadObstacleScanner.SIDE_MARGIN, RoadYield.STATION_STEP * 0.5) then
         return false
@@ -44,21 +46,22 @@ function RoadRecovery:getIsBacking()
 end
 
 
-function RoadRecovery:startBacking(s, distance)
+function RoadRecovery:startBacking(s, distance, offset)
     self.backS = s - distance
+    self.backOffset = offset or 0
     self.backTime = g_time
 end
 
 
 -- how far of the wanted distance it can back up, never beyond the start of the leg
-function RoadRecovery:getFreeDistance(s, leg, wanted)
+function RoadRecovery:getFreeDistance(s, leg, wanted, offset)
     local driver = self.driver
     local step = RoadYield.STATION_STEP
     local rearS = s + driver.profile.back
     local reach = math.min(wanted + RoadRecovery.SAFETY_DISTANCE, rearS - driver.path.s[leg.first])
     local free = 0
     while free < reach do
-        if not self:getIsFree(rearS - free - step * 0.5) then
+        if not self:getIsFree(rearS - free - step * 0.5, offset) then
             break
         end
         free = free + step
@@ -112,14 +115,14 @@ function RoadRecovery:updateBacking(dt, s, speed)
     local driver = self.driver
     local isOver = driver.encounter.role ~= nil or g_time - self.backTime > RoadRecovery.BACK_TIMEOUT
     if not isOver and s > self.backS + RoadYield.BACK_END_DISTANCE then
-        isOver = not self:getIsFree(s + driver.profile.back - RoadYield.STATION_STEP * 0.5)
+        isOver = not self:getIsFree(s + driver.profile.back - RoadYield.STATION_STEP * 0.5, self.backOffset)
     end
     if isOver then
         self.backS = nil
         return false
     end
 
-    local isThere = driver.encounter.yield:updateBackOff(dt, s, self.backS, 0)
+    local isThere = driver.encounter.yield:updateBackOff(dt, s, self.backS, self.backOffset)
     if isThere and speed * 3.6 < RoadDriver.STANDSTILL_SPEED then
         self.backS = nil
     end

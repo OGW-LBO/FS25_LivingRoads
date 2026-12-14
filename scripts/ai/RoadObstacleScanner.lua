@@ -101,7 +101,7 @@ function RoadObstacleScanner:onObstacleOverlap(nodeId)
     if object ~= nil then
         if object.getRootVehicle ~= nil then
             local rootVehicle = object:getRootVehicle()
-            if rootVehicle == self.rootVehicle or (self.passing ~= nil and object == self.passing) then
+            if rootVehicle == self.rootVehicle or rootVehicle == self.ignored or (self.passing ~= nil and object == self.passing) then
                 return true
             end
             self.hitVehicle = rootVehicle
@@ -129,13 +129,15 @@ end
 
 
 -- one box anywhere, with the same rules as the boxes along the path; the vehicle passing us
--- is left out here too, but not what it tows
-function RoadObstacleScanner:getIsBoxBlocked(x, y, z, dirX, dirZ, halfWidth, halfLength)
+-- is left out here too, but not what it tows. The ignored one is left out with all it tows.
+function RoadObstacleScanner:getIsBoxBlocked(x, y, z, dirX, dirZ, halfWidth, halfLength, ignored)
     self.hasHit = false
+    self.ignored = ignored
     y = math.max(y, getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z))
     local halfHeight = RoadObstacleScanner.BOX_HEIGHT * 0.5
     overlapBox(x, y + RoadObstacleScanner.GROUND_CLEARANCE + halfHeight, z, 0, math.atan2(dirX, dirZ), 0,
         halfWidth, halfHeight, halfLength, "onObstacleOverlap", self, self.mask, true, true, true, true)
+    self.ignored = nil
 
     return self.hasHit
 end
