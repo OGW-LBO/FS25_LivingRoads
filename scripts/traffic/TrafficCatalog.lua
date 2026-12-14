@@ -223,13 +223,15 @@ function TrafficCatalog:build(settings, waypoints)
 
             if enabledCategories[item.categoryName] then
                 local maxSpeed = getPositive(getSpecs(item).maxSpeed)
-                if maxSpeed == nil or maxSpeed >= TrafficCatalog.MIN_SPEED then
+                local dimensions = TrafficDimensions.get(filename)
+                -- a motorbike turns far less than its steering angle says and leaves the road
+                if (maxSpeed == nil or maxSpeed >= TrafficCatalog.MIN_SPEED) and not dimensions.isMotorbike then
                     table.insert(self.vehicles, {
                         filename = filename,
                         category = item.categoryName,
                         weight = getWeight(item),
                         power = getPositive(getSpecs(item).power),
-                        bodyWidth = TrafficDimensions.get(filename).width,
+                        bodyWidth = dimensions.width,
                     })
                 end
             elseif trailerSize > 0 then

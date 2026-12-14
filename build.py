@@ -57,6 +57,7 @@ DATEIEN = [
     "scripts/ai/RoadEncounterView.lua",
     "scripts/ai/RoadEncounterGap.lua",
     "scripts/ai/RoadEncounterPlace.lua",
+    "scripts/ai/RoadEncounterRetreat.lua",
     "scripts/ai/RoadEncounterColumn.lua",
     "scripts/ai/RoadEncounterTurn.lua",
     "scripts/ai/RoadEncounterAgreement.lua",

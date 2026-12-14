@@ -28,6 +28,10 @@ RoadYield.ROAD_HALF_WIDTH = 1.75
 RoadYield.PAINT_TOLERANCE = 1
 RoadYield.PROBE_BOTTOM = 0.4
 RoadYield.PROBE_HEIGHT = 2.6
+-- a deck this far above the ground is a bridge, and this close before one nobody waits: the
+-- other one comes off it in the middle and needs the way to move over
+RoadYield.BRIDGE_HEIGHT = 0.3
+RoadYield.BRIDGE_DISTANCE = 10
 
 
 function RoadYield.new(driver)
@@ -49,25 +53,29 @@ function RoadYield.new(driver)
     self.probeMask = CollisionFlag.TREE + CollisionFlag.STATIC_OBJECT + CollisionFlag.BUILDING
     self.hasHit = false
     self.hasRoad = false
+    self.roadY = nil
 
     return self
 end
 
 
-function RoadYield:onRoadRaycast(hitObjectId)
+function RoadYield:onRoadRaycast(hitObjectId, _, hitY)
     self.hasRoad = hitObjectId ~= nil and hitObjectId ~= 0
+    self.roadY = hitY
 
     return false
 end
 
 
--- roads built as objects carry the road collision flag, the game finds them this way as well
-function RoadYield:getIsRoadObject(x, z)
-    local y = getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z)
-    self.hasRoad = false
+-- roads built as objects carry the road collision flag, the game finds them this way as well.
+-- The second value tells whether it is a bridge, with the ground well below it.
+function RoadYield:getIsRoadObject(x, z, lineY)
+    local groundY = getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z)
+    local y = math.max(groundY, lineY or groundY)
+    self.hasRoad, self.roadY = false, nil
     raycastClosest(x, y + 3, z, 0, -1, 0, 6, "onRoadRaycast", self, CollisionFlag.ROAD)
 
-    return self.hasRoad
+    return self.hasRoad, self.hasRoad and self.roadY ~= nil and self.roadY - groundY > RoadYield.BRIDGE_HEIGHT
 end
 
 
@@ -88,18 +96,20 @@ end
 
 -- how far from the line the tyres may go without leaving the road: the tarmac painted on the
 -- terrain, but at least half the width of a usual road, a road object, else a farm track
-function RoadYield:getTyreEdge(x, z, dirX, dirZ, side, isAsphalt, asphaltEdge, roadEdge)
+function RoadYield:getTyreEdge(x, z, dirX, dirZ, side, isAsphalt, asphaltEdge, roadEdge, lineY)
     if isAsphalt then
         return math.max(asphaltEdge, RoadYield.ROAD_HALF_WIDTH), "tarmac"
     end
-    if self:getIsRoadObject(x, z) then
+    local isRoadObject, isBridge = self:getIsRoadObject(x, z, lineY)
+    if isRoadObject then
+        local kind = isBridge and "bridge" or "road object"
         local step = RoadYield.ROAD_STEP
         for d = step, RoadYield.ROAD_REACH, step do
-            if not self:getIsRoadObject(x - dirZ * side * d, z + dirX * side * d) then
-                return d - step, "road object"
+            if not self:getIsRoadObject(x - dirZ * side * d, z + dirX * side * d, lineY) then
+                return d - step, kind
             end
         end
-        return RoadYield.ROAD_REACH, "road object"
+        return RoadYield.ROAD_REACH, kind
     end
 
     if self:getIsNextToAsphalt(x, z, dirX, dirZ) then
@@ -173,12 +183,13 @@ function RoadYield:getStations(fromS, toS)
     end
 
     if missingFirst ~= nil then
-        local points, directions, hint = {}, {}, nil
+        local points, directions, heights, hint = {}, {}, {}, nil
         local lastK = math.floor(path.length / step)
         for k = math.max(0, missingFirst - 1), math.min(lastK, missingLast + 1) do
-            local x, _, z, dirX, dirZ, index = RoadNetwork.getPathPoint(path, k * step, hint)
+            local x, y, z, dirX, dirZ, index = RoadNetwork.getPathPoint(path, k * step, hint)
             hint = index
             table.insert(points, {x, z})
+            table.insert(heights, y)
             table.insert(directions, {dirX, dirZ})
         end
         local clearance = network:measureClearance(points)
@@ -187,8 +198,8 @@ function RoadYield:getStations(fromS, toS)
             local i = k - offset
             local x, z = points[i][1], points[i][2]
             local dirX, dirZ = directions[i][1], directions[i][2]
-            local right = self:measureSide(x, z, dirX, dirZ, 1, clearance.isAsphalt[i], clearance.freeLeft[i], clearance.asphaltLeft[i], clearance.roadLeft[i])
-            local left = self:measureSide(x, z, dirX, dirZ, -1, clearance.isAsphalt[i], clearance.freeRight[i], clearance.asphaltRight[i], clearance.roadRight[i])
+            local right = self:measureSide(x, z, dirX, dirZ, 1, clearance.isAsphalt[i], clearance.freeLeft[i], clearance.asphaltLeft[i], clearance.roadLeft[i], heights[i])
+            local left = self:measureSide(x, z, dirX, dirZ, -1, clearance.isAsphalt[i], clearance.freeRight[i], clearance.asphaltRight[i], clearance.roadRight[i], heights[i])
             local own, other = right, left
             if RoadSide.sign == RoadSide.LEFT then
                 own, other = left, right
@@ -207,10 +218,10 @@ function RoadYield:getStations(fromS, toS)
 end
 
 
-function RoadYield:measureSide(x, z, dirX, dirZ, side, isAsphalt, navFree, asphaltEdge, roadEdge)
+function RoadYield:measureSide(x, z, dirX, dirZ, side, isAsphalt, navFree, asphaltEdge, roadEdge, lineY)
     local free, isObject = self:probeSide(x, z, dirX, dirZ, side, navFree)
-    local tyreEdge, kind = self:getTyreEdge(x, z, dirX, dirZ, side, isAsphalt, asphaltEdge, roadEdge)
-    local room = self:getSideRoom(free, isObject, tyreEdge)
+    local tyreEdge, kind = self:getTyreEdge(x, z, dirX, dirZ, side, isAsphalt, asphaltEdge, roadEdge, lineY)
+    local room = self:getSideRoom(free, isObject, tyreEdge, kind)
     room.navFree, room.obstacle, room.tyreEdge, room.kind = navFree, isObject and free or nil, tyreEdge, kind
 
     return room
@@ -220,7 +231,13 @@ end
 -- how far the vehicle may move to one side: with the tyres on the road, and with the outer
 -- tyres up to VERGE_WIDTH beyond it. The body always keeps clear of obstacles; the cells of
 -- the navigation map are a metre wide, an object found by the probe is where it is.
-function RoadYield:getSideRoom(free, isObject, tyreEdge)
+-- On a bridge the railing stands at the edge, nothing of the vehicle goes beyond that.
+function RoadYield:getSideRoom(free, isObject, tyreEdge, kind)
+    if kind == "bridge" then
+        local room = math.min(tyreEdge, free) - self.halfWidth
+        return {road = room, verge = room}
+    end
+
     local tolerance = RoadSweep.CELL_TOLERANCE
     local body = free - self.halfWidth
     if not isObject then
@@ -307,11 +324,11 @@ end
 -- the first place between fromS and toS where the whole combination can stand far enough to
 -- the side that the other one gets past, with a few metres before it to move over; the front
 -- of the vehicle at the returned position. Both together have to make up separation. A place
--- inside a junction is only taken if there is no other.
+-- inside a junction is only taken if there is no other, one right before a bridge never.
 function RoadYield:findSpot(fromS, toS, separation, isBackwards)
     local profile = self.driver.profile
     local runUp = self:getRunUp()
-    local stations = self:getStations(fromS - profile.length - runUp, toS + RoadYield.SPOT_MARGIN)
+    local stations = self:getStations(fromS - profile.length - runUp, toS + RoadYield.BRIDGE_DISTANCE)
     local step = RoadYield.STATION_STEP
     local stationsBack = math.ceil((profile.length + runUp) / step)
     local stationsAhead = math.ceil(RoadYield.SPOT_MARGIN / step)
@@ -324,7 +341,7 @@ function RoadYield:findSpot(fromS, toS, separation, isBackwards)
     for j = first, last, direction do
         local station = stations[j]
         if station.s >= fromS and station.s <= toS and j - stationsBack >= 1 and j + stationsAhead <= #stations then
-            local isWide = true
+            local isWide = not self:getIsBeforeBridge(stations, j)
             for m = j - stationsBack, j + stationsAhead do
                 if stations[m].verge + stations[m].otherVerge < separation then
                     isWide = false
@@ -351,6 +368,31 @@ function RoadYield:findSpot(fromS, toS, separation, isBackwards)
     end
 
     return junctionS, junctionShift
+end
+
+
+-- how far to the side it may be on a bridge it stands on or is about to reach, else endless
+function RoadYield:getBridgeRoom(s)
+    local profile = self.driver.profile
+    local room = math.huge
+    for _, station in ipairs(self:getStations(s + profile.back, s + profile.front + RoadYield.BRIDGE_DISTANCE)) do
+        if station.kind == "bridge" then
+            room = math.min(room, math.max(0, station.road))
+        end
+    end
+
+    return room
+end
+
+
+function RoadYield:getIsBeforeBridge(stations, j)
+    for m = j, math.min(#stations, j + math.ceil(RoadYield.BRIDGE_DISTANCE / RoadYield.STATION_STEP)) do
+        if stations[m].kind == "bridge" then
+            return true
+        end
+    end
+
+    return false
 end
 
 

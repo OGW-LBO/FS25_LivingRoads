@@ -55,6 +55,7 @@ function RoadEncounter.new(driver)
     self.usesVerge = false
     self.roadRoom = math.huge
     self.vergeRoom = math.huge
+    self.bridgeRoom = math.huge
     self.sizes = {}
     self.result = {offset = 0}
     self.holdS = nil
@@ -76,6 +77,7 @@ function RoadEncounter:clearRole()
     self.haltS = nil
     self.columnTime = nil
     self.isColumnOverdue = false
+    self.isRetreat = false
 end
 
 
@@ -86,11 +88,12 @@ function RoadEncounter:update(dt, path, s, index, speed)
     if self.timer <= 0 then
         self.timer = RoadEncounter.INTERVAL
         self:plan(path, s, index, speed)
+        self.bridgeRoom = self.yield:getBridgeRoom(s)
     end
 
     local step = RoadEncounter.SHIFT_RATE * dt * 0.001
     local carPass = self.driver.carPass
-    local targetOffset = math.max(self.targetOffset, self.turnOffset, carPass.offset)
+    local targetOffset = math.min(math.max(self.targetOffset, self.turnOffset, carPass.offset), self.bridgeRoom)
     self.offset = self.offset + math.clamp(targetOffset - self.offset, -step, step)
 
     local result = self.result
@@ -164,6 +167,7 @@ function RoadEncounter:plan(path, s, index, speed)
     self.isTight = false
     self.usesVerge = false
     self.speed = nil
+    local lastHoldS = self.holdS
     self.holdS = nil
     self.targetOffset = 0
     if partner == nil then
@@ -176,6 +180,13 @@ function RoadEncounter:plan(path, s, index, speed)
         return
     end
     self.partner = partner
+    if other ~= nil and other.driver.deadlock.isBacking and partner.distance > 0 then
+        self.isTight = true
+        self.speed = RoadEncounter.VERGE_SPEED
+        self.targetOffset = self.offset
+        self.holdS = self:getStandbackS(s, partner, lastHoldS)
+        return
+    end
 
     -- room where the two will be side by side: round a vehicle that stands, else all the way to it
     local partnerS = path.s[partner.index]
@@ -204,7 +215,7 @@ function RoadEncounter:plan(path, s, index, speed)
         if measured ~= nil then
             -- it stands: what counts is the room it really leaves
             share = measured
-            isFree = measured <= self.vergeRoom
+            isFree = measured <= self.vergeRoom and not other.isRetreat
         end
     elseif isPassingOther then
         share = math.max(0, need - other.offset)
@@ -271,6 +282,8 @@ function RoadEncounter:plan(path, s, index, speed)
             if other.role == RoadEncounter.ROLE_WAIT then
                 local spotS = partnerS - (other.stopS - other.driver.pathS)
                 self.holdS = spotS - partnerFront - RoadDriver.STOP_GAP - self:getShiftWay(RoadEncounter.PASS_SHARE) - self.driver.profile.front
+            else
+                self.holdS = self:getStandbackS(s, partner, lastHoldS)
             end
         elseif self.isTight then
             passState = "too tight to pass"
@@ -336,7 +349,12 @@ function RoadEncounter:planMakingWay(s)
         if s > self.backS + 1 and not self.driver.recovery:getIsFree(s + self.driver.profile.back - RoadYield.STATION_STEP * 0.5) then
             self.backS = s
         end
-        if s <= self.backS + shift + RoadYield.SPOT_MARGIN then
+        if self.isRetreat then
+            shift = self:getShiftWay(self.roleOffset)
+        end
+        if self.isRetreat and (s > self.backS + shift + RoadYield.SPOT_MARGIN or self:getOverlap(self.roleVehicle) > 0) then
+            self.targetOffset = self:getRetreatOffset(s)
+        elseif s <= self.backS + shift + RoadYield.SPOT_MARGIN then
             self.targetOffset = self.roleOffset
         end
     else
@@ -390,6 +408,7 @@ function RoadEncounter:setRole(role, vehicle, offset, spotS)
     self.haltS = nil
     self.columnTime = nil
     self.isColumnOverdue = false
+    self.isRetreat = false
 
     if isNew and LivingRoads.debug then
         self:printRole(spotS)

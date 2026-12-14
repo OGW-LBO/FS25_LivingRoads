@@ -1,7 +1,8 @@
 -- The way out when neighbours stand in front of each other and nobody moves any more. One that
 -- waits for another already beside it drives on if nothing is ahead of it. Otherwise one
--- without a trailer backs up, whatever was agreed before, and everything is settled anew. Each
--- further try backs up a bit further.
+-- without a trailer backs up to a wider place, see RoadEncounterRetreat. Where there is none it
+-- backs up straight, whatever was agreed before, and everything is settled anew. Each further
+-- try backs up a bit further. Nobody backs up because of a player, that one will move on.
 RoadDeadlock = {}
 local RoadDeadlock_mt = Class(RoadDeadlock)
 
@@ -47,26 +48,45 @@ function RoadDeadlock:getIsStanding()
 end
 
 
--- a neighbour close by that does not move either; nothing as long as anybody near still does
+-- a player on foot or a vehicle that is none of the neighbours stands in the way
+function RoadDeadlock:getIsHeldByPlayer()
+    local scanner = self.driver.scanner
+
+    return scanner.hitKind == RoadObstacleScanner.HIT_PLAYER
+        or (scanner.hitKind == RoadObstacleScanner.HIT_VEHICLE and scanner.hitVehicle ~= nil and LivingRoads.drivers[scanner.hitVehicle] == nil)
+end
+
+
+-- a neighbour close by that does not move either; nothing as long as anybody near still does.
+-- The second value is the nearest one ahead that comes the other way.
 function RoadDeadlock:getHasStandingNeighbour()
     local own = self.driver
-    local x, _, z = getWorldTranslation(own.vehicle:getAIRootNode())
+    local node = own.vehicle:getAIRootNode()
+    local x, _, z = getWorldTranslation(node)
+    local dirX, _, dirZ = localDirectionToWorld(node, 0, 0, 1)
     local isFound = false
+    local opponent, opponentDistance = nil, math.huge
 
     for vehicle, driver in pairs(LivingRoads.drivers) do
         if driver ~= own and driver.state == RoadDriver.STATE_DRIVE and driver.deadlock ~= nil then
             local otherX, _, otherZ = getWorldTranslation(vehicle:getAIRootNode())
             local reach = RoadDeadlock.RANGE + own.profile.length + driver.profile.length
-            if MathUtil.vector2Length(otherX - x, otherZ - z) < reach then
+            local distance = MathUtil.vector2Length(otherX - x, otherZ - z)
+            if distance < reach then
                 if not driver.deadlock:getIsStanding() then
                     return false
                 end
                 isFound = true
+                local otherDirX, _, otherDirZ = localDirectionToWorld(vehicle:getAIRootNode(), 0, 0, 1)
+                if distance < opponentDistance and otherDirX * dirX + otherDirZ * dirZ < RoadEncounter.ONCOMING_DOT
+                    and self:getDistanceAhead(vehicle) > 0 then
+                    opponent, opponentDistance = driver, distance
+                end
             end
         end
     end
 
-    return isFound
+    return isFound, opponent
 end
 
 
@@ -149,7 +169,12 @@ function RoadDeadlock:update(s, leg, speed)
         return
     end
     self.checkTime = g_time + RoadDeadlock.CHECK_INTERVAL
-    if not self:getHasStandingNeighbour() then
+    if self:getIsHeldByPlayer() then
+        self.standingSince = nil
+        return
+    end
+    local isFound, opponent = self:getHasStandingNeighbour()
+    if not isFound then
         return
     end
 
@@ -160,6 +185,10 @@ function RoadDeadlock:update(s, leg, speed)
         driver.scanner.beside = self.leaving
         driver.encounter:clearRole()
         print(string.format("[LivingRoads] %s drives on beside %s, the way ahead is free", driver.vehicle:getName(), self.leaving:getName()))
+        return
+    end
+    if opponent ~= nil and driver.encounter:settleStandoff(opponent.encounter) then
+        self.standingSince, opponent.deadlock.standingSince = nil, nil
         return
     end
     if driver.profile.hasTrailer then

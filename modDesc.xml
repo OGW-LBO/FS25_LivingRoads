@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>OGW</author>
-    <version>2.0.0.67</version>
+    <version>2.0.0.68</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -17,7 +17,7 @@ Die Einstellungen und Wegpunkte findest du im ESC-Menü unter Einstellungen im R
 
 Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server. Ist auf dem Server niemand online, räumt sie ihre Gespanne nach einer Minute ab und schickt sie wieder los, sobald jemand beitritt.
 
-Changelog 2.0.0.67:
+Changelog 2.0.0.68:
 - Die Feldarbeit der Nachbarn ist entfallen, ab 2.0 kümmert sich die Mod nur noch um den Straßenverkehr
 - Neuer Fahrkern auf dem KI-Straßennetz der Karte, mit der echten Fahrphysik der Fahrzeuge
 - Straßen auf Brücken und Straßen darunter werden getrennt behandelt, auch in engen Kehren finden die Gespanne ihren Startplatz
@@ -33,9 +33,10 @@ Changelog 2.0.0.67:
 - An Kreuzungen haben die Autos des Spiels Vorfahrt, auch dort, wo die Karte eigene Abbiegespuren hat. Bei Dauerverkehr lassen sie den Nachbarn nach einer Weile durch
 - An den Ampeln der Karte halten die Nachbarn bei Rot
 - Die Anbaugeräte passen in Breite und Gewicht zum Trecker
+- Reicht der Platz für zwei nicht, setzt einer bis zu einer breiteren Stelle zurück und wartet dort am Rand, auf Brücken wartet niemand mehr
 - Stammfahrzeuge des Nachbarhofs, die immer wiederkommen, mal mit Anhänger oder Gerät, mal solo
 - Licht bei Nacht und Regen
-- Neue Fahrzeugklasse „Autos und Motorräder“, am Anfang aus
+- Neue Fahrzeugklasse „Autos“, am Anfang aus
 - Läuft der Dedicated Server ohne Spieler weiter, werden die Gespanne nach einer Minute abgeräumt
 
 github.com/OGW-LBO/FS25_LivingRoads
@@ -49,7 +50,7 @@ Settings and waypoints are in the ESC menu under Settings, tab "Living Roads", o
 
 The mod works in single player, multiplayer and on dedicated servers. When nobody is online, it clears its combinations after a minute and sends them out again as soon as someone joins.
 
-Changelog 2.0.0.67:
+Changelog 2.0.0.68:
 - The neighbours no longer work the fields, from 2.0 on the mod is all about road traffic
 - New driving core on the map's AI road network, with the real physics of the vehicles
 - Roads on bridges and the roads below them are kept apart, and combinations find their starting place in tight bends as well
@@ -65,9 +66,10 @@ Changelog 2.0.0.67:
 - The cars of the game have the right of way at junctions, also where the map has turning lanes of its own. In endless traffic they let the neighbour through after a while
 - The neighbours stop at the red lights of the map
 - The implements suit the tractor in width and weight
+- Where there is no room for two, one of them backs up to a wider place and waits there at the edge, and nobody waits on bridges any more
 - Regular vehicles of the neighbour farm that keep coming back, with a trailer or implement or alone
 - Lights at night and in rain
-- New vehicle class "Cars and motorbikes", off at first
+- New vehicle class "Cars", off at first
 - If the dedicated server keeps running without players, the combinations are cleared after a minute
 
 github.com/OGW-LBO/FS25_LivingRoads
@@ -81,7 +83,7 @@ Les réglages et les points de passage se trouvent dans le menu ÉCHAP, sous Par
 
 Le mod fonctionne en solo, en multijoueur et sur serveur dédié. Quand personne n'est connecté, il retire ses attelages au bout d'une minute et les renvoie dès que quelqu'un se connecte.
 
-Changelog 2.0.0.67:
+Changelog 2.0.0.68:
 - Les voisins ne travaillent plus les champs, à partir de la 2.0 le mod se consacre entièrement au trafic routier
 - Nouveau moteur de conduite sur le réseau routier IA de la carte, avec la vraie physique des véhicules
 - Les routes sur les ponts et celles qui passent dessous sont séparées, et les attelages trouvent leur point de départ même dans les virages serrés
@@ -97,9 +99,10 @@ Changelog 2.0.0.67:
 - Aux carrefours, les voitures du jeu ont la priorité, même là où la carte a ses propres voies pour tourner ; si le trafic ne s'arrête pas, elles finissent par laisser passer le voisin
 - Les voisins s'arrêtent aux feux rouges de la carte
 - Les outils correspondent au tracteur en largeur et en poids
+- Quand il n'y a pas la place pour deux, l'un recule jusqu'à un endroit plus large et attend au bord, et plus personne n'attend sur les ponts
 - Des véhicules attitrés de la ferme voisine qui reviennent régulièrement, avec remorque, outil ou seuls
 - Feux la nuit et sous la pluie
-- Nouvelle classe de véhicules « Voitures et motos », désactivée au départ
+- Nouvelle classe de véhicules « Voitures », désactivée au départ
 - Si le serveur dédié tourne sans joueurs, les attelages sont retirés au bout d'une minute
 
 github.com/OGW-LBO/FS25_LivingRoads
@@ -492,14 +495,14 @@ github.com/OGW-LBO/FS25_LivingRoads
             <fr>Les voisins conduisent aussi des télescopiques du magasin.</fr>
         </text>
         <text name="NF_wpCatCars_short">
-            <en>Cars and motorbikes</en>
-            <de>Autos und Motorräder</de>
-            <fr>Voitures et motos</fr>
+            <en>Cars</en>
+            <de>Autos</de>
+            <fr>Voitures</fr>
         </text>
         <text name="NF_wpCatCars_long">
-            <en>The neighbours also drive cars, pickups, utility vehicles and motorbikes from the shop, without anything attached.</en>
-            <de>Die Nachbarn fahren auch Autos, Pickups, Kleintransporter und Motorräder aus dem Shop, ohne Anhänger.</de>
-            <fr>Les voisins conduisent aussi des voitures, pick-up, utilitaires et motos du magasin, sans rien d'attelé.</fr>
+            <en>The neighbours also drive cars, pickups and utility vehicles from the shop, without anything attached.</en>
+            <de>Die Nachbarn fahren auch Autos, Pickups und Kleintransporter aus dem Shop, ohne Anhänger.</de>
+            <fr>Les voisins conduisent aussi des voitures, pick-up et utilitaires du magasin, sans rien d'attelé.</fr>
         </text>
         <text name="NF_wpEntry">
             <en>%d – %s – %.0f m</en>

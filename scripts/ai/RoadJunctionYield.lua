@@ -32,7 +32,7 @@ RoadJunctionYield.HARD_BRAKING = 3
 RoadJunctionYield.CLEAR_TIME = 1000
 -- after this long the cars are asked to stop this far before the line, on every lane once a
 -- car is far enough off to do so; then only those go first that are about to come through
-RoadJunctionYield.MAX_WAIT = 30000
+RoadJunctionYield.MAX_WAIT = 15000
 -- and after this long it goes anyway, cars beside the known lanes cannot be asked
 RoadJunctionYield.LAST_WAIT = 60000
 RoadJunctionYield.TIME_ASKING = 2.5
