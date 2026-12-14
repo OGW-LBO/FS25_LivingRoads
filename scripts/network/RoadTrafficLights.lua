@@ -1,21 +1,18 @@
--- The traffic lights of the map. Each of them has movements: a set of lamps that switch
--- together and the points where the cars of the game stop for them. The game tells a movement
--- its colour with every phase, that is listened to here. A movement and its stopping points are
--- known from its first change on, maps without traffic lights never call. Server only.
+-- The traffic lights of the map, with the points where the cars of the game stop for them. Those
+-- points and the colours of every phase come from the file of the light. The game reports each
+-- change, that is listened to here: it gives away the light itself and the phase it is in. Maps
+-- without traffic lights never report anything. Server only.
 RoadTrafficLights = {}
 
 RoadTrafficLights.AMBER = "AMBER"
 RoadTrafficLights.IS_CLOSED = {RED = true, RED_AMBER = true, AMBER = true}
--- the tables of a movement are searched this deep for the nodes of its stopping points
-RoadTrafficLights.MAX_DEPTH = 4
-RoadTrafficLights.MAX_VALUES = 2000
-RoadTrafficLights.MAX_LEVELS = 10
 -- a stopping point this close to a path that runs its way is on it
 RoadTrafficLights.PATH_DISTANCE = 2.5
 RoadTrafficLights.PATH_HEIGHT = 4
 RoadTrafficLights.PATH_MIN_DOT = 0.7
 
-RoadTrafficLights.movements = {}
+-- by the light itself
+RoadTrafficLights.lights = {}
 RoadTrafficLights.points = {}
 
 
@@ -29,7 +26,7 @@ function RoadTrafficLights.install()
     local original = class.setMovementState
     RoadTrafficLights.original = original
     RoadTrafficLights.listener = function(light, movement, state, ...)
-        RoadTrafficLights.onMovementState(light, movement, state)
+        RoadTrafficLights.onChange(light)
 
         return original(light, movement, state, ...)
     end
@@ -48,91 +45,61 @@ end
 
 
 function RoadTrafficLights.reset()
-    RoadTrafficLights.movements = {}
+    RoadTrafficLights.lights = {}
     RoadTrafficLights.points = {}
 end
 
 
-local function getIsBelow(node, root)
-    for _ = 1, RoadTrafficLights.MAX_LEVELS do
-        if node == root then
-            return true
-        elseif node == nil or node == 0 then
-            return false
-        end
-        node = getParent(node)
+-- a light without a readable file stays in the list with no movements, so it is tried only once
+function RoadTrafficLights.addLight(light)
+    local entry = {movements = {}, steps = {}}
+    RoadTrafficLights.lights[light] = entry
+
+    local movements, steps, problem = RoadTrafficLightFile.load(light.xmlFilename, light.node)
+    if problem ~= nil then
+        print(string.format("[LivingRoads] Traffic light %s: %s", light.xmlFilename, problem))
     end
-
-    return false
-end
-
-
--- the lamps are shapes, lights or groups of them, a stopping point is an empty transform group
-local function getIsStoppingPoint(value, root)
-    if value <= 0 or value ~= math.floor(value) or value == root or not entityExists(value) then
-        return false
-    end
-
-    return getNumOfChildren(value) == 0 and not getHasClassId(value, ClassIds.SHAPE) and not getHasClassId(value, ClassIds.LIGHT_SOURCE)
-        and getIsBelow(value, root)
-end
-
-
-local function collectNodes(entry, depth, root, search)
-    search.seen[entry] = true
-    for key, value in pairs(entry) do
-        search.numValues = search.numValues + 1
-        if search.numValues > RoadTrafficLights.MAX_VALUES then
-            return
-        end
-        if type(value) == "number" then
-            if not search.isFound[value] and getIsStoppingPoint(value, root) then
-                search.isFound[value] = true
-                table.insert(search.nodes, value)
-            end
-        elseif type(value) == "table" and depth < RoadTrafficLights.MAX_DEPTH and not search.seen[value] then
-            if type(key) == "string" then
-                table.insert(search.names, key)
-            end
-            collectNodes(value, depth + 1, root, search)
-        end
-    end
-end
-
-
-function RoadTrafficLights.addMovement(light, movement)
-    local entry = {numPoints = 0}
-    RoadTrafficLights.movements[movement] = entry
-    if type(light.node) ~= "number" then
+    if movements == nil then
         return entry
     end
 
-    local search = {seen = {[light] = true}, isFound = {}, nodes = {}, names = {}, numValues = 0}
-    collectNodes(movement, 1, light.node, search)
-    for _, node in ipairs(search.nodes) do
-        local x, y, z = getWorldTranslation(node)
-        local dirX, _, dirZ = localDirectionToWorld(node, 0, 0, 1)
-        local length = MathUtil.vector2Length(dirX, dirZ)
-        if length > 0.01 then
-            entry.numPoints = entry.numPoints + 1
-            table.insert(RoadTrafficLights.points, {node = node, movement = entry, x = x, y = y, z = z, dirX = dirX / length, dirZ = dirZ / length})
+    entry.steps = steps
+    local numPoints = 0
+    for id, movement in pairs(movements) do
+        local state = {}
+        entry.movements[id] = state
+        for _, node in ipairs(movement.nodes) do
+            local x, y, z = getWorldTranslation(node)
+            local dirX, _, dirZ = localDirectionToWorld(node, 0, 0, 1)
+            local length = MathUtil.vector2Length(dirX, dirZ)
+            if length > 0.01 then
+                numPoints = numPoints + 1
+                table.insert(RoadTrafficLights.points, {node = node, movement = state, x = x, y = y, z = z, dirX = dirX / length, dirZ = dirZ / length})
+            end
         end
     end
-    print(string.format("[LivingRoads] Traffic light with %d stopping points (%s)", entry.numPoints, table.concat(search.names, " ")))
+    print(string.format("[LivingRoads] Traffic light with %d stopping points and %d steps", numPoints, #steps))
 
     return entry
 end
 
 
-function RoadTrafficLights.onMovementState(light, movement, state)
-    if type(light) ~= "table" or type(movement) ~= "table" then
+-- the game has set the new step before it reports the colours
+function RoadTrafficLights.onChange(light)
+    if type(light) ~= "table" or type(light.node) ~= "number" or type(light.xmlFilename) ~= "string" then
         return
     end
 
-    local entry = RoadTrafficLights.movements[movement] or RoadTrafficLights.addMovement(light, movement)
-    if entry.state ~= state then
-        entry.state = state
-        entry.changeTime = g_time
+    local entry = RoadTrafficLights.lights[light] or RoadTrafficLights.addLight(light)
+    local step = entry.steps[light.currentPhaseArrangementIndex]
+    if step == nil then
+        return
+    end
+    for id, movement in pairs(entry.movements) do
+        if movement.state ~= step[id] then
+            movement.state = step[id]
+            movement.changeTime = g_time
+        end
     end
 end
 
