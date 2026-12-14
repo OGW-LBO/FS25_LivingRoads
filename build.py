@@ -89,6 +89,7 @@ DATEIEN = [
     "help/hilfe_tasten.dds",
     "help/hilfe_icons.dds",
     "help/hilfe_icons.xml",
+    "scripts/traffic/TrafficDimensions.lua",
     "scripts/traffic/TrafficCatalog.lua",
     "scripts/traffic/TrafficFarm.lua",
     "scripts/traffic/TrafficEntryLock.lua",

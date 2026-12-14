@@ -14,6 +14,10 @@ TrafficCatalog.IMPLEMENT_NO_WIDTH_WEIGHT = 1000
 TrafficCatalog.IMPLEMENT_WIDTH_PER_TON = 1.2
 TrafficCatalog.IMPLEMENT_MIN_WIDTH = 3
 TrafficCatalog.IMPLEMENT_MAX_WIDTH = 6
+-- nothing behind the tractor may be wider than this, measured in widths of the tractor
+TrafficCatalog.WIDTH_FACTOR = 1.5
+-- a hopper on the three-point linkage, filled up with about a kilogram per litre
+TrafficCatalog.MOUNTED_WEIGHT_FACTOR = 0.6
 
 TrafficCatalog.IMPLEMENT_CATEGORIES = {
     TEDDERS = true, WINDROWERS = true, MOWERS = true, PLOWS = true, POWERHARROWS = true,
@@ -176,6 +180,7 @@ function TrafficCatalog:updateWarmUp()
         index = index + 1
         if getIsCandidate(item) and item.specs == nil then
             getSpecs(item)
+            TrafficDimensions.get(item.xmlFilename)
             if getTimeSec() >= deadline then
                 break
             end
@@ -224,6 +229,7 @@ function TrafficCatalog:build(settings, waypoints)
                         category = item.categoryName,
                         weight = getWeight(item),
                         power = getPositive(getSpecs(item).power),
+                        bodyWidth = TrafficDimensions.get(filename).width,
                     })
                 end
             elseif trailerSize > 0 then
@@ -246,7 +252,8 @@ function TrafficCatalog:addImplement(item, maxCapacity, maxTrailerWeight)
 
     local weight = getWeight(item)
     local capacity = getCapacity(item)
-    local entry = {filename = item.xmlFilename, weight = weight, neededPower = getNeededPower(item)}
+    local dimensions = TrafficDimensions.get(item.xmlFilename)
+    local entry = {filename = item.xmlFilename, weight = weight, neededPower = getNeededPower(item), bodyWidth = dimensions.width}
 
     if getIsInCategories(item, TrafficCatalog.IMPLEMENT_CATEGORIES) then
         local width = getWorkingWidth(item)
@@ -258,15 +265,22 @@ function TrafficCatalog:addImplement(item, maxCapacity, maxTrailerWeight)
     elseif getIsInCategories(item, TrafficCatalog.TRAILER_CATEGORIES) then
         if (capacity == nil or capacity <= maxCapacity) and weight ~= nil and weight <= maxTrailerWeight then
             entry.isTrailer = true
+            if dimensions.isMounted then
+                entry.mountedWeight = weight + (capacity or 0)
+            end
             table.insert(self.trailers, entry)
         end
     end
 end
 
 
--- the tractor needs the power and must not be pushed around by the weight behind it
+-- the tractor needs the power, must not be pushed around by the weight behind it and must not
+-- disappear in front of something far wider than itself
 function TrafficCatalog.getFits(vehicle, entry)
     if entry.neededPower ~= nil and vehicle.power ~= nil and entry.neededPower > vehicle.power then
+        return false
+    end
+    if entry.bodyWidth ~= nil and vehicle.bodyWidth ~= nil and entry.bodyWidth > vehicle.bodyWidth * TrafficCatalog.WIDTH_FACTOR then
         return false
     end
     -- trailers and implements in the lists always have a weight
@@ -274,6 +288,9 @@ function TrafficCatalog.getFits(vehicle, entry)
         return true
     end
 
+    if entry.mountedWeight ~= nil then
+        return entry.mountedWeight <= vehicle.weight * TrafficCatalog.MOUNTED_WEIGHT_FACTOR
+    end
     if entry.isTrailer then
         return entry.weight <= vehicle.weight * TrafficCatalog.TRAILER_WEIGHT_FACTOR
     end
