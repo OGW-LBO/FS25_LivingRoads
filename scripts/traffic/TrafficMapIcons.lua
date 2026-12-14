@@ -44,6 +44,9 @@ function TrafficMapIcons.new(directory)
     self.directory = directory
     self.hotspots = {}
     self.isVisible = true
+    -- still set when the map draws the next time, the last drawing was broken off by an error
+    self.isDrawing = false
+    self.areLabelsOff = false
     self:loadClientFile()
 
     return self
@@ -125,10 +128,19 @@ end
 
 -- the number goes top right of the icon, at the position the map drew it last
 function TrafficMapIcons:drawLabels()
-    if #self.hotspots == 0 or MapHotspot.getLastScreenPosition == nil then
+    if self.areLabelsOff or #self.hotspots == 0 or MapHotspot.getLastScreenPosition == nil then
+        return
+    end
+    if self.isDrawing then
+        self.isDrawing = false
+        self.areLabelsOff = true
+        setTextBold(false)
+        setTextColor(1, 1, 1, 1)
+        print("[LivingRoads] The numbers of the waypoints on the map stay off because of the error above")
         return
     end
 
+    self.isDrawing = true
     setTextBold(true)
     setTextColor(1.0, 0.9, 0.3, 1)
     for _, hotspot in ipairs(self.hotspots) do
@@ -139,6 +151,7 @@ function TrafficMapIcons:drawLabels()
     end
     setTextBold(false)
     setTextColor(1, 1, 1, 1)
+    self.isDrawing = false
 end
 
 

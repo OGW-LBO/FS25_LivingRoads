@@ -68,6 +68,7 @@ source(modDirectory .. "scripts/traffic/TrafficSpawnPlaces.lua")
 source(modDirectory .. "scripts/traffic/TrafficSpawner.lua")
 source(modDirectory .. "scripts/traffic/TrafficPool.lua")
 source(modDirectory .. "scripts/traffic/TrafficParking.lua")
+source(modDirectory .. "scripts/traffic/TrafficTargets.lua")
 source(modDirectory .. "scripts/traffic/TrafficRegulars.lua")
 source(modDirectory .. "scripts/traffic/TrafficMapAdvice.lua")
 source(modDirectory .. "scripts/traffic/TrafficScheduler.lua")
@@ -145,15 +146,17 @@ function LivingRoads:deleteMap()
 
     self.roadNetwork = nil
     self.drivers = {}
-    LivingRoadsAttachEvent.pending = {}
+    LivingRoadsAttachEvent.reset()
 end
 
 
 function LivingRoads:update(dt)
+    TrafficGuard.handleAborted()
+
     local traffic = TrafficData.instance
     if traffic ~= nil and traffic.mapRigs ~= nil then
-        traffic.mapRigs:update(dt)
-        traffic.characters:update(dt)
+        TrafficGuard.runPart(TrafficGuard.PART_MAP, traffic.mapRigs.update, traffic.mapRigs, dt)
+        TrafficGuard.runPart(TrafficGuard.PART_FIGURES, traffic.characters.update, traffic.characters, dt)
     end
     LivingRoadsAttachEvent.update()
     TrafficTiming.update()
@@ -164,7 +167,6 @@ function LivingRoads:update(dt)
         return
     end
 
-    TrafficGuard.handleAborted()
     TrafficGuard.runPart(TrafficGuard.PART_NETWORK, self.roadNetwork.updateBuild, self.roadNetwork)
 
     local startTime = TrafficTiming.start()

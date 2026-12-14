@@ -10,6 +10,10 @@ RoadNetwork.CORNER_TURN_IN = 3
 RoadNetwork.CORNER_MAX_OVERSHOOT = 4
 RoadNetwork.SEARCH_LIMIT = 6000
 RoadNetwork.SEARCH_LIMIT_PER_NODE = 4
+-- a target counts as a dead end for a vehicle that reaches fewer nodes than this from there, on
+-- a small network it is this share of the main one
+RoadNetwork.EXIT_NODES = 100
+RoadNetwork.EXIT_SHARE = 0.25
 
 
 function RoadNetwork:getNearestNode(x, z, maxDistance)
@@ -207,7 +211,7 @@ function RoadNetwork:newRouteSearch(fromIndex, targetX, targetZ, arrivals, profi
         nodes = self.nodes, targetX = targetX, targetZ = targetZ, arrivals = arrivals, profile = profile, vehicleProfile = vehicleProfile,
         heap = {}, heapSize = 0, cost = {[fromIndex] = 0}, cameFrom = {}, cameBy = {}, closed = {},
         arrivalCost = math.huge, iterations = 0, limit = math.max(RoadNetwork.SEARCH_LIMIT, #self.nodes * RoadNetwork.SEARCH_LIMIT_PER_NODE),
-        numReached = 0, refused = {}, refusedNames = {}
+        numReached = 0, maxReached = math.huge, refused = {}, refusedNames = {}
     }
     push(job, fromIndex, estimate(job, fromIndex))
 
@@ -221,7 +225,7 @@ function RoadNetwork:continueRouteSearch(job, deadline)
     local cost, closed, arrivals = job.cost, job.closed, job.arrivals
     while true do
         if job.current == nil then
-            if job.heapSize == 0 or job.iterations >= job.limit then
+            if job.heapSize == 0 or job.iterations >= job.limit or job.numReached >= job.maxReached then
                 return true
             end
             if deadline ~= nil and getTimeSec() >= deadline then
@@ -312,9 +316,28 @@ function RoadNetwork:startPathSearch(startX, startZ, dirX, dirZ, targetX, target
 end
 
 
+-- whether the vehicle gets away again from where its path ends: spreads out from there until it
+-- has reached enough of the network
+function RoadNetwork:newExitSearch(job)
+    local index = job.search.arrival
+    local node = self.nodes[index]
+    local search = self:newRouteSearch(index, node.x, node.z, {}, job.profile, job.profile)
+    search.maxReached = math.min(RoadNetwork.EXIT_NODES, math.floor(table.size(self.mainNetwork) * RoadNetwork.EXIT_SHARE))
+
+    return search
+end
+
+
 -- true once done, then job.path holds the path or job.reason why there is none. The path is
--- built in the call after the search, so the two do not add up in one frame.
+-- built in the call after the search, so the two do not add up in one frame. With checkExit set
+-- job.isDeadEnd tells in the end whether the vehicle would be stuck there.
 function RoadNetwork:continuePathSearch(job, deadline)
+    if job.exitSearch ~= nil then
+        local isDone = self:continueRouteSearch(job.exitSearch, deadline)
+        job.isDeadEnd = job.exitSearch.numReached < job.exitSearch.maxReached
+        return isDone
+    end
+
     if not job.isSearched then
         job.isSearched = self:continueRouteSearch(job.search, deadline)
         if not job.isSearched or deadline ~= nil then
@@ -338,6 +361,10 @@ function RoadNetwork:continuePathSearch(job, deadline)
         path.startDistance = job.startDistance
     end
     job.path, job.reason = path, reason
+    if path ~= nil and job.checkExit then
+        job.exitSearch = self:newExitSearch(job)
+        return false
+    end
 
     return true
 end

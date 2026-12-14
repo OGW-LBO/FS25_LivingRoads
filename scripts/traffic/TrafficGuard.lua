@@ -2,7 +2,8 @@
 -- game for that frame, and if it comes back every frame nothing is saved and nobody can join.
 -- So the work on a combination is noted before it starts and crossed out when it is done. What
 -- is still noted in the next update was broken off by an error: that combination goes, all the
--- others drive on. The error itself is in the log already. Server only.
+-- others drive on. The error itself is in the log already. Combinations are the matter of the
+-- server, the parts are also guarded where somebody plays.
 TrafficGuard = {}
 
 -- a path driver, the subject is its vehicle
@@ -15,6 +16,8 @@ TrafficGuard.PART = 3
 TrafficGuard.PART_NETWORK = "road network"
 TrafficGuard.PART_TRAFFIC = "traffic management"
 TrafficGuard.PART_SCHEDULER = "sending out"
+TrafficGuard.PART_MAP = "map symbols of the combinations"
+TrafficGuard.PART_FIGURES = "driver figures"
 
 -- what was being done to the subject, each step does less than the one before
 TrafficGuard.STAGE_WORK = 0
@@ -24,6 +27,8 @@ TrafficGuard.STAGE_DELETE = 2
 TrafficGuard.PART_PAUSE = 30000
 TrafficGuard.PART_MAX_ERRORS = 3
 TrafficGuard.PART_ERROR_WINDOW = 600000
+-- nobody needs these to play, they go off with the first error
+TrafficGuard.PART_LIMITS = {[TrafficGuard.PART_MAP] = 1}
 
 TrafficGuard.count = 0
 TrafficGuard.kinds = {}
@@ -168,7 +173,7 @@ end
 -- nothing of the mod touches it afterwards; returns its path driver
 function TrafficGuard.takeOffLists(pool, rig)
     rig.isRemoved = true
-    rig.routeJob = nil
+    rig.routeJob, rig.deadEndJob = nil, nil
     table.removeElement(pool.rigs, rig)
     if rig.tractor == nil then
         return nil
@@ -209,10 +214,10 @@ function TrafficGuard.onPartAborted(name)
     part.numErrors = part.numErrors + 1
     part.errorTime = g_time
     part.resumeTime = g_time + TrafficGuard.PART_PAUSE
-    part.isOff = part.numErrors >= TrafficGuard.PART_MAX_ERRORS
+    part.isOff = part.numErrors >= (TrafficGuard.PART_LIMITS[name] or TrafficGuard.PART_MAX_ERRORS)
 
     if part.isOff then
-        print(string.format("[LivingRoads] %d errors in the %s, it stays off until the next start", part.numErrors, name))
+        print(string.format("[LivingRoads] %d error(s) in the %s, off until the next start", part.numErrors, name))
     else
         print(string.format("[LivingRoads] The error above stopped the %s, it goes on in %d s", name, TrafficGuard.PART_PAUSE / 1000))
     end

@@ -161,121 +161,6 @@ function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance, useSpawnP
 end
 
 
-function TrafficPool:getTargets(x, z)
-    -- waypoints only count where their road belongs to the main network
-    local network = LivingRoads.roadNetwork
-    local targets = {}
-    for _, waypoint in ipairs(self.traffic.waypoints.waypoints) do
-        if waypoint.category ~= TrafficWaypoints.CATEGORY_SPAWN
-            and MathUtil.vector2Length(waypoint.x - x, waypoint.z - z) >= TrafficPool.TARGET_MIN_DISTANCE then
-            local index = network:getNearestNode(waypoint.x, waypoint.z, TrafficPool.WAYPOINT_ROAD_DISTANCE)
-            if index ~= nil and network.mainNetwork[index] then
-                table.insert(targets, waypoint)
-            end
-        end
-    end
-
-    -- with few waypoints places of the main network are mixed in
-    if #targets < TrafficPool.MIN_WAYPOINT_TARGETS then
-        for _ = 1, TrafficPool.ROAD_TARGET_CHECKS do
-            local index = math.random(#network.nodes)
-            local node = network.nodes[index]
-            local distance = MathUtil.vector2Length(node.x - x, node.z - z)
-            if network.mainNetwork[index] and distance >= TrafficPool.ROAD_TARGET_MIN_DISTANCE and distance <= TrafficPool.ROAD_TARGET_MAX_DISTANCE
-                and not network:getIsNearLaneCut(node.x, node.z, TrafficPool.TARGET_CUT_DISTANCE) then
-                table.insert(targets, node)
-            end
-        end
-    end
-
-    for i = #targets, 2, -1 do
-        local j = math.random(i)
-        targets[i], targets[j] = targets[j], targets[i]
-    end
-
-    return targets
-end
-
-
--- picks the targets now, the routes are searched from the next frame on, see tryNextTarget
-function TrafficPool:sendOff(rig)
-    local x, _, z = getWorldTranslation(rig.tractor.rootNode)
-
-    local startTime = TrafficTiming.start()
-    local targets = self:getTargets(x, z)
-    TrafficTiming.measure(startTime, "Combination %d target search", rig.id)
-
-    rig.isRetry = rig.state == TrafficPool.STATE_WAITING
-    rig.pendingTargets = targets
-    rig.targetIndex = 0
-    rig.routeReason = "no target"
-    rig.state = TrafficPool.STATE_ROUTING
-end
-
-
-function TrafficPool:tryNextTarget(rig, deadline)
-    local tractor = rig.tractor
-    local job = rig.routeJob
-    if job ~= nil then
-        local startTime = TrafficTiming.start()
-        local isDone = LivingRoads.roadNetwork:continuePathSearch(job, deadline)
-        TrafficTiming.measure(startTime, "Combination %d route %d", rig.id, rig.targetIndex)
-        if not isDone then
-            return
-        end
-
-        rig.routeJob = nil
-        rig.routeReason = LivingRoads:finishDriveSearch(job)
-        local driver = LivingRoads.drivers[tractor]
-        if driver ~= nil then
-            rig.pendingTargets = nil
-            rig.driver = driver
-            rig.target = rig.routeTarget
-            rig.state = TrafficPool.STATE_DRIVING
-            rig.movedTime = nil
-        end
-        return
-    end
-
-    local index = rig.targetIndex + 1
-    local target = rig.pendingTargets[index]
-    if target ~= nil and index <= TrafficPool.MAX_TARGETS then
-        rig.targetIndex = index
-        local reason
-        rig.routeJob, reason = LivingRoads:startDriveSearch(tractor, target.x, target.z, false, nil)
-        rig.routeTarget = target
-        if rig.routeJob == nil then
-            rig.routeReason = reason
-        end
-        return
-    end
-
-    rig.pendingTargets = nil
-    local reason = tostring(rig.routeReason)
-    local x, _, z = getWorldTranslation(tractor.rootNode)
-    if not TrafficScheduler.getIsSeen(x, z) then
-        self:removeRig(rig, reason)
-        return
-    end
-
-    if not rig.isRetry then
-        rig.waitStart = g_time
-    end
-    -- standing on the roadway it holds up everybody behind it
-    if not self:getIsOffRoad(x, z) and (not TrafficScheduler.getIsNear(x, z, TrafficScheduler.SIGHT_NEAR)
-        or g_time - rig.waitStart >= TrafficPool.ROAD_WAIT_TIME) then
-        self:removeRig(rig, "no route, stood on the road, " .. reason)
-        return
-    end
-
-    if not rig.isRetry then
-        print(string.format("[LivingRoads] Combination %d waits, %s", rig.id, reason))
-    end
-    rig.state = TrafficPool.STATE_WAITING
-    rig.retryTime = g_time + TrafficPool.WAIT_RETRY_TIME
-end
-
-
 function TrafficPool:getIsOffRoad(x, z)
     local network = LivingRoads.roadNetwork
     local index = network:getNearestNode(x, z, TrafficPool.ROAD_SEARCH_DISTANCE)
@@ -397,7 +282,7 @@ function TrafficPool:update(dt)
             if rig.tractor.isDeleted then
                 self:removeRig(rig, "vehicle gone")
             elseif rig.tractor:getIsControlled() then
-                rig.routeJob = nil
+                rig.routeJob, rig.deadEndJob = nil, nil
                 table.removeElement(self.rigs, rig)
                 print(string.format("[LivingRoads] Combination %d left to the player", rig.id))
             elseif state == TrafficPool.STATE_ROUTING then
@@ -415,7 +300,7 @@ end
 function TrafficPool:removeRig(rig, reason)
     local level = TrafficGuard.enter(TrafficGuard.RIG, rig, TrafficGuard.STAGE_REMOVE)
     -- a route search still running ends with the combination
-    rig.routeJob = nil
+    rig.routeJob, rig.deadEndJob = nil, nil
     rig.pendingTargets = nil
     local tractor = rig.tractor
     if tractor ~= nil and not tractor.isDeleted then

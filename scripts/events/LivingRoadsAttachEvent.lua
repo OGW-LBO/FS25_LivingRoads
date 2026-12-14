@@ -9,6 +9,14 @@ InitEventClass(LivingRoadsAttachEvent, "LivingRoadsAttachEvent")
 
 LivingRoadsAttachEvent.WAIT_TIME = 30000
 LivingRoadsAttachEvent.pending = {}
+-- the coupling being worked on; still set in the next frame it was broken off by an error
+LivingRoadsAttachEvent.current = nil
+
+
+function LivingRoadsAttachEvent.reset()
+    LivingRoadsAttachEvent.pending = {}
+    LivingRoadsAttachEvent.current = nil
+end
 
 
 function LivingRoadsAttachEvent.emptyNew()
@@ -83,8 +91,15 @@ end
 -- client side, called every frame
 function LivingRoadsAttachEvent.update()
     local pending = LivingRoadsAttachEvent.pending
+    if LivingRoadsAttachEvent.current ~= nil then
+        table.removeElement(pending, LivingRoadsAttachEvent.current)
+        LivingRoadsAttachEvent.current = nil
+        print("[LivingRoads] A neighbour implement stays uncoupled here because of the error above")
+    end
+
     for i = #pending, 1, -1 do
         local entry = pending[i]
+        LivingRoadsAttachEvent.current = entry
         local tractor = getSyncedVehicle(entry.tractorId)
         local implement = getSyncedVehicle(entry.implementId)
 
@@ -97,5 +112,6 @@ function LivingRoadsAttachEvent.update()
             table.remove(pending, i)
             print("[LivingRoads] A neighbour implement could not be coupled, the vehicles did not arrive in time")
         end
+        LivingRoadsAttachEvent.current = nil
     end
 end
