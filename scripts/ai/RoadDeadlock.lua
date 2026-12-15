@@ -327,6 +327,10 @@ function RoadDeadlock:update(s, leg, speed)
     self.tries = self.tries + 1
     self.triedS = s
     self.isBacking = true
+    if opponent ~= nil then
+        driver.encounter:setFailed(opponent.vehicle, s)
+        opponent.encounter:setFailed(driver.vehicle, opponent.pathS)
+    end
     -- the others near wait for their turn to try
     self.standingSince = nil
     driver.encounter:clearRole()

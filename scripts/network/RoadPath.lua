@@ -67,7 +67,13 @@ function RoadNetwork:createPath(route, edges, profile, start)
 
     local first = nodes[route[1]]
     if start ~= nil then
+        if start.runUpT ~= nil then
+            local x, y, z = getSplinePosition(start.spline, start.runUpT)
+            add(x, y, z, start.runUpIndex)
+            addSpline(start.spline, start.runUpT, start.t, start.runUpIndex)
+        end
         add(start.x, start.y, start.z, route[1])
+        path.startIndex = #path.x
         addSpline(start.spline, start.t, first.t, route[1])
     end
     add(first.x, first.y, first.z, route[1])
@@ -143,6 +149,7 @@ function RoadNetwork:createPath(route, edges, profile, start)
 
     self:applyOffsets(path, profile)
     RoadNetwork.updatePathDistances(path)
+    path.startS = path.s[path.startIndex or 1]
     self:updatePathSpeeds(path, profile)
 
     self:addMapJunctions(path)

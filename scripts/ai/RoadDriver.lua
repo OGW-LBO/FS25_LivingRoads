@@ -41,6 +41,7 @@ function RoadDriver.new(vehicle, path, profile)
     self.profile = profile
     self.state = RoadDriver.STATE_WAIT_EXIT
     self.nextTraceTime = 0
+    self.startHeldSince = nil
 
     return self
 end
@@ -66,7 +67,7 @@ function RoadDriver:update(dt)
     if self.state == RoadDriver.STATE_WAIT_EXIT then
         local partner = self.startWith
         local isPartnerHeld = partner ~= nil and not partner.isDeleted and partner:getIsControlled()
-        if not isControlled and not isPartnerHeld then
+        if not isControlled and not isPartnerHeld and not self:getIsStartHeld() then
             self:startDriving()
         end
         return
@@ -126,7 +127,7 @@ function RoadDriver:startDriving()
     self.legIndex = 1
     local leg = path.legs[1]
     local headingX, headingZ = self:getMovingDirection(leg)
-    self.pathIndex, self.pathS = RoadNetwork.projectOnPath(path, x, z, 1, RoadDriver.SEARCH_WINDOW, leg.first, leg.last, headingX, headingZ)
+    self.pathIndex, self.pathS = RoadNetwork.projectOnPath(path, x, z, path.startIndex or 1, RoadDriver.SEARCH_WINDOW, leg.first, leg.last, headingX, headingZ)
     self.scanner = RoadObstacleScanner.new(vehicle, self.profile)
     self.junctionYield = RoadJunctionYield.new(vehicle, self.profile)
     self.lightStop = RoadLightStop.new(self)

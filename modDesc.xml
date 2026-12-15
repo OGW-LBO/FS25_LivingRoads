@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>OGW</author>
-    <version>2.0.0.70</version>
+    <version>2.0.0.71</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -17,7 +17,7 @@ Die Einstellungen und Wegpunkte findest du im ESC-Menü unter Einstellungen im R
 
 Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server. Ist auf dem Server niemand online, räumt sie ihre Gespanne nach einer Minute ab und schickt sie wieder los, sobald jemand beitritt.
 
-Changelog 2.0.0.70:
+Changelog 2.0.0.71:
 - Die Feldarbeit der Nachbarn ist entfallen, ab 2.0 kümmert sich die Mod nur noch um den Straßenverkehr
 - Neuer Fahrkern auf dem KI-Straßennetz der Karte, mit der echten Fahrphysik der Fahrzeuge
 - Straßen auf Brücken und Straßen darunter werden getrennt behandelt, auch in engen Kehren finden die Gespanne ihren Startplatz
@@ -34,6 +34,10 @@ Changelog 2.0.0.70:
 - An den Ampeln der Karte halten die Nachbarn bei Rot
 - Die Anbaugeräte passen in Breite und Gewicht zum Trecker
 - Reicht der Platz für zwei nicht, setzt einer bis zu einer breiteren Stelle zurück und wartet dort am Rand, auf Brücken wartet niemand mehr
+- In engen Kurven brauchen beide mehr Platz zum Ausholen: Gewartet wird vor der Kurve, und wer ohne Anhänger fährt, setzt notfalls bis hinter die Engstelle zurück
+- Steht ein Auto des Spiels mit der Nase aus einer Einmündung in der Spur, setzt der Nachbar ein Stück zurück und lässt es heraus
+- Wer gerade Platz macht oder hinter einem Wartenden steht, wird nicht mehr vorschnell abgeräumt
+- Ziele auf Wegen, die für zwei zu schmal sind, werden nur noch genommen, wenn es keine anderen gibt
 - Die Gespanne suchen sich Ziele aus, von denen sie mit ihrer Breite und ihrem Anhänger auch wieder wegkommen
 - Stammfahrzeuge des Nachbarhofs, die immer wiederkommen, mal mit Anhänger oder Gerät, mal solo
 - Licht bei Nacht und Regen
@@ -51,7 +55,7 @@ Settings and waypoints are in the ESC menu under Settings, tab "Living Roads", o
 
 The mod works in single player, multiplayer and on dedicated servers. When nobody is online, it clears its combinations after a minute and sends them out again as soon as someone joins.
 
-Changelog 2.0.0.70:
+Changelog 2.0.0.71:
 - The neighbours no longer work the fields, from 2.0 on the mod is all about road traffic
 - New driving core on the map's AI road network, with the real physics of the vehicles
 - Roads on bridges and the roads below them are kept apart, and combinations find their starting place in tight bends as well
@@ -68,6 +72,10 @@ Changelog 2.0.0.70:
 - The neighbours stop at the red lights of the map
 - The implements suit the tractor in width and weight
 - Where there is no room for two, one of them backs up to a wider place and waits there at the edge, and nobody waits on bridges any more
+- Tight bends need more room for both to swing round: the wait is before the bend, and one without a trailer backs up to behind the narrow stretch if need be
+- Where a car of the game noses out of a side road into the lane, the neighbour backs up a little and lets it out
+- One that is making way or stands behind a waiting one is no longer cleared away too early
+- Places on roads too narrow for two are only picked as targets when there are no others
 - The combinations pick places they can get away from again with their width and trailer
 - Regular vehicles of the neighbour farm that keep coming back, with a trailer or implement or alone
 - Lights at night and in rain
@@ -85,7 +93,7 @@ Les réglages et les points de passage se trouvent dans le menu ÉCHAP, sous Par
 
 Le mod fonctionne en solo, en multijoueur et sur serveur dédié. Quand personne n'est connecté, il retire ses attelages au bout d'une minute et les renvoie dès que quelqu'un se connecte.
 
-Changelog 2.0.0.70:
+Changelog 2.0.0.71:
 - Les voisins ne travaillent plus les champs, à partir de la 2.0 le mod se consacre entièrement au trafic routier
 - Nouveau moteur de conduite sur le réseau routier IA de la carte, avec la vraie physique des véhicules
 - Les routes sur les ponts et celles qui passent dessous sont séparées, et les attelages trouvent leur point de départ même dans les virages serrés
@@ -102,6 +110,10 @@ Changelog 2.0.0.70:
 - Les voisins s'arrêtent aux feux rouges de la carte
 - Les outils correspondent au tracteur en largeur et en poids
 - Quand il n'y a pas la place pour deux, l'un recule jusqu'à un endroit plus large et attend au bord, et plus personne n'attend sur les ponts
+- Dans les virages serrés, les deux ont besoin de plus de place pour tourner : on attend avant le virage, et un tracteur sans remorque recule au besoin jusqu'après le passage étroit
+- Quand une voiture du jeu sort le nez d'une route latérale sur la voie, le voisin recule un peu et la laisse sortir
+- Celui qui fait de la place ou attend derrière un autre n'est plus retiré trop tôt
+- Les endroits sur des chemins trop étroits pour deux ne sont choisis comme destination que s'il n'y en a pas d'autres
 - Les attelages choisissent des endroits d'où ils peuvent repartir avec leur largeur et leur remorque
 - Des véhicules attitrés de la ferme voisine qui reviennent régulièrement, avec remorque, outil ou seuls
 - Feux la nuit et sous la pluie

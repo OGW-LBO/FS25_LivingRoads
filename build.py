@@ -65,6 +65,8 @@ DATEIEN = [
     "scripts/ai/RoadDeadlock.lua",
     "scripts/ai/RoadCarPass.lua",
     "scripts/ai/RoadStandoff.lua",
+    "scripts/ai/RoadBend.lua",
+    "scripts/ai/RoadStartGap.lua",
     "scripts/ai/RoadSteering.lua",
     "scripts/ai/RoadDriver.lua",
     "scripts/ai/RoadDriverDebug.lua",

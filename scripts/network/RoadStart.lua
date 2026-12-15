@@ -1,6 +1,8 @@
 -- The place on the road a vehicle starts from.
 
 RoadNetwork.START_DISTANCE = 20
+-- the lane behind the start this far at least is part of the path, to back up into
+RoadNetwork.RUN_UP = 40
 RoadNetwork.START_DOT = 0.8
 -- no straight lane this close: the vehicle may stand in a tight bend
 RoadNetwork.START_NEAR_DISTANCE = 3
@@ -90,6 +92,27 @@ end
 
 
 -- why no lane was found to start on: the nearest one, how far and in which direction
+-- where on the spline the lane behind the start begins, nil where there is none
+function RoadNetwork:getRunUpT(segmentIndex, start)
+    local nodes = self.nodes
+    local node = nodes[segmentIndex]
+    local distance = MathUtil.vector2Length(start.x - node.x, start.z - node.z)
+    while distance < RoadNetwork.RUN_UP and node.prevNode ~= nil do
+        local previous = nodes[node.prevNode]
+        if previous.spline ~= start.spline or previous.t >= node.t then
+            break
+        end
+        distance = distance + MathUtil.vector2Length(node.x - previous.x, node.z - previous.z)
+        node = previous
+    end
+    if node.spline ~= start.spline or node.t >= start.t then
+        return nil
+    end
+
+    return node.t
+end
+
+
 function RoadNetwork:getNoStartText(x, z, dirX, dirZ)
     local text = string.format("no road ahead of the vehicle at %.0f %.0f", x, z)
     local index, distance = self:getNearestNode(x, z, RoadNetwork.START_DISTANCE * 5)

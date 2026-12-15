@@ -61,6 +61,7 @@ function RoadEncounter.new(driver)
     self.holdS = nil
     self.turnHoldS = nil
     self.turnOffset = 0
+    self.failedVehicle, self.failedS = nil, nil
     self:clearRole()
 
     return self
@@ -198,6 +199,12 @@ function RoadEncounter:plan(path, s, index, speed)
         measured = self:measureShift(path, partner.index, partner.vehicle)
     end
     self.roadRoom, self.vergeRoom = self.yield:getRoom(fromS, partnerS + partner.length)
+    -- in a bend the own front swings out on the way past
+    local needed = nil
+    if measured ~= nil then
+        local curvature = RoadBend.getMaxCurvature(path, fromS, partnerS + partner.length, index)
+        needed = measured + RoadBend.getSwing(RoadBend.getSwingLength(self.driver.profile), curvature)
+    end
 
     if self.role ~= nil and self.role ~= RoadEncounter.ROLE_PASS then
         self:planMakingWay(s)
@@ -212,19 +219,19 @@ function RoadEncounter:plan(path, s, index, speed)
     if self.role == RoadEncounter.ROLE_PASS then
         -- held up on its way over, the waiting one may stand short of its line
         share = math.max(0, need - math.min(other.roleOffset, other.offset))
-        if measured ~= nil then
+        if needed ~= nil then
             -- it stands: what counts is the room it really leaves
-            share = measured
-            isFree = measured <= self.vergeRoom and not other.isRetreat
+            share = needed
+            isFree = needed <= self.vergeRoom and not other.isRetreat and not self:getHasFailed(partner.vehicle, s)
         end
     elseif isPassingOther then
         share = math.max(0, need - other.offset)
-    elseif measured ~= nil and measured <= self.vergeRoom then
-        share = measured
+    elseif needed ~= nil and needed <= self.vergeRoom then
+        share = needed
     elseif other ~= nil then
         share = math.max(need * 0.5, need - other.vergeRoom)
     end
-    local reserve = measured ~= nil and share == measured and share > 0 and RoadEncounter.STANDING_RESERVE or 0
+    local reserve = needed ~= nil and share == needed and share > 0 and RoadEncounter.STANDING_RESERVE or 0
     self.targetOffset = math.min(share + reserve, self.vergeRoom)
     if self.role == RoadEncounter.ROLE_PASS and partner.distance > self:getShiftWay(share) + partnerFront + self.driver.profile.front
         + RoadDriver.STOP_GAP + RoadObstacleScanner.BOX_LENGTH then
@@ -352,7 +359,8 @@ function RoadEncounter:planMakingWay(s)
         if self.isRetreat then
             shift = self:getShiftWay(self.roleOffset)
         end
-        if self.isRetreat and (s > self.backS + shift + RoadYield.SPOT_MARGIN or self:getOverlap(self.roleVehicle) > 0) then
+        -- once at its place it stays as far over as it was sent, behind it the road may be narrower
+        if self.isRetreat and s > self.backS + 1 and (s > self.backS + shift + RoadYield.SPOT_MARGIN or self:getOverlap(self.roleVehicle) > 0) then
             self.targetOffset = self:getRetreatOffset(s)
         elseif s <= self.backS + shift + RoadYield.SPOT_MARGIN then
             self.targetOffset = self.roleOffset

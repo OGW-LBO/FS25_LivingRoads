@@ -33,7 +33,42 @@ function TrafficPool:getTargets(x, z)
         targets[i], targets[j] = targets[j], targets[i]
     end
 
-    return targets
+    return self:sortOutNarrowTargets(network, targets)
+end
+
+
+-- places of the road network on a stretch too narrow for two come last: one that arrives there
+-- stands in the way of everybody else. Measured only until there are enough others.
+function TrafficPool:sortOutNarrowTargets(network, targets)
+    local sorted, narrow = {}, {}
+    for _, target in ipairs(targets) do
+        if target.category == nil and #sorted < TrafficPool.MAX_TARGETS and not TrafficPool.getIsRoadWide(network, target) then
+            table.insert(narrow, target)
+        else
+            table.insert(sorted, target)
+        end
+    end
+    for _, target in ipairs(narrow) do
+        table.insert(sorted, target)
+    end
+
+    return sorted
+end
+
+
+function TrafficPool.getIsRoadWide(network, node)
+    local points = {}
+    for k = -1, 1 do
+        table.insert(points, {node.x + node.dirX * k * TrafficPool.WIDTH_STEP, node.z + node.dirZ * k * TrafficPool.WIDTH_STEP})
+    end
+    local clearance = network:measureClearance(points)
+    for i = 1, #points do
+        if clearance.roadLeft[i] + clearance.roadRight[i] < TrafficPool.NARROW_WIDTH then
+            return false
+        end
+    end
+
+    return true
 end
 
 

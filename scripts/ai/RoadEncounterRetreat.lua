@@ -2,7 +2,11 @@
 -- place behind it backs up there and right over to the edge, the other one stays where it is
 -- until that has happened.
 RoadEncounter.RETREAT_DISTANCE = 60
+-- without a wider place that near it backs up on to behind the narrow stretch
+RoadEncounter.RETREAT_FAR_DISTANCE = 150
 RoadEncounter.CLEAR_DISTANCE = 1
+-- stood in each other's way here once, passing without the other one backing up is not tried again
+RoadEncounter.FAILED_DISTANCE = 30
 
 
 -- the place to back up to and how far to the side, nil if there is none or the way is not free
@@ -13,8 +17,14 @@ function RoadEncounter:findRetreat(s, separation, vehicle)
         return nil
     end
 
-    local fromS = math.max(driver.path.s[leg.first] + driver.profile.length + RoadYield.SHIFT_LENGTH, s - RoadEncounter.RETREAT_DISTANCE)
-    local spotS = self.yield:findSpot(fromS, s - math.max(0, self:getOverlap(vehicle)), separation, true)
+    local firstS = driver.path.s[leg.first] + driver.profile.length + RoadYield.SHIFT_LENGTH
+    local toS = s - math.max(0, self:getOverlap(vehicle))
+    local fromS = math.max(firstS, s - RoadEncounter.RETREAT_DISTANCE)
+    local spotS = self.yield:findSpot(fromS, toS, separation, true)
+    if spotS == nil then
+        fromS = math.max(firstS, s - RoadEncounter.RETREAT_FAR_DISTANCE)
+        spotS = self.yield:findSpot(fromS, toS, separation, true)
+    end
     if spotS == nil then
         return nil
     end
@@ -50,6 +60,7 @@ function RoadEncounter:settleStandoff(other)
         s, backS, offset = otherS, otherBackS, otherOffset
     end
     backing:setRole(RoadEncounter.ROLE_BACK, passing.driver.vehicle, offset, backS)
+    passing:setFailed(backing.driver.vehicle, passing.driver.pathS)
     backing.isRetreat = true
     backing.offset = math.max(0, backing.driver.deadlock:getLateral(s))
     passing:setRole(RoadEncounter.ROLE_PASS, backing.driver.vehicle, 0)
@@ -60,6 +71,16 @@ function RoadEncounter:settleStandoff(other)
         passing.driver.vehicle:getName(), x, z, vehicle:getName(), s - backS))
 
     return true
+end
+
+
+function RoadEncounter:setFailed(vehicle, s)
+    self.failedVehicle, self.failedS = vehicle, s
+end
+
+
+function RoadEncounter:getHasFailed(vehicle, s)
+    return self.failedVehicle == vehicle and math.abs(s - self.failedS) < RoadEncounter.FAILED_DISTANCE
 end
 
 

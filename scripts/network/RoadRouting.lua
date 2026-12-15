@@ -301,6 +301,8 @@ function RoadNetwork:startPathSearch(startX, startZ, dirX, dirZ, targetX, target
     local b = self.nodes[fromIndex]
     local start = {spline = a.spline, t = a.t + (b.t - a.t) * f}
     start.x, start.y, start.z = getSplinePosition(start.spline, start.t)
+    start.runUpIndex = segmentIndex
+    start.runUpT = self:getRunUpT(segmentIndex, start)
 
     local arrivals = self:getArrivals(targetX, targetZ)
     if arrivals == nil then

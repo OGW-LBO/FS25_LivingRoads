@@ -53,12 +53,17 @@ function RoadRecovery:startBacking(s, distance, offset)
 end
 
 
--- how far of the wanted distance it can back up, never beyond the start of the leg
+-- how far of the wanted distance it can back up, never beyond the start of the leg, and not
+-- onto the lane behind the start before it got onto the path
 function RoadRecovery:getFreeDistance(s, leg, wanted, offset)
     local driver = self.driver
     local step = RoadYield.STATION_STEP
     local rearS = s + driver.profile.back
-    local reach = math.min(wanted + RoadRecovery.SAFETY_DISTANCE, rearS - driver.path.s[leg.first])
+    local firstS = driver.path.s[leg.first]
+    if not driver.isOnPath then
+        firstS = math.max(firstS, driver.path.startS or firstS)
+    end
+    local reach = math.min(wanted + RoadRecovery.SAFETY_DISTANCE, rearS - firstS)
     local free = 0
     while free < reach do
         if not self:getIsFree(rearS - free - step * 0.5, offset) then

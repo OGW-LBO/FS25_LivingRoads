@@ -183,7 +183,7 @@ function RoadYield:getStations(fromS, toS)
     end
 
     if missingFirst ~= nil then
-        local points, directions, heights, hint = {}, {}, {}, nil
+        local points, directions, heights, curvatures, hint = {}, {}, {}, {}, nil
         local lastK = math.floor(path.length / step)
         for k = math.max(0, missingFirst - 1), math.min(lastK, missingLast + 1) do
             local x, y, z, dirX, dirZ, index = RoadNetwork.getPathPoint(path, k * step, hint)
@@ -191,6 +191,7 @@ function RoadYield:getStations(fromS, toS)
             table.insert(points, {x, z})
             table.insert(heights, y)
             table.insert(directions, {dirX, dirZ})
+            table.insert(curvatures, math.abs(RoadNetwork.getPathCurvature(path, index)))
         end
         local clearance = network:measureClearance(points)
         local offset = math.max(0, missingFirst - 1) - 1
@@ -204,7 +205,7 @@ function RoadYield:getStations(fromS, toS)
             if RoadSide.sign == RoadSide.LEFT then
                 own, other = left, right
             end
-            self.stations[k] = {s = k * step, x = x, z = z, road = own.road, verge = own.verge, otherVerge = other.verge,
+            self.stations[k] = {s = k * step, x = x, z = z, curvature = curvatures[i], road = own.road, verge = own.verge, otherVerge = other.verge,
                 navFree = own.navFree, obstacle = own.obstacle, tyreEdge = own.tyreEdge, kind = own.kind}
         end
     end
@@ -332,6 +333,8 @@ function RoadYield:findSpot(fromS, toS, separation, isBackwards)
     local step = RoadYield.STATION_STEP
     local stationsBack = math.ceil((profile.length + runUp) / step)
     local stationsAhead = math.ceil(RoadYield.SPOT_MARGIN / step)
+    -- in a bend both swing out of their lines, the other one taken as long as this one
+    local swingLength = RoadBend.getSwingLength(profile)
 
     local junctionS, junctionShift
     local first, last, direction = 1, #stations, 1
@@ -343,7 +346,7 @@ function RoadYield:findSpot(fromS, toS, separation, isBackwards)
         if station.s >= fromS and station.s <= toS and j - stationsBack >= 1 and j + stationsAhead <= #stations then
             local isWide = not self:getIsBeforeBridge(stations, j)
             for m = j - stationsBack, j + stationsAhead do
-                if stations[m].verge + stations[m].otherVerge < separation then
+                if stations[m].verge + stations[m].otherVerge < separation + 2 * RoadBend.getSwing(swingLength, stations[m].curvature) then
                     isWide = false
                     break
                 end

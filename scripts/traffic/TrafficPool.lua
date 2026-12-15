@@ -19,6 +19,8 @@ TrafficPool.TIPPED_TIME = 4000
 -- along the path: going to and fro is no progress, a planned reverse leg still counts up
 TrafficPool.STUCK_TIME = 120000
 TrafficPool.STUCK_DISTANCE = 3
+-- making way for others, or waiting behind a neighbour going the same way, adds this much at most
+TrafficPool.MAX_EXCUSED_TIME = 120000
 -- with fewer waypoints than this every drive would end at the same few places
 TrafficPool.MIN_WAYPOINT_TARGETS = 5
 TrafficPool.WAYPOINT_ROAD_DISTANCE = 30
@@ -26,6 +28,9 @@ TrafficPool.TARGET_MIN_DISTANCE = 150
 TrafficPool.ROAD_TARGET_MIN_DISTANCE = 300
 TrafficPool.ROAD_TARGET_MAX_DISTANCE = 1500
 TrafficPool.MAX_TARGETS = 8
+-- a place of the road network as target only comes first where two get past each other
+TrafficPool.NARROW_WIDTH = 5.5
+TrafficPool.WIDTH_STEP = 5
 -- the road behind a lane cut ends, the way back out of there is often too tight
 TrafficPool.TARGET_CUT_DISTANCE = 150
 TrafficPool.WAIT_RETRY_TIME = 20000
@@ -231,16 +236,44 @@ function TrafficPool:getIsTipped(rig)
 end
 
 
--- waiting for a red light does not count
+-- waiting for a red light does not count, making way for others only up to a limit
 function TrafficPool:getIsStuck(rig)
     local pathS = rig.driver.pathS or 0
     local closedTime = rig.driver.lightStop ~= nil and rig.driver.lightStop.closedTime or 0
     if rig.movedTime == nil or pathS > rig.bestPathS + TrafficPool.STUCK_DISTANCE then
         rig.bestPathS, rig.movedTime, rig.closedTime = pathS, g_time, closedTime
+        rig.excusedTime = 0
         return false
     end
+    if TrafficPool.getIsMakingWay(rig.driver) then
+        rig.excusedTime = rig.excusedTime + TrafficPool.CHECK_INTERVAL
+    end
 
-    return g_time - rig.movedTime - (closedTime - rig.closedTime) > TrafficPool.STUCK_TIME
+    local excusedTime = math.min(rig.excusedTime, TrafficPool.MAX_EXCUSED_TIME)
+    return g_time - rig.movedTime - (closedTime - rig.closedTime) - excusedTime > TrafficPool.STUCK_TIME
+end
+
+
+-- backing up or waiting for somebody to pass, or standing behind a neighbour on its way the
+-- same direction
+function TrafficPool.getIsMakingWay(driver)
+    if driver.state ~= RoadDriver.STATE_DRIVE then
+        return false
+    end
+    local role = driver.encounter.role
+    if driver.recovery:getIsBacking() or driver.deadlock.roomS ~= nil or role == RoadEncounter.ROLE_WAIT or role == RoadEncounter.ROLE_BACK then
+        return true
+    end
+
+    local scanner = driver.scanner
+    local ahead = driver.isWaiting and scanner.hitKind == RoadObstacleScanner.HIT_VEHICLE and scanner.hitVehicle or nil
+    if ahead == nil or ahead.isDeleted or LivingRoads.drivers[ahead] == nil then
+        return false
+    end
+    local dirX, _, dirZ = localDirectionToWorld(driver.vehicle:getAIRootNode(), 0, 0, 1)
+    local aheadX, _, aheadZ = localDirectionToWorld(ahead:getAIRootNode(), 0, 0, 1)
+
+    return dirX * aheadX + dirZ * aheadZ > 0
 end
 
 
