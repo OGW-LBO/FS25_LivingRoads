@@ -44,7 +44,7 @@ function TrafficRegulars:load(savegameDirectory)
     end
     delete(xmlFile)
 
-    print(string.format("[LivingRoads] %d regular vehicles of the neighbour farm loaded", #self.entries))
+    LivingRoads.logDebug("%d regular vehicles of the neighbour farm loaded", #self.entries)
 end
 
 
@@ -114,7 +114,7 @@ function TrafficRegulars:pick(catalog, rigs)
         local entry = self.entries[i]
         local vehicleEntry = findEntry({catalog.vehicles}, entry.vehicle)
         if vehicleEntry == nil then
-            print(string.format("[LivingRoads] Regular vehicle %s is no longer in the catalog, a new one takes its place", entry.vehicle))
+            LivingRoads.logDebug("Regular vehicle %s is no longer in the catalog, a new one takes its place", entry.vehicle)
             table.remove(self.entries, i)
         elseif not busy[entry] then
             table.insert(free, {regular = entry, vehicleEntry = vehicleEntry})

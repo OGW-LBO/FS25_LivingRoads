@@ -110,7 +110,7 @@ function LivingRoadsAttachEvent.update()
             end
         elseif g_time - entry.time > LivingRoadsAttachEvent.WAIT_TIME then
             table.remove(pending, i)
-            print("[LivingRoads] A neighbour implement could not be coupled, the vehicles did not arrive in time")
+            LivingRoads.logDebug("A neighbour implement could not be coupled, the vehicles did not arrive in time")
         end
         LivingRoadsAttachEvent.current = nil
     end

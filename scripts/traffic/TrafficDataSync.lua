@@ -15,7 +15,7 @@ function TrafficData:applyWaypointEdit(operation, a, b, c)
         local nearestIndex, nearestDistance
         result, nearestIndex, nearestDistance = waypoints:add(a, b, c, category)
         if result == nil then
-            print(string.format("[LivingRoads] Waypoint not placed, %d is only %.0f m away", nearestIndex, nearestDistance))
+            LivingRoads.logDebug("Waypoint not placed, %d is only %.0f m away", nearestIndex, nearestDistance)
             return nil
         end
     elseif operation == LivingRoadsWaypointEvent.OP_REMOVE_LAST then
@@ -84,8 +84,8 @@ function TrafficData:applySettingEdit(name, value)
     end
     g_server:broadcastEvent(LivingRoadsSettingsEvent.newSync(self.settings, self.farmId))
     TrafficSettingsPage.onDataChanged()
-    print(string.format("[LivingRoads] Setting %s = %s%s", name, tostring(value),
-        self.settings:getIsFromMap(name) and ", in use once automatik is off" or ""))
+    LivingRoads.logDebug("Setting %s = %s%s", name, tostring(value),
+        self.settings:getIsFromMap(name) and ", in use once automatik is off" or "")
 
     return value
 end
@@ -117,8 +117,8 @@ function TrafficData:onSettingsSynced(settings, farmId)
     -- the settings come right after the waypoints, the first ones answer the request on joining
     if not self.hasReceivedState then
         self.hasReceivedState = true
-        print(string.format("[LivingRoads] State received from the server: %d waypoints, neighbour farm %s",
-            #self.waypoints.waypoints, tostring(farmId)))
+        LivingRoads.logDebug("State received from the server: %d waypoints, neighbour farm %s",
+            #self.waypoints.waypoints, tostring(farmId))
     end
 end
 
@@ -126,6 +126,6 @@ end
 function TrafficData:sendStateTo(connection)
     connection:sendEvent(LivingRoadsWaypointEvent.newSync(self.waypoints))
     connection:sendEvent(LivingRoadsSettingsEvent.newSync(self.settings, self.farmId))
-    print(string.format("[LivingRoads] State sent to a joining player: %d waypoints, neighbour farm %s",
-        #self.waypoints.waypoints, tostring(self.farmId)))
+    LivingRoads.logDebug("State sent to a joining player: %d waypoints, neighbour farm %s",
+        #self.waypoints.waypoints, tostring(self.farmId))
 end

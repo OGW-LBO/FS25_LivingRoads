@@ -129,9 +129,9 @@ function RoadNetwork:sampleSpline(spline, splineIndex, spacing)
                 self.stats.blockedLanes = (self.stats.blockedLanes or 0) + 1
                 table.insert(self.laneCuts, {x = obstacleX, z = obstacleZ})
                 if obstacle == RoadNetwork.MAP_EDGE then
-                    print(string.format("[LivingRoads] Lane cut at %.0f %.0f, it runs off the map", obstacleX, obstacleZ))
+                    LivingRoads.logDebug("Lane cut at %.0f %.0f, it runs off the map", obstacleX, obstacleZ)
                 else
-                    print(string.format("[LivingRoads] Lane cut at %.0f %.0f, %s stands in the way", obstacleX, obstacleZ, RoadNetwork.getObstacleName(obstacle)))
+                    LivingRoads.logDebug("Lane cut at %.0f %.0f, %s stands in the way", obstacleX, obstacleZ, RoadNetwork.getObstacleName(obstacle))
                 end
                 obstacle = nil
             end

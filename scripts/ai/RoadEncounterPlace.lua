@@ -67,8 +67,8 @@ function RoadEncounter:decide(s, partner, other)
         other:setRole(RoadEncounter.ROLE_BLOCKED, ownVehicle, otherRoom)
     end
     local path = self.driver.path
-    print(string.format("[LivingRoads] %s and %s cannot pass each other at %.0f %.0f, no wider place near", ownVehicle:getName(),
-        partner.vehicle:getName(), path.x[partner.index], path.z[partner.index]))
+    LivingRoads.logDebug("%s and %s cannot pass each other at %.0f %.0f, no wider place near", ownVehicle:getName(),
+        partner.vehicle:getName(), path.x[partner.index], path.z[partner.index])
 end
 
 

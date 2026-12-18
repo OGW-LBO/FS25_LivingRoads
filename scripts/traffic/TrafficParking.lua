@@ -41,7 +41,7 @@ function TrafficPool:park(rig, x, z)
     rig.parkedDay = g_currentMission.environment.currentMonotonicDay
     rig.parkedUntil = TrafficPool.getGameTime() + minutes * 60000
     rig.tractor:stopMotor()
-    print(string.format("[LivingRoads] Combination %d parked at %.0f %.0f for %.0f game minutes", rig.id, x, z, minutes))
+    LivingRoads.logDebug("Combination %d parked at %.0f %.0f for %.0f game minutes", rig.id, x, z, minutes)
 end
 
 

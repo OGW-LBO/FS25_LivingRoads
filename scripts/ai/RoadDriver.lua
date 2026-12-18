@@ -28,6 +28,8 @@ RoadDriver.LEG_END_MARGIN = 0.3
 RoadDriver.MAX_DEVIATION = 6
 RoadDriver.ON_PATH_DISTANCE = 3
 RoadDriver.TRACE_INTERVAL = 1000
+-- only a vehicle this far beside its path or backing up is traced
+RoadDriver.TRACE_MIN_DEVIATION = 0.3
 -- driveToPoint divides by the speed limit, so a full stop is requested with a speed
 -- below its 1 km/h threshold instead of zero
 RoadDriver.STOP_SPEED = 0.5
@@ -262,11 +264,11 @@ function RoadDriver:updateDriving(dt)
     if LivingRoads.debug then
         self:drawDebug(x, z, index, s, tx, ty, tz, leg)
 
-        if g_time > self.nextTraceTime then
+        if g_time > self.nextTraceTime and (deviation >= RoadDriver.TRACE_MIN_DEVIATION or not leg.isForward) then
             self.nextTraceTime = g_time + RoadDriver.TRACE_INTERVAL
-            print(string.format("[LivingRoads] Trace pos %.1f %.1f, s %.0f/%.0f, leg %d/%d %s, off path %.2f m, %.1f km/h, limit %.1f km/h, look ahead %.1f m",
+            LivingRoads.logDebug("Trace pos %.1f %.1f, s %.0f/%.0f, leg %d/%d %s, off path %.2f m, %.1f km/h, limit %.1f km/h, look ahead %.1f m",
                 x, z, s, path.length, self.legIndex, #path.legs, leg.isForward and "forward" or "reverse",
-                deviation, speed * 3.6, maxSpeed, lookAhead))
+                deviation, speed * 3.6, maxSpeed, lookAhead)
         end
     end
 
@@ -302,8 +304,8 @@ function RoadDriver:startNextLeg()
 
     if LivingRoads.debug then
         local leg = self.path.legs[self.legIndex]
-        print(string.format("[LivingRoads] Leg %d/%d %s from s %.0f", self.legIndex, #self.path.legs,
-            leg.isForward and "forward" or "reverse", self.path.s[leg.first]))
+        LivingRoads.logDebug("Leg %d/%d %s from s %.0f", self.legIndex, #self.path.legs,
+            leg.isForward and "forward" or "reverse", self.path.s[leg.first])
     end
 end
 
@@ -393,7 +395,7 @@ function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg, pass)
     if self.isWaiting and not isWaiting then
         self.progressTime = g_time
         if LivingRoads.debug then
-            print(string.format("[LivingRoads] Way free again after %.1f s", (g_time - self.waitStartTime) / 1000))
+            LivingRoads.logDebug("Way free again after %.1f s", (g_time - self.waitStartTime) / 1000)
         end
     end
     self.isWaiting = isWaiting
@@ -416,7 +418,7 @@ function RoadDriver:stop(result)
     if self.state == RoadDriver.STATE_WAIT_EXIT then
         self.result = result
         self.state = RoadDriver.STATE_FINISHED
-        print(string.format("[LivingRoads] Drive %s before it started", result))
+        LivingRoads.logDebug("Drive %s before it started", result)
         return
     end
     if self.state ~= RoadDriver.STATE_DRIVE then

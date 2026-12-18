@@ -28,26 +28,26 @@ function RoadDriver:printStats(result)
 
     local distance = math.max(0, self.pathS - stats.startS)
     local seconds = math.max(0.001, (g_time - stats.startTime) / 1000)
-    print(string.format("[LivingRoads] Drive %s after %.0f of %.0f m in %.0f s (%.1f km/h), off path avg %.2f m, max %.2f m at %.0f %.0f, %d obstacle stops",
+    LivingRoads.logDebug("Drive %s after %.0f of %.0f m in %.0f s (%.1f km/h), off path avg %.2f m, max %.2f m at %.0f %.0f, %d obstacle stops",
         result, distance, self.path.length, seconds, distance / seconds * 3.6,
         stats.deviationSum / math.max(1, stats.deviationSamples), stats.deviationMax, stats.deviationX, stats.deviationZ,
-        stats.obstacleStops))
+        stats.obstacleStops)
 end
 
 
 function RoadDriver:printObstacleStop(distance)
     local scanner = self.scanner
-    print(string.format("[LivingRoads] Obstacle stop: %s at %.0f %.0f, %.1f m ahead, own position %.0f %.0f",
-        tostring(scanner.hitKind), scanner.hitX or 0, scanner.hitZ or 0, distance, self.path.x[self.pathIndex], self.path.z[self.pathIndex]))
+    LivingRoads.logDebug("Obstacle stop: %s at %.0f %.0f, %.1f m ahead, own position %.0f %.0f",
+        tostring(scanner.hitKind), scanner.hitX or 0, scanner.hitZ or 0, distance, self.path.x[self.pathIndex], self.path.z[self.pathIndex])
 end
 
 
 function RoadEncounter:printRole(spotS)
     local names = {"waits", "backs up", "is stuck", "passes"}
-    print(string.format("[LivingRoads] %s %s for %s, %.1f m to the %s", self.driver.vehicle:getName(), names[self.role],
-        self.roleVehicle:getName(), self.roleOffset, RoadSide.getName()))
+    LivingRoads.logDebug("%s %s for %s, %.1f m to the %s", self.driver.vehicle:getName(), names[self.role],
+        self.roleVehicle:getName(), self.roleOffset, RoadSide.getName())
     if spotS ~= nil then
-        print("[LivingRoads]   own side " .. self.yield:getStationText(spotS))
+        LivingRoads.logDebug("  own side " .. self.yield:getStationText(spotS))
     end
 end
 
@@ -65,8 +65,8 @@ function RoadEncounter:checkPassStuck(passState, partner, other)
         self.hasReportedStuck = true
         local x, _, z = getWorldTranslation(driver.vehicle.rootNode)
         local trailer = other ~= nil and other.yield:getTrailerDeviation() or nil
-        print(string.format("[LivingRoads] %s stands beside %s at %.0f %.0f although free to pass: own shift %.1f m, off path %.1f m, %s over by %.1f m, its trailer %s",
+        LivingRoads.logDebug("%s stands beside %s at %.0f %.0f although free to pass: own shift %.1f m, off path %.1f m, %s over by %.1f m, its trailer %s",
             driver.vehicle:getName(), partner.vehicle:getName(), x, z, self.offset, driver.deviation or 0, partner.vehicle:getName(),
-            other ~= nil and other.driver.deviation or 0, trailer ~= nil and string.format("by %.1f m", trailer) or "none"))
+            other ~= nil and other.driver.deviation or 0, trailer ~= nil and string.format("by %.1f m", trailer) or "none")
     end
 end

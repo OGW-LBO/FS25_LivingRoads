@@ -40,6 +40,7 @@ def make_network(path=None):
     math.rad = math.rad or function(d) return d * math.pi / 180 end
     getTerrainHeightAtWorldPos = function() return 0 end
     g_terrainNode = 1
+    LivingRoads = {debug = false, logDebug = function() end}
     """)
 
     g = lua.globals()

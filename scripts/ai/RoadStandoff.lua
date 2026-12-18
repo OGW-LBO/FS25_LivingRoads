@@ -101,8 +101,8 @@ function RoadStandoff:update(s, leg)
     self.junction = junction
     self.isBacking = true
     driver.recovery:startBacking(s, free)
-    print(string.format("[LivingRoads] %s and a car of the game at %.0f %.0f wait for each other, backs up %.1f m",
-        driver.vehicle:getName(), self.carX, self.carZ, free))
+    LivingRoads.logDebug("%s and a car of the game at %.0f %.0f wait for each other, backs up %.1f m",
+        driver.vehicle:getName(), self.carX, self.carZ, free)
 end
 
 
@@ -126,8 +126,8 @@ function RoadStandoff:backOutOfWay(s, leg)
     self.clearedX, self.clearedZ = self.carX, self.carZ
     self.isBacking = true
     driver.recovery:startBacking(s, free)
-    print(string.format("[LivingRoads] %s and a car of the game at %.0f %.0f beside the road wait for each other, backs up %.1f m",
-        driver.vehicle:getName(), self.carX, self.carZ, free))
+    LivingRoads.logDebug("%s and a car of the game at %.0f %.0f beside the road wait for each other, backs up %.1f m",
+        driver.vehicle:getName(), self.carX, self.carZ, free)
 end
 
 

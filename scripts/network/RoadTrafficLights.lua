@@ -57,7 +57,7 @@ function RoadTrafficLights.addLight(light)
 
     local movements, steps, problem = RoadTrafficLightFile.load(light.xmlFilename, light.node)
     if problem ~= nil then
-        print(string.format("[LivingRoads] Traffic light %s: %s", light.xmlFilename, problem))
+        LivingRoads.logDebug("Traffic light %s: %s", light.xmlFilename, problem)
     end
     if movements == nil then
         return entry
@@ -78,7 +78,7 @@ function RoadTrafficLights.addLight(light)
             end
         end
     end
-    print(string.format("[LivingRoads] Traffic light with %d stopping points and %d steps", numPoints, #steps))
+    LivingRoads.logDebug("Traffic light with %d stopping points and %d steps", numPoints, #steps)
 
     return entry
 end

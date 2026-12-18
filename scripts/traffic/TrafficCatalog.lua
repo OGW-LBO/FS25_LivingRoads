@@ -190,7 +190,7 @@ function TrafficCatalog:updateWarmUp()
 
     if index > #items then
         self.isWarm = true
-        print(string.format("[LivingRoads] Shop data of %d items read for the traffic catalog", #items))
+        LivingRoads.logDebug("Shop data of %d items read for the traffic catalog", #items)
     end
 end
 
@@ -241,8 +241,8 @@ function TrafficCatalog:build(settings, waypoints)
     end
 
     self.isBuilt = true
-    print(string.format("[LivingRoads] Traffic catalog: %d vehicles, %d trailers, %d implements (trailer size %d%s)",
-        #self.vehicles, #self.trailers, #self.implements, trailerSize, isTightMap and ", tight map" or ""))
+    LivingRoads.logDebug("Traffic catalog: %d vehicles, %d trailers, %d implements (trailer size %d%s)",
+        #self.vehicles, #self.trailers, #self.implements, trailerSize, isTightMap and ", tight map" or "")
 end
 
 
@@ -340,7 +340,7 @@ end
 function TrafficCatalog:blockFile(filename, reason)
     if not self.blockedFiles[filename] then
         self.blockedFiles[filename] = true
-        print(string.format("[LivingRoads] %s left out of the traffic: %s", filename, reason))
+        LivingRoads.logDebug("%s left out of the traffic: %s", filename, reason)
     end
     self.isBuilt = false
 end

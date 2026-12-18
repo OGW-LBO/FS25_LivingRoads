@@ -5,13 +5,16 @@
 Script-Mod für den Landwirtschafts-Simulator 25 (en „Living Roads“, fr „Routes Vivantes“). Auf den Straßen der Karte
 sind die Nachbarn mit ihren Traktoren unterwegs, oft mit Anhänger oder Anbaugerät. Sie fahren über das KI-Straßennetz
 der Karte und haben dieselbe Fahrphysik wie die eigenen Fahrzeuge. Bei Gegenverkehr rücken sie nach rechts, an engen
-Stellen wartet einer oder setzt ein Stück zurück. An Kreuzungen lassen sie die Autos des Spiels zuerst durch. Nachts
-und bei Regen fahren sie mit Licht.
+Stellen wartet einer oder setzt ein Stück zurück. An Kreuzungen lassen sie die Autos des Spiels zuerst durch. An roten
+Ampeln halten sie dort, wo die Karte ihre Ampeln für den Verkehr eingetragen hat, zum Beispiel auf den Karten von
+GIANTS. Nachts und bei Regen fahren sie mit Licht.
 
 Ihre Ziele sind die eigenen Wegpunkte. Dort parken sie eine Weile und fahren dann weiter. Ein paar Gespanne gehören
 fest zum Nachbarhof und kommen immer wieder. Nachts ist niemand unterwegs.
 
-Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server.
+Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server und braucht den Patch 1.26. Mit der
+Einstellung „Automatisch“ wählt sie Anzahl und Größe der Gespanne passend zur Karte. Karten mit Linksverkehr erkennt
+sie am Straßennetz.
 
 - Autor: OGW
 - Version: steht in der `modDesc.xml` (`<version>`), `descVersion` 117
@@ -22,7 +25,7 @@ Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server.
 
 Gefahren wird auf den KI-Straßen-Splines der Karte. Beim Laden baut die Mod daraus ein eigenes Netz: Fahrspuren,
 Einmündungen, Kreuzungen und Wendeplätze. Die Splines sind Einbahnen, der Gegenverkehr ist eine zweite Spline daneben.
-Ob das Netz zur Karte passt, zeigt eine Zeile im Log beim Start:
+Ob das Netz zur Karte passt, zeigt bei eingeschaltetem Debug-Log eine Zeile im Log beim Start:
 
 ```
 [LivingRoads] Road network: <n> splines, <km> km, ...

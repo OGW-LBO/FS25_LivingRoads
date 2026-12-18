@@ -161,7 +161,7 @@ function TrafficPool:tryNextTarget(rig, deadline)
     end
 
     if not rig.isRetry then
-        print(string.format("[LivingRoads] Combination %d waits, %s", rig.id, reason))
+        LivingRoads.logDebug("Combination %d waits, %s", rig.id, reason)
     end
     rig.state = TrafficPool.STATE_WAITING
     rig.retryTime = g_time + TrafficPool.WAIT_RETRY_TIME

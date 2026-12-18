@@ -189,14 +189,14 @@ function TrafficData:updateFarm(dt)
     end
 
     local oldFarmId = self.farmId
-    print(string.format("[LivingRoads] Neighbour farm %d is no longer empty, it %s", oldFarmId, reason))
+    LivingRoads.logDebug("Neighbour farm %d is no longer empty, it %s", oldFarmId, reason)
     self.farmId = TrafficFarm.resolve(self.settings:get("farmId"))
     for _, rig in ipairs(self.pool.rigs) do
         rig.farmId = self.farmId
     end
     local count = TrafficFarm.moveVehicles(oldFarmId, self.farmId)
     g_server:broadcastEvent(LivingRoadsSettingsEvent.newSync(self.settings, self.farmId))
-    print(string.format("[LivingRoads] %d neighbour vehicles moved from farm %d to farm %d", count, oldFarmId, self.farmId))
+    LivingRoads.logDebug("%d neighbour vehicles moved from farm %d to farm %d", count, oldFarmId, self.farmId)
 end
 
 
@@ -252,7 +252,7 @@ function TrafficData:updateEmptyServer(dt)
     local count, total = TrafficData.countConnectedPlayers()
     if count ~= self.numPlayers then
         self.numPlayers = count
-        print(string.format("[LivingRoads] Players on the server: %d (player list %d)", count, total))
+        LivingRoads.logDebug("Players on the server: %d (player list %d)", count, total)
     end
 
     if count > 0 then
@@ -262,7 +262,7 @@ function TrafficData:updateEmptyServer(dt)
             if self.scheduler ~= nil then
                 self.scheduler.waitTime = nil
             end
-            print("[LivingRoads] A player is on the server again, the neighbour traffic starts anew")
+            LivingRoads.logDebug("A player is on the server again, the neighbour traffic starts anew")
         end
         return false
     end
@@ -277,8 +277,8 @@ function TrafficData:updateEmptyServer(dt)
 
     self.isEmptyServer = true
     local numRigs, numDrives = self:removeAllTraffic("nobody on the server")
-    print(string.format("[LivingRoads] Nobody on the server for %d s: %d combinations and %d drives ended, the traffic waits for the next player",
-        TrafficData.EMPTY_SERVER_TIME / 1000, numRigs, numDrives))
+    LivingRoads.logDebug("Nobody on the server for %d s: %d combinations and %d drives ended, the traffic waits for the next player",
+        TrafficData.EMPTY_SERVER_TIME / 1000, numRigs, numDrives)
 
     return true
 end

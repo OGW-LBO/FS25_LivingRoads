@@ -120,7 +120,7 @@ function TrafficScheduler:update(dt)
     local settings = self.traffic.settings
     if self.waitTime == nil then
         self.waitTime = settings:get("firstSpawnDelaySecs") * 1000
-        print(string.format("[LivingRoads] Traffic starts in %d s", settings:get("firstSpawnDelaySecs")))
+        LivingRoads.logDebug("Traffic starts in %d s", settings:get("firstSpawnDelaySecs"))
     end
 
     self.checkTime = self.checkTime - dt
@@ -162,7 +162,7 @@ function TrafficScheduler:sendOut()
         end
         -- a failure that keeps coming back is told once
         if isSent or text ~= self.lastFailure then
-            print("[LivingRoads] " .. tostring(text))
+            LivingRoads.logDebug(tostring(text))
         end
         if not isSent then
             self.lastFailure = text

@@ -241,14 +241,14 @@ function RoadNetwork.getJunctionChoice(group, profile, deadline)
         group.choice[profile.key] = choice
 
         if not choice and bestSwing < math.huge then
-            print(string.format("[LivingRoads] Junction at %.0f %.0f too tight for %s with a turning radius of %.1f m, it would swing out by %.1f m",
-                group.x, group.z, profile.className, profile.turnRadius, bestSwing))
+            LivingRoads.logDebug("Junction at %.0f %.0f too tight for %s with a turning radius of %.1f m, it would swing out by %.1f m",
+                group.x, group.z, profile.className, profile.turnRadius, bestSwing)
         elseif not choice then
-            print(string.format("[LivingRoads] Junction at %.0f %.0f too tight for %s, %.1f m short: %s", group.x, group.z, profile.className, -bestFree,
-                RoadSweep.getMarginText(closest, closest.fit[profile.key].freeWorst, "body")))
+            LivingRoads.logDebug("Junction at %.0f %.0f too tight for %s, %.1f m short: %s", group.x, group.z, profile.className, -bestFree,
+                RoadSweep.getMarginText(closest, closest.fit[profile.key].freeWorst, "body"))
         elseif not isOnRoadway then
-            print(string.format("[LivingRoads] Junction at %.0f %.0f: %s leaves the roadway by %.1f m: %s", group.x, group.z, profile.className, -bestRoad,
-                RoadSweep.getMarginText(choice, choice.fit[profile.key].roadWorst, "tyres")))
+            LivingRoads.logDebug("Junction at %.0f %.0f: %s leaves the roadway by %.1f m: %s", group.x, group.z, profile.className, -bestRoad,
+                RoadSweep.getMarginText(choice, choice.fit[profile.key].roadWorst, "tyres"))
         end
     end
 

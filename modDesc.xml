@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>OGW</author>
-    <version>2.0.0.71</version>
+    <version>2.0.0.72</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -9,15 +9,15 @@
     </title>
     <description>
         <de><![CDATA[
-Auf den Straßen der Karte sind die Nachbarn mit ihren Traktoren unterwegs, oft mit Anhänger oder Anbaugerät. Sie fahren über das KI-Straßennetz der Karte und haben dieselbe Fahrphysik wie deine eigenen Fahrzeuge. Bei Gegenverkehr rücken sie an ihren Straßenrand, an engen Stellen wartet einer oder setzt ein Stück zurück. An Kreuzungen lassen sie die Autos des Spiels zuerst durch. Nachts und bei Regen fahren sie mit Licht.
+Auf den Straßen der Karte sind die Nachbarn mit ihren Traktoren unterwegs, oft mit Anhänger oder Anbaugerät. Sie fahren über das KI-Straßennetz der Karte und haben dieselbe Fahrphysik wie deine eigenen Fahrzeuge. Bei Gegenverkehr rücken sie an ihren Straßenrand, an engen Stellen wartet einer oder setzt ein Stück zurück. An Kreuzungen lassen sie die Autos des Spiels zuerst durch. An roten Ampeln halten sie dort, wo die Karte ihre Ampeln für den Verkehr eingetragen hat, zum Beispiel auf den Karten von GIANTS. Nachts und bei Regen fahren sie mit Licht.
 
 Ihre Ziele sind deine Wegpunkte. Dort parken sie eine Weile und fahren dann weiter. Ein paar Gespanne gehören fest zum Nachbarhof und kommen immer wieder. Nachts ist niemand unterwegs.
 
-Die Einstellungen und Wegpunkte findest du im ESC-Menü unter Einstellungen im Reiter „Lebendige Straßen“, schneller mit Strg + Alt + C. Ändern dürfen sie nur Admins. Alles Weitere steht in der Hilfe im ESC-Menü.
+Die Einstellungen und Wegpunkte findest du im ESC-Menü unter Einstellungen im Reiter „Lebendige Straßen“, schneller mit Strg + Alt + C. Ändern dürfen sie nur Admins. Mit „Automatisch“ wählt die Mod Anzahl und Größe der Gespanne passend zur Karte. Alles Weitere steht in der Hilfe im ESC-Menü.
 
-Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server. Ist auf dem Server niemand online, räumt sie ihre Gespanne nach einer Minute ab und schickt sie wieder los, sobald jemand beitritt.
+Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server. Ist auf dem Server niemand online, räumt sie ihre Gespanne nach einer Minute ab und schickt sie wieder los, sobald jemand beitritt. Sie braucht den Patch 1.26 und eine Karte mit KI-Straßennetz.
 
-Changelog 2.0.0.71:
+Changelog 2.0.0.72:
 - Die Feldarbeit der Nachbarn ist entfallen, ab 2.0 kümmert sich die Mod nur noch um den Straßenverkehr
 - Neuer Fahrkern auf dem KI-Straßennetz der Karte, mit der echten Fahrphysik der Fahrzeuge
 - Straßen auf Brücken und Straßen darunter werden getrennt behandelt, auch in engen Kehren finden die Gespanne ihren Startplatz
@@ -31,13 +31,14 @@ Changelog 2.0.0.71:
 - Auf schmalen Asphaltstraßen nutzen die Nachbarn beim Ausweichen auch den freien Streifen neben der Fahrbahn
 - Begegnungen zu dritt und zu viert: Wer vorbeifährt, wartet, bis der Weg an allen vorbei frei ist. Stecken zwei fest, macht ein Dritter dahinter am Rand Platz. Wendet jemand an einer Kreuzung, bleiben die anderen davor stehen
 - An Kreuzungen haben die Autos des Spiels Vorfahrt, auch dort, wo die Karte eigene Abbiegespuren hat. Bei Dauerverkehr lassen sie den Nachbarn nach einer Weile durch
-- An den Ampeln der Karte halten die Nachbarn bei Rot
+- An roten Ampeln halten die Nachbarn, wo die Karte ihre Ampeln für den Verkehr eingetragen hat, zum Beispiel auf den Karten von GIANTS
 - Die Anbaugeräte passen in Breite und Gewicht zum Trecker
 - Reicht der Platz für zwei nicht, setzt einer bis zu einer breiteren Stelle zurück und wartet dort am Rand, auf Brücken wartet niemand mehr
 - In engen Kurven brauchen beide mehr Platz zum Ausholen: Gewartet wird vor der Kurve, und wer ohne Anhänger fährt, setzt notfalls bis hinter die Engstelle zurück
 - Steht ein Auto des Spiels mit der Nase aus einer Einmündung in der Spur, setzt der Nachbar ein Stück zurück und lässt es heraus
 - Wer gerade Platz macht oder hinter einem Wartenden steht, wird nicht mehr vorschnell abgeräumt
 - Ziele auf Wegen, die für zwei zu schmal sind, werden nur noch genommen, wenn es keine anderen gibt
+- Ohne Debug-Log schreibt die Mod nur noch Warnungen in die log.txt, mit Debug-Log ist das Protokoll deutlich kürzer
 - Die Gespanne suchen sich Ziele aus, von denen sie mit ihrer Breite und ihrem Anhänger auch wieder wegkommen
 - Stammfahrzeuge des Nachbarhofs, die immer wiederkommen, mal mit Anhänger oder Gerät, mal solo
 - Licht bei Nacht und Regen
@@ -47,15 +48,15 @@ Changelog 2.0.0.71:
 github.com/OGW-LBO/FS25_LivingRoads
 ]]></de>
         <en><![CDATA[
-Your neighbours are out on the roads of the map with their tractors, often pulling a trailer or an implement. They follow the map's AI road network and drive with the same physics as your own vehicles. They move over for oncoming traffic, and where the road is narrow one of them waits or backs up a bit. At junctions they let the cars of the game go first. At night and in rain they drive with their lights on.
+Your neighbours are out on the roads of the map with their tractors, often pulling a trailer or an implement. They follow the map's AI road network and drive with the same physics as your own vehicles. They move over for oncoming traffic, and where the road is narrow one of them waits or backs up a bit. At junctions they let the cars of the game go first. They stop at red lights where the map has its traffic lights set up for traffic, for example on the GIANTS maps. At night and in rain they drive with their lights on.
 
 They head for your waypoints, park there for a while and then drive on. A few combinations belong to the neighbour farm and keep coming back. Nobody is out at night.
 
-Settings and waypoints are in the ESC menu under Settings, tab "Living Roads", or quicker with Ctrl + Alt + C. Only admins can change them. The help in the ESC menu explains the rest.
+Settings and waypoints are in the ESC menu under Settings, tab "Living Roads", or quicker with Ctrl + Alt + C. Only admins can change them. With Automatic the mod picks the number and size of the combinations to suit the map. The help in the ESC menu explains the rest.
 
-The mod works in single player, multiplayer and on dedicated servers. When nobody is online, it clears its combinations after a minute and sends them out again as soon as someone joins.
+The mod works in single player, multiplayer and on dedicated servers. When nobody is online, it clears its combinations after a minute and sends them out again as soon as someone joins. It needs patch 1.26 and a map with an AI road network.
 
-Changelog 2.0.0.71:
+Changelog 2.0.0.72:
 - The neighbours no longer work the fields, from 2.0 on the mod is all about road traffic
 - New driving core on the map's AI road network, with the real physics of the vehicles
 - Roads on bridges and the roads below them are kept apart, and combinations find their starting place in tight bends as well
@@ -69,13 +70,14 @@ Changelog 2.0.0.71:
 - On narrow tarmac roads the neighbours also use the free strip beside the road when they make way
 - Encounters of three or four: the one passing waits until the way past all of them is clear. If two are stuck, a third one behind them makes room at the edge. While somebody turns at a junction, the others stop before it
 - The cars of the game have the right of way at junctions, also where the map has turning lanes of its own. In endless traffic they let the neighbour through after a while
-- The neighbours stop at the red lights of the map
+- The neighbours stop at red lights where the map has its traffic lights set up for traffic, for example on the GIANTS maps
 - The implements suit the tractor in width and weight
 - Where there is no room for two, one of them backs up to a wider place and waits there at the edge, and nobody waits on bridges any more
 - Tight bends need more room for both to swing round: the wait is before the bend, and one without a trailer backs up to behind the narrow stretch if need be
 - Where a car of the game noses out of a side road into the lane, the neighbour backs up a little and lets it out
 - One that is making way or stands behind a waiting one is no longer cleared away too early
 - Places on roads too narrow for two are only picked as targets when there are no others
+- Without the debug log the mod only writes warnings to the log.txt, with it the log is much shorter
 - The combinations pick places they can get away from again with their width and trailer
 - Regular vehicles of the neighbour farm that keep coming back, with a trailer or implement or alone
 - Lights at night and in rain
@@ -85,15 +87,15 @@ Changelog 2.0.0.71:
 github.com/OGW-LBO/FS25_LivingRoads
 ]]></en>
         <fr><![CDATA[
-Tes voisins circulent sur les routes de la carte avec leurs tracteurs, souvent avec une remorque ou un outil. Ils suivent le réseau routier IA de la carte et roulent avec la même physique que tes propres véhicules. Face à un véhicule venant en sens inverse, ils se serrent sur leur bord de la route, et là où la route est étroite, l'un d'eux attend ou recule un peu. Aux carrefours, ils laissent passer d'abord les voitures du jeu. La nuit et sous la pluie, ils roulent feux allumés.
+Tes voisins circulent sur les routes de la carte avec leurs tracteurs, souvent avec une remorque ou un outil. Ils suivent le réseau routier IA de la carte et roulent avec la même physique que tes propres véhicules. Face à un véhicule venant en sens inverse, ils se serrent sur leur bord de la route, et là où la route est étroite, l'un d'eux attend ou recule un peu. Aux carrefours, ils laissent passer d'abord les voitures du jeu. Ils s'arrêtent aux feux rouges là où la carte a configuré ses feux pour la circulation, par exemple sur les cartes de GIANTS. La nuit et sous la pluie, ils roulent feux allumés.
 
 Ils se rendent à tes points de passage, s'y garent un moment puis repartent. Quelques attelages appartiennent à la ferme voisine et reviennent régulièrement. La nuit, personne ne circule.
 
-Les réglages et les points de passage se trouvent dans le menu ÉCHAP, sous Paramètres, onglet Routes Vivantes, ou plus vite avec Ctrl + Alt + C. Seuls les admins peuvent les modifier. L'aide du menu ÉCHAP explique le reste.
+Les réglages et les points de passage se trouvent dans le menu ÉCHAP, sous Paramètres, onglet Routes Vivantes, ou plus vite avec Ctrl + Alt + C. Seuls les admins peuvent les modifier. Avec Automatique, le mod choisit le nombre et la taille des attelages selon la carte. L'aide du menu ÉCHAP explique le reste.
 
-Le mod fonctionne en solo, en multijoueur et sur serveur dédié. Quand personne n'est connecté, il retire ses attelages au bout d'une minute et les renvoie dès que quelqu'un se connecte.
+Le mod fonctionne en solo, en multijoueur et sur serveur dédié. Quand personne n'est connecté, il retire ses attelages au bout d'une minute et les renvoie dès que quelqu'un se connecte. Il nécessite le patch 1.26 et une carte avec un réseau routier IA.
 
-Changelog 2.0.0.71:
+Changelog 2.0.0.72:
 - Les voisins ne travaillent plus les champs, à partir de la 2.0 le mod se consacre entièrement au trafic routier
 - Nouveau moteur de conduite sur le réseau routier IA de la carte, avec la vraie physique des véhicules
 - Les routes sur les ponts et celles qui passent dessous sont séparées, et les attelages trouvent leur point de départ même dans les virages serrés
@@ -107,13 +109,14 @@ Changelog 2.0.0.71:
 - Sur les routes goudronnées étroites, les voisins utilisent aussi la bande libre à côté de la chaussée pour se croiser
 - Croisements à trois ou quatre : celui qui passe attend que la voie soit libre devant tous les autres. Si deux sont bloqués, un troisième derrière eux se range sur le bord. Si quelqu'un fait demi-tour à un carrefour, les autres s'arrêtent avant
 - Aux carrefours, les voitures du jeu ont la priorité, même là où la carte a ses propres voies pour tourner ; si le trafic ne s'arrête pas, elles finissent par laisser passer le voisin
-- Les voisins s'arrêtent aux feux rouges de la carte
+- Les voisins s'arrêtent aux feux rouges là où la carte a configuré ses feux pour la circulation, par exemple sur les cartes de GIANTS
 - Les outils correspondent au tracteur en largeur et en poids
 - Quand il n'y a pas la place pour deux, l'un recule jusqu'à un endroit plus large et attend au bord, et plus personne n'attend sur les ponts
 - Dans les virages serrés, les deux ont besoin de plus de place pour tourner : on attend avant le virage, et un tracteur sans remorque recule au besoin jusqu'après le passage étroit
 - Quand une voiture du jeu sort le nez d'une route latérale sur la voie, le voisin recule un peu et la laisse sortir
 - Celui qui fait de la place ou attend derrière un autre n'est plus retiré trop tôt
 - Les endroits sur des chemins trop étroits pour deux ne sont choisis comme destination que s'il n'y en a pas d'autres
+- Sans le journal de débogage, le mod n'écrit plus que des avertissements dans le log.txt, avec lui le journal est bien plus court
 - Les attelages choisissent des endroits d'où ils peuvent repartir avec leur largeur et leur remorque
 - Des véhicules attitrés de la ferme voisine qui reviennent régulièrement, avec remorque, outil ou seuls
 - Feux la nuit et sous la pluie
@@ -605,9 +608,9 @@ github.com/OGW-LBO/FS25_LivingRoads
             <fr>Quand deux véhicules se croisent, les deux se serrent sur leur bord de la route et ralentissent. Là où la route est trop étroite, ils mettent les roues sur l'accotement. Si cela ne suffit pas, l'un attend à un endroit plus large, ou un tracteur sans remorque recule un peu. Devant un véhicule que tu conduis toi-même, ils s'arrêtent tout simplement.</fr>
         </text>
         <text name="NF_help_traffic_text2">
-            <en>The cars of the game traffic brake for the neighbours. If a combination tips over or makes no progress for two minutes, it is removed. Otherwise vehicles only disappear where nobody is looking.</en>
-            <de>Die Autos des Spielverkehrs bremsen für die Nachbarn. Kippt ein Gespann um oder kommt es zwei Minuten lang nicht voran, wird es entfernt. Sonst verschwinden die Fahrzeuge nur dort, wo gerade niemand hinsieht.</de>
-            <fr>Les voitures de la circulation du jeu freinent pour les voisins. Si un attelage se renverse ou n'avance plus pendant deux minutes, il est retiré. Sinon, les véhicules ne disparaissent que là où personne ne regarde.</fr>
+            <en>The cars of the game traffic brake for the neighbours. If a combination tips over or makes no progress for two minutes, it is removed. Whoever is making way or waiting gets more time. They stop at red lights only where the map has its traffic lights set up for traffic, for example on the GIANTS maps. Otherwise vehicles only disappear where nobody is looking.</en>
+            <de>Die Autos des Spielverkehrs bremsen für die Nachbarn. Kippt ein Gespann um oder kommt es zwei Minuten lang nicht voran, wird es entfernt. Wer gerade Platz macht oder wartet, bekommt mehr Zeit. An roten Ampeln halten die Nachbarn nur dort, wo die Karte ihre Ampeln für den Verkehr eingetragen hat, zum Beispiel auf den Karten von GIANTS. Sonst verschwinden die Fahrzeuge nur dort, wo gerade niemand hinsieht.</de>
+            <fr>Les voitures de la circulation du jeu freinent pour les voisins. Si un attelage se renverse ou n'avance plus pendant deux minutes, il est retiré. Celui qui laisse la place ou attend a plus de temps. Les voisins ne s'arrêtent aux feux rouges que là où la carte a configuré ses feux pour la circulation, par exemple sur les cartes de GIANTS. Sinon, les véhicules ne disparaissent que là où personne ne regarde.</fr>
         </text>
         <text name="NF_help_traffic_text3">
             <en>If something looks odd, switch on the debug log in the settings and send me the log.txt. The lines of the mod start with [LivingRoads].</en>

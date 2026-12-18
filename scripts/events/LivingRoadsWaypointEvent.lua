@@ -88,7 +88,7 @@ function LivingRoadsWaypointEvent:run(connection)
     end
 
     if not LivingRoads.getIsAdminConnection(connection) then
-        print("[LivingRoads] Waypoint change refused, admin rights required")
+        LivingRoads.logDebug("Waypoint change refused, admin rights required")
         return
     end
 

@@ -161,8 +161,8 @@ function TrafficSpawnPlaces:findSpawnPoint(network, waypoints)
                 table.insert(candidates, {waypoint = waypoint, nodes = nodes})
             elseif not self.warnedSpawnPoints[waypoint] then
                 self.warnedSpawnPoints[waypoint] = true
-                print(string.format("[LivingRoads] Spawn point at %.0f %.0f has no lane in its direction within %d m, it is not used",
-                    waypoint.x, waypoint.z, TrafficSpawnPlaces.SPAWN_ROAD_DISTANCE))
+                LivingRoads.logDebug("Spawn point at %.0f %.0f has no lane in its direction within %d m, it is not used",
+                    waypoint.x, waypoint.z, TrafficSpawnPlaces.SPAWN_ROAD_DISTANCE)
             end
         end
     end
@@ -202,7 +202,7 @@ function TrafficSpawnPlaces:printBlocked(numPoints, numSeen)
     local text = string.format("%d in sight of a player, %d without room", numSeen, numPoints - numSeen)
     if text ~= self.lastBlockedText then
         self.lastBlockedText = text
-        print(string.format("[LivingRoads] None of the %d spawn points is free (%s), looking for a place on the road", numPoints, text))
+        LivingRoads.logDebug("None of the %d spawn points is free (%s), looking for a place on the road", numPoints, text)
     end
 end
 

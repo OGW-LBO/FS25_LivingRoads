@@ -202,12 +202,12 @@ end
 
 function RoadNetwork:printBuildStats()
     local stats = self.stats
-    print(string.format("[LivingRoads] Road network: %d splines, %.1f km, %d nodes every %d m, %d%% reachable both ways, %d turning places, %d bridged junctions (%d round obstacles), %d blocked",
-        #self.splines, stats.totalLength / 1000, #self.nodes, self.spacing, math.floor(stats.mainNodes * 100 / #self.nodes + 0.5), stats.turns, stats.junctions, stats.detours, stats.blockedJunctions))
-    print(string.format("[LivingRoads] Lanes: %d two-lane, %d single-lane, %d one-way, %d with maxWidth, %d segments tighter than 8 m",
-        stats.doubleLane, stats.singleLane, stats.unknownLane, stats.withMaxWidth, stats.tightSegments))
+    LivingRoads.logDebug("Road network: %d splines, %.1f km, %d nodes every %d m, %d%% reachable both ways, %d turning places, %d bridged junctions (%d round obstacles), %d blocked",
+        #self.splines, stats.totalLength / 1000, #self.nodes, self.spacing, math.floor(stats.mainNodes * 100 / #self.nodes + 0.5), stats.turns, stats.junctions, stats.detours, stats.blockedJunctions)
+    LivingRoads.logDebug("Lanes: %d two-lane, %d single-lane, %d one-way, %d with maxWidth, %d segments tighter than 8 m",
+        stats.doubleLane, stats.singleLane, stats.unknownLane, stats.withMaxWidth, stats.tightSegments)
     if (stats.restoredCornerJoins or 0) > 0 then
-        print(string.format("[LivingRoads] %d sharp joins kept straight, the fitted lines alone would cut off a road", stats.restoredCornerJoins))
+        LivingRoads.logDebug("%d sharp joins kept straight, the fitted lines alone would cut off a road", stats.restoredCornerJoins)
     end
 end
 

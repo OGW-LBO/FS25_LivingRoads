@@ -60,7 +60,7 @@ function TrafficFarm.resolve(configFarmId)
     if configFarmId > 0 then
         local reason = TrafficFarm.getReasonAgainst(configFarmId)
         if reason == nil then
-            print(string.format("[LivingRoads] Neighbour farm %d (server config)", configFarmId))
+            LivingRoads.logDebug("Neighbour farm %d (server config)", configFarmId)
             return configFarmId
         end
         print(string.format("[LivingRoads] Warning: farm %d from the server config is not used, it %s", configFarmId, reason))
@@ -68,12 +68,12 @@ function TrafficFarm.resolve(configFarmId)
 
     for farmId = TrafficFarm.MAX_FARM_ID, 1, -1 do
         if farmId ~= FarmManager.SPECTATOR_FARM_ID and TrafficFarm.getReasonAgainst(farmId) == nil then
-            print(string.format("[LivingRoads] Neighbour farm %d (empty farm)", farmId))
+            LivingRoads.logDebug("Neighbour farm %d (empty farm)", farmId)
             return farmId
         end
     end
 
-    print("[LivingRoads] No empty farm, the neighbour vehicles belong to the spectator farm")
+    LivingRoads.logDebug("No empty farm, the neighbour vehicles belong to the spectator farm")
     return FarmManager.SPECTATOR_FARM_ID
 end
 

@@ -297,8 +297,8 @@ function RoadEncounter:plan(path, s, index, speed)
         end
     end
     if passState ~= self.passState and passState ~= nil and LivingRoads.debug then
-        print(string.format("[LivingRoads] %s %s %s, needs %.1f m to the %s, room %.1f m", self.driver.vehicle:getName(), passState,
-            partner.vehicle:getName(), share, RoadSide.getName(), self.vergeRoom))
+        LivingRoads.logDebug("%s %s %s, needs %.1f m to the %s, room %.1f m", self.driver.vehicle:getName(), passState,
+            partner.vehicle:getName(), share, RoadSide.getName(), self.vergeRoom)
     end
     self.passState = passState
     self:checkPassStuck(passState, partner, other)

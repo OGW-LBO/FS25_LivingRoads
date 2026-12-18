@@ -84,7 +84,7 @@ function TrafficSpawner:takeOver(rig, vehicles, loadingState, arguments)
             return
         end
         if rig.tractor ~= nil then
-            print("[LivingRoads] Could not load " .. arguments.entry.filename .. ", the tractor drives alone")
+            LivingRoads.logDebug("Could not load " .. arguments.entry.filename .. ", the tractor drives alone")
             rig.implementEntry = nil
             rig.state = TrafficSpawner.STATE_READY
         else
@@ -157,7 +157,7 @@ local function dropRegularImplement(rig, filename)
     local regular = rig.regular
     if regular ~= nil and regular.implement == filename then
         regular.implement = nil
-        print(string.format("[LivingRoads] Combination %d drives without %s from now on", rig.id, filename))
+        LivingRoads.logDebug("Combination %d drives without %s from now on", rig.id, filename)
     end
 end
 
@@ -190,7 +190,7 @@ function TrafficSpawner.checkHeading(rig)
     local x, y, z = getWorldTranslation(vehicle.rootNode)
     local _, rootRy, _ = getWorldRotation(vehicle.rootNode)
     vehicle:setAbsolutePosition(x, y, z, 0, rootRy + math.pi, 0)
-    print(string.format("[LivingRoads] %s turned round after loading", vehicle:getName()))
+    LivingRoads.logDebug("%s turned round after loading", vehicle:getName())
 end
 
 
@@ -238,7 +238,7 @@ function TrafficSpawner:attach(rig)
     local tractor, implement = rig.tractor, rig.implement
     local jointIndex, inputIndex = TrafficSpawner.findJoints(tractor, implement)
     if jointIndex == nil then
-        print(string.format("[LivingRoads] %s does not fit behind %s, the tractor drives alone", implement:getName(), tractor:getName()))
+        LivingRoads.logDebug("%s does not fit behind %s, the tractor drives alone", implement:getName(), tractor:getName())
         self.catalog:blockFile(rig.implementEntry.filename, "no fitting hitch")
         dropRegularImplement(rig, rig.implementEntry.filename)
         table.removeElement(rig.vehicles, implement)

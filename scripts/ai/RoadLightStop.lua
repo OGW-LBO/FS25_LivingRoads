@@ -48,7 +48,7 @@ end
 
 function RoadLightStop:release()
     if self.holdTime ~= nil and LivingRoads.debug then
-        print(string.format("[LivingRoads] %s drives on after %.1f s at the traffic light", self.driver.vehicle:getName(), (g_time - self.holdTime) / 1000))
+        LivingRoads.logDebug("%s drives on after %.1f s at the traffic light", self.driver.vehicle:getName(), (g_time - self.holdTime) / 1000)
     end
     self.isHeld = nil
     self.holdTime = nil
@@ -92,8 +92,8 @@ function RoadLightStop:update(dt, path, s, lead, speed, isForward)
         if self.isHeld then
             self.holdTime = g_time
             if LivingRoads.debug then
-                print(string.format("[LivingRoads] %s stops at the traffic light at %.0f %.0f, %.0f m ahead", self.driver.vehicle:getName(),
-                    stop.point.x, stop.point.z, room))
+                LivingRoads.logDebug("%s stops at the traffic light at %.0f %.0f, %.0f m ahead", self.driver.vehicle:getName(),
+                    stop.point.x, stop.point.z, room)
             end
         end
     elseif self.isHeld and g_time - self.holdTime > RoadLightStop.MAX_HOLD then

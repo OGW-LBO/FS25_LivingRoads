@@ -41,14 +41,14 @@ end
 function RoadDriver:getIsStartHeld()
     if not RoadStartGap.getHasNeighbourAhead(self) then
         if self.startHeldSince ~= nil then
-            print(string.format("[LivingRoads] %s sets off, the neighbour ahead has moved on", self.vehicle:getName()))
+            LivingRoads.logDebug("%s sets off, the neighbour ahead has moved on", self.vehicle:getName())
         end
         self.startHeldSince = nil
         return false
     end
     if self.startHeldSince == nil then
         self.startHeldSince = g_time
-        print(string.format("[LivingRoads] %s waits before setting off, a neighbour stands right ahead", self.vehicle:getName()))
+        LivingRoads.logDebug("%s waits before setting off, a neighbour stands right ahead", self.vehicle:getName())
     end
 
     return g_time - self.startHeldSince < RoadStartGap.MAX_WAIT

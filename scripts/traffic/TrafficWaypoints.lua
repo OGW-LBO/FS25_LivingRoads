@@ -83,7 +83,7 @@ function TrafficWaypoints:load(directory, isServer)
     end
 
     if xmlFile == nil then
-        print("[LivingRoads] No waypoint file for this map: " .. filename)
+        LivingRoads.logDebug("No waypoint file for this map: " .. filename)
         if isServer then
             self:setCategoryDefaults(directory)
         end
@@ -102,13 +102,13 @@ function TrafficWaypoints:load(directory, isServer)
         setXMLString(xmlFile, TrafficWaypoints.XML_ROOT .. "#uebernommenFuer", TrafficFiles.getMapId() or "?")
         saveXMLFile(xmlFile)
         delete(xmlFile)
-        print(string.format("[LivingRoads] %d waypoints taken over from %s", #self.waypoints, sharedPath))
+        LivingRoads.logDebug("%d waypoints taken over from %s", #self.waypoints, sharedPath)
         self:save(directory)
         return
     end
 
     delete(xmlFile)
-    print(string.format("[LivingRoads] %d waypoints loaded from %s", #self.waypoints, filename))
+    LivingRoads.logDebug("%d waypoints loaded from %s", #self.waypoints, filename)
 end
 
 
@@ -118,7 +118,7 @@ function TrafficWaypoints:setCategoryDefaults(directory)
         self.vehicleCategories[index] = category.default
     end
     self.categoriesFromFile = true
-    print("[LivingRoads] Vehicle categories set to small tractors only, change them with lrSettings")
+    LivingRoads.logDebug("Vehicle categories set to small tractors only, change them under Settings, Living Roads, Vehicle classes")
     self:save(directory)
 end
 
@@ -186,7 +186,7 @@ function TrafficWaypoints:save(directory)
 
     saveXMLFile(xmlFile)
     delete(xmlFile)
-    print(string.format("[LivingRoads] %d waypoints saved to %s", #self.waypoints, path))
+    LivingRoads.logDebug("%d waypoints saved to %s", #self.waypoints, path)
 end
 
 

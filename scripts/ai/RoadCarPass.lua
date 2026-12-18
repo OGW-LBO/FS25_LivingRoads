@@ -185,8 +185,8 @@ end
 function RoadCarPass:start(s)
     self.isActive = true
     self.driver.scanner.sideMargin = RoadCarPass.SIDE_MARGIN
-    print(string.format("[LivingRoads] %s drives past a standing car of the game at %.0f %.0f, %.1f m to the %s for %.0f m",
-        self.driver.vehicle:getName(), self.carX, self.carZ, self.offset, RoadSide.getName(), self.endS - s))
+    LivingRoads.logDebug("%s drives past a standing car of the game at %.0f %.0f, %.1f m to the %s for %.0f m",
+        self.driver.vehicle:getName(), self.carX, self.carZ, self.offset, RoadSide.getName(), self.endS - s)
 end
 
 

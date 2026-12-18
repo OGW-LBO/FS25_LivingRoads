@@ -88,6 +88,18 @@ LivingRoads = {}
 LivingRoads.MOD_SETTINGS_DIRECTORY = modSettingsDirectory
 LivingRoads.debug = false
 
+
+-- writes only while the debug log is on, the text is put together only then
+function LivingRoads.logDebug(text, ...)
+    if not LivingRoads.debug then
+        return
+    end
+    if select("#", ...) > 0 then
+        text = string.format(text, ...)
+    end
+    print("[LivingRoads] " .. text)
+end
+
 source(modDirectory .. "scripts/LivingRoadsCommands.lua")
 
 
@@ -257,7 +269,7 @@ function LivingRoads:finishDriveSearch(job)
     local text = string.format("Drive started: %s (%s) from %.0f %.0f to %.0f %.0f, %.0f m over %d nodes, start node %.1f m away, %d joins, %d turns",
         vehicle:getName(), profile:toString(), job.fromX, job.fromZ, job.toX, job.toZ, path.length, path.numNodes, path.startDistance, path.numJoins,
         path.numTurns)
-    print("[LivingRoads] " .. text)
+    LivingRoads.logDebug(text)
 
     return text
 end

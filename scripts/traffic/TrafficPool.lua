@@ -192,7 +192,7 @@ function TrafficPool:onDriveFinished(rig)
     -- a player sits in it, it is no longer ours to delete
     if rig.tractor:getIsControlled() then
         table.removeElement(self.rigs, rig)
-        print(string.format("[LivingRoads] Combination %d left to the player", rig.id))
+        LivingRoads.logDebug("Combination %d left to the player", rig.id)
         return
     end
 
@@ -317,7 +317,7 @@ function TrafficPool:update(dt)
             elseif rig.tractor:getIsControlled() then
                 rig.routeJob, rig.deadEndJob = nil, nil
                 table.removeElement(self.rigs, rig)
-                print(string.format("[LivingRoads] Combination %d left to the player", rig.id))
+                LivingRoads.logDebug("Combination %d left to the player", rig.id)
             elseif state == TrafficPool.STATE_ROUTING then
                 routeDeadline = routeDeadline or getTimeSec() + TrafficPool.ROUTE_SLICE
                 self:tryNextTarget(rig, routeDeadline)
@@ -349,7 +349,7 @@ function TrafficPool:removeRig(rig, reason)
     TrafficTiming.measure(startTime, "Combination %d delete", rig.id)
     table.removeElement(self.rigs, rig)
     TrafficGuard.leave(level)
-    print(string.format("[LivingRoads] Combination %d removed: %s", rig.id, tostring(reason)))
+    LivingRoads.logDebug("Combination %d removed: %s", rig.id, tostring(reason))
 end
 
 

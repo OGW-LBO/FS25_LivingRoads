@@ -36,8 +36,8 @@ function RoadSide.measure(network)
     end
     RoadSide.sign = isLeft and RoadSide.LEFT or RoadSide.RIGHT
 
-    print(string.format("[LivingRoads] Traffic keeps to the %s, %s", RoadSide.getName(),
-        isMeasured and string.format("so do %d of %d two-lane places", math.max(numLeft, numRight), numPlaces) or "from the settings of the map"))
+    LivingRoads.logDebug("Traffic keeps to the %s, %s", RoadSide.getName(),
+        isMeasured and string.format("so do %d of %d two-lane places", math.max(numLeft, numRight), numPlaces) or "from the settings of the map")
 end
 
 

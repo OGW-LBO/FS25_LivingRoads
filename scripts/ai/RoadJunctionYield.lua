@@ -197,16 +197,16 @@ function RoadJunctionYield:getHasToWait(path, junction, frontS, speed)
         self.waitStart = g_time
         self.firstWait = self.firstWait or g_time
         if LivingRoads.debug then
-            print(string.format("[LivingRoads] %s gives way at the junction at %.0f %.0f to a car of the game at %.0f %.0f",
-                self.vehicle:getName(), path.x[junction.first], path.z[junction.first], car.x, car.z))
+            LivingRoads.logDebug("%s gives way at the junction at %.0f %.0f to a car of the game at %.0f %.0f",
+                self.vehicle:getName(), path.x[junction.first], path.z[junction.first], car.x, car.z)
         end
     end
     if isAsking then
         if self.asks == nil then
             self.asks = {}
             self.askEndS = junction.endS
-            print(string.format("[LivingRoads] %s asks for the way at the junction at %.0f %.0f after waiting %d s",
-                self.vehicle:getName(), path.x[junction.first], path.z[junction.first], RoadJunctionYield.MAX_WAIT / 1000))
+            LivingRoads.logDebug("%s asks for the way at the junction at %.0f %.0f after waiting %d s",
+                self.vehicle:getName(), path.x[junction.first], path.z[junction.first], RoadJunctionYield.MAX_WAIT / 1000)
         end
     end
 
@@ -216,14 +216,14 @@ end
 
 function RoadJunctionYield:onClear(path, junction, isAsking)
     if self.waitStart ~= nil and LivingRoads.debug then
-        print(string.format("[LivingRoads] Junction clear after %.1f s", (g_time - self.waitStart) / 1000))
+        LivingRoads.logDebug("Junction clear after %.1f s", (g_time - self.waitStart) / 1000)
     end
     self.waitStart = nil
     self.holdUntil = nil
     if isAsking then
         self.takenJunction = junction
-        print(string.format("[LivingRoads] %s takes the junction at %.0f %.0f",
-            self.vehicle:getName(), path.x[junction.first], path.z[junction.first]))
+        LivingRoads.logDebug("%s takes the junction at %.0f %.0f",
+            self.vehicle:getName(), path.x[junction.first], path.z[junction.first])
     end
 end
 

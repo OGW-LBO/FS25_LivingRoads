@@ -35,7 +35,7 @@ end
 local function runEnterRequest(event, superFunc, connection, ...)
     local vehicle = event.object
     if vehicle ~= nil and TrafficEntryLock.getIsLocked(vehicle) then
-        print(string.format("[LivingRoads] A player may not drive %s, it belongs to the neighbours", vehicle:getName()))
+        LivingRoads.logDebug("A player may not drive %s, it belongs to the neighbours", vehicle:getName())
         return
     end
 

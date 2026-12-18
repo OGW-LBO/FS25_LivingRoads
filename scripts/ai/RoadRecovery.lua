@@ -110,7 +110,7 @@ function RoadRecovery:update(dt, s, leg, speed)
     self:startBacking(s, distance)
     local vehicle = self.driver.vehicle
     local x, _, z = getWorldTranslation(vehicle:getAIRootNode())
-    print(string.format("[LivingRoads] %s got caught at %.0f %.0f, backs up %.1f m for another try", vehicle:getName(), x, z, distance))
+    LivingRoads.logDebug("%s got caught at %.0f %.0f, backs up %.1f m for another try", vehicle:getName(), x, z, distance)
 
     return true
 end

@@ -131,14 +131,14 @@ function TrafficMapAdvice:findProfile()
     local profile = self:load(path)
     if profile ~= nil and RoadMapProfile.getIsFor(profile, network, terrainSize) then
         self.profile = profile
-        print("[LivingRoads] Map profile loaded: " .. RoadMapProfile.getText(profile))
+        LivingRoads.logDebug("Map profile loaded: " .. RoadMapProfile.getText(profile))
         return
     end
 
     self.profile = RoadMapProfile.measure(network, terrainSize)
     if self.profile ~= nil then
         self:save(path)
-        print("[LivingRoads] Map measured: " .. RoadMapProfile.getText(self.profile))
+        LivingRoads.logDebug("Map measured: " .. RoadMapProfile.getText(self.profile))
     end
 end
 
@@ -162,7 +162,7 @@ function TrafficMapAdvice:update(dt)
     self.hasGameTraffic = hasGameTraffic
     local values = TrafficMapAdvice.getValues(self.profile, hasGameTraffic)
     self.traffic:applyMapValues(values)
-    print(string.format("[LivingRoads] Suited to this map: %d combinations, trailer size %d, %s, traffic of the game %s (%s)", values.trafficLimit,
+    LivingRoads.logDebug("Suited to this map: %d combinations, trailer size %d, %s, traffic of the game %s (%s)", values.trafficLimit,
         values.trafficTrailerSize, values.engeMap and "narrow map" or "wide map", hasGameTraffic and "on" or "off",
-        self.traffic.settings:get("automatik") and "in use" or "suggestion only"))
+        self.traffic.settings:get("automatik") and "in use" or "suggestion only")
 end

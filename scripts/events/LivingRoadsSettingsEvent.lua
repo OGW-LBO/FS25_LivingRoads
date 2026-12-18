@@ -71,7 +71,7 @@ function LivingRoadsSettingsEvent:run(connection)
     end
 
     if not LivingRoads.getIsAdminConnection(connection) then
-        print("[LivingRoads] Setting change refused, admin rights required")
+        LivingRoads.logDebug("Setting change refused, admin rights required")
         return
     end
 

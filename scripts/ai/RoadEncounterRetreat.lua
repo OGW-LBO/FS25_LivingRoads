@@ -67,8 +67,8 @@ function RoadEncounter:settleStandoff(other)
 
     local vehicle = backing.driver.vehicle
     local x, _, z = getWorldTranslation(vehicle:getAIRootNode())
-    print(string.format("[LivingRoads] %s and %s stand in each other's way at %.0f %.0f, %s backs up %.1f m to a wider place", vehicle:getName(),
-        passing.driver.vehicle:getName(), x, z, vehicle:getName(), s - backS))
+    LivingRoads.logDebug("%s and %s stand in each other's way at %.0f %.0f, %s backs up %.1f m to a wider place", vehicle:getName(),
+        passing.driver.vehicle:getName(), x, z, vehicle:getName(), s - backS)
 
     return true
 end

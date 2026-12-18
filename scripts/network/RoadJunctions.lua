@@ -344,7 +344,7 @@ function RoadNetwork:startJunctions()
         if #candidates == 0 then
             self.stats.blockedJunctions = self.stats.blockedJunctions + 1
             table.insert(self.blockedJunctionPositions, {a.x, a.z})
-            print(string.format("[LivingRoads] Junction at %.0f %.0f blocked, spline %d to %d", a.x, a.z, a.splineIndex, nodes[entry.crossing.index].splineIndex))
+            LivingRoads.logDebug("Junction at %.0f %.0f blocked, spline %d to %d", a.x, a.z, a.splineIndex, nodes[entry.crossing.index].splineIndex)
         else
             table.insert(groups, entry.group)
         end
@@ -477,9 +477,9 @@ function RoadNetwork:startJunctions()
         self.stats.cornerJoins, self.stats.keptCornerJoins = numFitted, numKept
 
         if #groups > 0 then
-            print(string.format("[LivingRoads] Junction room: %d lines for %d junctions, narrowest gap %.1f m at %.0f %.0f, "
+            LivingRoads.logDebug("Junction room: %d lines for %d junctions, narrowest gap %.1f m at %.0f %.0f, "
                 .. "%d best lines partly off the tarmac, %d sharp joins fitted, %d kept straight",
-                numLines, #groups, narrowest, narrowestX, narrowestZ, numOffRoad, numFitted, numKept))
+                numLines, #groups, narrowest, narrowestX, narrowestZ, numOffRoad, numFitted, numKept)
         end
     end
 

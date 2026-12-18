@@ -92,7 +92,7 @@ function TrafficSettingsPage.install()
     frame.livingRoadsPage = page
     TrafficSettingsPage.instance = page
     page:refresh()
-    print("[LivingRoads] Sub tab added to the settings")
+    LivingRoads.logDebug("Sub tab added to the settings")
 
     return page
 end

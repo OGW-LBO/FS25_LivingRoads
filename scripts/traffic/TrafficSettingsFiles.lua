@@ -73,7 +73,7 @@ function TrafficSettings:loadServerConfig(directory, waypoints)
     end
 
     delete(xmlFile)
-    print("[LivingRoads] Server config loaded: " .. path)
+    LivingRoads.logDebug("Server config loaded: " .. path)
 
     if isOutdated then
         self:writeConfigTemplate(directory .. TrafficSettings.CONFIG_FILENAME, waypoints, configValues)
@@ -117,9 +117,9 @@ function TrafficSettings:writeConfigTemplate(path, waypoints, values)
     saveXMLFile(xmlFile)
     delete(xmlFile)
     if values ~= nil then
-        print("[LivingRoads] Server config cleaned up, dead entries dropped and the values kept: " .. path)
+        LivingRoads.logDebug("Server config cleaned up, dead entries dropped and the values kept: " .. path)
     else
-        print("[LivingRoads] Server config template written: " .. path)
+        LivingRoads.logDebug("Server config template written: " .. path)
     end
 end
 

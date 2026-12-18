@@ -288,7 +288,7 @@ function RoadDeadlock:update(s, leg, speed)
         self.standingSince = nil
         driver.scanner.beside = self.leaving
         driver.encounter:clearRole()
-        print(string.format("[LivingRoads] %s drives on beside %s, the way ahead is free", driver.vehicle:getName(), self.leaving:getName()))
+        LivingRoads.logDebug("%s drives on beside %s, the way ahead is free", driver.vehicle:getName(), self.leaving:getName())
         return
     end
     if opponent ~= nil and driver.encounter:settleStandoff(opponent.encounter) then
@@ -336,6 +336,6 @@ function RoadDeadlock:update(s, leg, speed)
     driver.encounter:clearRole()
     driver.recovery:startBacking(s, distance, lateral)
     local x, _, z = getWorldTranslation(driver.vehicle:getAIRootNode())
-    print(string.format("[LivingRoads] %s and others wait for each other at %.0f %.0f, backs up %.1f m%s", driver.vehicle:getName(), x, z, distance,
-        self.roomFor ~= nil and " to the edge and stays there" or ""))
+    LivingRoads.logDebug("%s and others wait for each other at %.0f %.0f, backs up %.1f m%s", driver.vehicle:getName(), x, z, distance,
+        self.roomFor ~= nil and " to the edge and stays there" or "")
 end

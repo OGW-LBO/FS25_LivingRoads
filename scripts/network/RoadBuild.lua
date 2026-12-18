@@ -84,9 +84,9 @@ function RoadNetwork:endBuild(isComplete)
 
     local stats = self.stats
     self:noteSlice()
-    print(string.format("[LivingRoads] Built in %.0f ms over %d frames, longest frame %.1f ms (%s): %d lane probes, %d lanes cut, %d of %d ground cells with posts or walls, %d block probes",
+    LivingRoads.logDebug("Built in %.0f ms over %d frames, longest frame %.1f ms (%s): %d lane probes, %d lanes cut, %d of %d ground cells with posts or walls, %d block probes",
         (getTimeSec() - self.buildStart) * 1000, self.buildFrames, self.longestSlice * 1000, self.longestStage or "-", stats.laneProbes or 0,
-        stats.blockedLanes or 0, stats.obstructedCells or 0, stats.cellProbes or 0, stats.blockProbes or 0))
+        stats.blockedLanes or 0, stats.obstructedCells or 0, stats.cellProbes or 0, stats.blockProbes or 0)
 end
 
 
