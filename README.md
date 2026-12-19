@@ -10,7 +10,9 @@ Ampeln halten sie dort, wo die Karte ihre Ampeln für den Verkehr eingetragen ha
 GIANTS. Nachts und bei Regen fahren sie mit Licht.
 
 Ihre Ziele sind die eigenen Wegpunkte. Dort parken sie eine Weile und fahren dann weiter. Ein paar Gespanne gehören
-fest zum Nachbarhof und kommen immer wieder. Nachts ist niemand unterwegs.
+fest zum Nachbarhof und kommen immer wieder. Nachts ist niemand unterwegs. Der Nachbarhof ist ein leerer Hof im
+Spielstand, ohne Spieler, Land und Gebäude. Gibt es keinen, gehören die Gespanne keinem Hof. Bekommt dieser Hof
+später Spieler, Land oder Gebäude, ziehen sie auf einen anderen leeren Hof um.
 
 Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server und braucht den Patch 1.26. Mit der
 Einstellung „Automatisch“ wählt sie Anzahl und Größe der Gespanne passend zur Karte. Karten mit Linksverkehr erkennt
@@ -70,9 +72,9 @@ Actions, Release, Run workflow. Gibt es das Release zur Version schon, passiert 
 | `Strg+Alt+C` | Einstellungen und Wegpunkte im ESC-Menü öffnen |
 | `Strg+Alt+O` | Wegpunkt an der eigenen Position setzen |
 | `Strg+Alt+U` | Zuletzt gesetzten Wegpunkt entfernen |
-| `Strg+Alt+L` | Alle Nachbar-Gespanne entfernen (nur Admin) |
+| `Strg+Alt+L` | Alle Nachbar-Gespanne entfernen |
 
-Die Tasten lassen sich unter Einstellungen, Steuerung ändern. Ändern dürfen die Einstellungen und Wegpunkte nur
+Im Mehrspieler wirken O, U und L nur für Admins. Die Tasten lassen sich unter Einstellungen, Steuerung ändern. Ändern dürfen die Einstellungen und Wegpunkte nur
 Admins. Eine Kurzanleitung steht unter ESC, Hilfe, „Lebendige Straßen“.
 
 Wegpunkt-Arten: Normal, Kurz, Lang und Spawnpunkt. Ein Spawnpunkt wird am besten im Fahrzeug auf der rechten Spur
