@@ -23,6 +23,16 @@ sie am Straßennetz.
 - Ab 2.0 kümmert sich die Mod nur noch um den Straßenverkehr. Die Feldarbeit der Nachbarn aus den Fassungen 1.x ist
   entfallen. Was beim Umstieg gilt, steht in [docs/UPDATE.md](docs/UPDATE.md).
 
+## Eindrücke
+
+Ein paar Bilder von der Karte Bergisch Land: Die Nachbarn sind bei jedem Wetter und zu jeder Jahreszeit unterwegs,
+auf der Landstraße genauso wie auf den Wirtschaftswegen.
+
+![Traktor der Nachbarn bei Regen am Hof](docs/bilder/bergischland_1.jpg)
+![Traktor der Nachbarn im Sommer auf der Landstraße](docs/bilder/bergischland_2.jpg)
+![Radlader der Nachbarn auf einem Feldweg im Herbst](docs/bilder/bergischland_3.jpg)
+![Pick-up der Nachbarn auf nasser Landstraße](docs/bilder/bergischland_4.jpg)
+
 ## Voraussetzung: KI-Straßennetz der Karte
 
 Gefahren wird auf den KI-Straßen-Splines der Karte. Beim Laden baut die Mod daraus ein eigenes Netz: Fahrspuren,
