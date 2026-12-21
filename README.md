@@ -1,6 +1,6 @@
 # Lebendige Straßen (FS25_LivingRoads)
 
-![Lebendige Straßen, KI-Verkehr für den Landwirtschafts-Simulator 25](docs/bilder/banner.png)
+![Lebendige Straßen, KI-Verkehr für den Landwirtschafts-Simulator 25](docs/bilder/titelbild.jpg)
 
 Script-Mod für den Landwirtschafts-Simulator 25 (en „Living Roads“, fr „Routes Vivantes“). Auf den Straßen der Karte
 sind die Nachbarn mit ihren Traktoren unterwegs, oft mit Anhänger oder Anbaugerät. Sie fahren über das KI-Straßennetz
