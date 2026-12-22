@@ -53,6 +53,8 @@ function TrafficSettings.new()
     end
     -- what suits the map, see TrafficMapAdvice, nil until it is known
     self.mapValues = nil
+    -- logLevel 2 in the server config keeps the debug log on
+    self.isDebugForced = false
 
     return self
 end
@@ -60,6 +62,9 @@ end
 
 -- the value in use: with "automatic" on the one for the map, the own one stays stored
 function TrafficSettings:get(name)
+    if self:getIsFromConfig(name) then
+        return true
+    end
     if self:getIsFromMap(name) then
         return self.mapValues[name]
     end
@@ -70,6 +75,12 @@ end
 
 function TrafficSettings:getIsFromMap(name)
     return self.values.automatik and self.mapValues ~= nil and self.mapValues[name] ~= nil
+end
+
+
+-- only the debug log can be given by the server config, nobody changes it in game then
+function TrafficSettings:getIsFromConfig(name)
+    return name == "debugLog" and self.isDebugForced
 end
 
 
@@ -148,6 +159,7 @@ function TrafficSettings:writeStream(streamId)
         streamWriteUInt8(streamId, mapValues.trafficTrailerSize)
         streamWriteBool(streamId, mapValues.engeMap)
     end
+    streamWriteBool(streamId, self.isDebugForced)
 end
 
 
@@ -170,6 +182,7 @@ function TrafficSettings:readStream(streamId)
             engeMap = streamReadBool(streamId),
         }
     end
+    self.isDebugForced = streamReadBool(streamId)
 end
 
 
@@ -177,8 +190,13 @@ function TrafficSettings:getText(onlySynced)
     local lines = {}
     for _, definition in ipairs(TrafficSettings.DEFINITIONS) do
         if definition.isSynced or not onlySynced then
-            table.insert(lines, string.format("%s = %s%s", definition.name, tostring(self:get(definition.name)),
-                self:getIsFromMap(definition.name) and " (for this map)" or ""))
+            local source = ""
+            if self:getIsFromMap(definition.name) then
+                source = " (for this map)"
+            elseif self:getIsFromConfig(definition.name) then
+                source = " (logLevel 2 in the server config)"
+            end
+            table.insert(lines, string.format("%s = %s%s", definition.name, tostring(self:get(definition.name)), source))
         end
     end
 

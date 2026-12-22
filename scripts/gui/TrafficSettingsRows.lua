@@ -113,6 +113,21 @@ function TrafficSettingsPage:updateMapText(settings)
 end
 
 
+-- The tooltip of a locked row is invisible. While the server config keeps the debug log on it says
+-- why, and stays readable for that.
+function TrafficSettingsPage:updateDebugText(settings)
+    local isForced = settings:getIsFromConfig("debugLog")
+    local tooltip = getChild(self.lr_debugLog, "fs25_multiTextOptionTooltip")
+    if isForced then
+        tooltip:setText(TrafficData.getText("NF_debugLog_forced", TrafficSettings.CONFIG_FILENAME))
+        tooltip.textDisabledColor = tooltip.textFocusedColor
+    else
+        tooltip:setText(TrafficData.getText("NF_debugLog_long"))
+        tooltip.textDisabledColor = tooltip.textColor
+    end
+end
+
+
 -- dark and darker rows like the settings of the game, starting anew below each section title
 function TrafficSettingsPage:updateAlternating()
     local colors = InGameMenuSettingsFrame.COLOR_ALTERNATING
@@ -188,9 +203,10 @@ function TrafficSettingsPage:refresh()
         else
             entry.option:setState(getSettingState(entry, value))
         end
-        setLocked(entry.option, not isAdmin or traffic.settings:getIsFromMap(entry.name))
+        setLocked(entry.option, not isAdmin or traffic.settings:getIsFromMap(entry.name) or traffic.settings:getIsFromConfig(entry.name))
     end
     self:updateMapText(traffic.settings)
+    self:updateDebugText(traffic.settings)
 
     local waypoints = traffic.waypoints.waypoints
     self.selectedIndex = math.max(1, math.min(self.selectedIndex, #waypoints))

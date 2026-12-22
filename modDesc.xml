@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>OGW</author>
-    <version>2.0.0.73</version>
+    <version>2.0.0.74</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -23,6 +23,11 @@ Tasten:
 Im Mehrspieler wirken O, U und L nur für Admins. Ändern kannst du die Tasten unter Einstellungen, Steuerung, die Einträge beginnen mit „Lebendige Straßen“. Alles Weitere steht in der Hilfe im ESC-Menü.
 
 Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server. Ist auf dem Server niemand online, räumt sie ihre Gespanne nach einer Minute ab und schickt sie wieder los, sobald jemand beitritt. Sie braucht den Patch 1.26 und eine Karte mit KI-Straßennetz.
+
+Changelog 2.0.0.74:
+- Verträgt sich mit Mods, bei denen man von Hand ankuppelt („Manual Attach“ und „Attach Implements Manually“): Bei den Nachbarn sind Leitungen und Zapfwelle angeschlossen, Unterlegkeile und Handbremse gelöst. Deine eigenen Anhänger kuppelst du weiter selbst
+- Gibt die Server-Konfiguration das Debug-Log vor, ist der Schalter in den Einstellungen gesperrt und erklärt, warum
+- Hilfe im ESC-Menü ergänzt: welche Tasten im Mehrspieler nur für Admins wirken und welcher Hof der Nachbarhof ist
 
 Changelog 2.0.0.73:
 - Die Feldarbeit der Nachbarn ist entfallen, ab 2.0 kümmert sich die Mod nur noch um den Straßenverkehr
@@ -70,6 +75,11 @@ In multiplayer O, U and L only work for admins. You can change the keys under Se
 
 The mod works in single player, multiplayer and on dedicated servers. When nobody is online, it clears its combinations after a minute and sends them out again as soon as someone joins. It needs patch 1.26 and a map with an AI road network.
 
+Changelog 2.0.0.74:
+- Gets along with mods for coupling by hand ("Manual Attach" and "Attach Implements Manually"): the neighbours have hoses and power take off connected, wheel chocks and handbrake released. You still couple your own trailers yourself
+- When the server config keeps the debug log on, the switch in the settings is locked and says why
+- Help in the ESC menu extended: which keys only work for admins in multiplayer and which farm is the neighbour farm
+
 Changelog 2.0.0.73:
 - The neighbours no longer work the fields, from 2.0 on the mod is all about road traffic
 - New driving core on the map's AI road network, with the real physics of the vehicles
@@ -115,6 +125,11 @@ Touches :
 En multijoueur, O, U et L ne fonctionnent que pour les admins. Tu peux changer les touches sous Paramètres, Commandes, les entrées commencent par Routes Vivantes. L'aide du menu ÉCHAP explique le reste.
 
 Le mod fonctionne en solo, en multijoueur et sur serveur dédié. Quand personne n'est connecté, il retire ses attelages au bout d'une minute et les renvoie dès que quelqu'un se connecte. Il nécessite le patch 1.26 et une carte avec un réseau routier IA.
+
+Changelog 2.0.0.74:
+- S'entend avec les mods d'attelage manuel (« Manual Attach » et « Attach Implements Manually ») : chez les voisins, les flexibles et la prise de force sont branchés, les cales et le frein à main retirés. Tes propres remorques, tu les attelles toujours toi-même
+- Quand la configuration du serveur impose le journal de débogage, l'option est verrouillée dans les réglages et indique pourquoi
+- Aide du menu ÉCHAP complétée : quelles touches ne fonctionnent que pour les admins en multijoueur et quelle ferme est la ferme voisine
 
 Changelog 2.0.0.73:
 - Les voisins ne travaillent plus les champs, à partir de la 2.0 le mod se consacre entièrement au trafic routier
@@ -438,6 +453,11 @@ github.com/OGW-LBO/FS25_LivingRoads
             <de>Ausführliches Log für die Fehlersuche: Fahrten und Begegnungen landen in der log.txt, der Server zeigt dazu die Fahrwege und die Nachbar-Gespanne auf der Karte. Nur für Admins.</de>
             <fr>Journal détaillé pour le dépannage : trajets et croisements sont écrits dans log.txt, le serveur affiche aussi les itinéraires et les attelages voisins sur la carte. Réservé aux admins.</fr>
         </text>
+        <text name="NF_debugLog_forced">
+            <en>Set by the server config: in %s logLevel is 2, so the debug log stays on. To switch it off set logLevel to 1 and start the server or the game again.</en>
+            <de>Von der Server-Konfiguration vorgegeben: In %s steht logLevel auf 2, das Debug-Log bleibt deshalb an. Zum Ausschalten logLevel auf 1 setzen und den Server oder das Spiel neu starten.</de>
+            <fr>Imposé par la configuration du serveur : dans %s, logLevel est à 2, le journal de débogage reste donc activé. Pour le désactiver, mets logLevel à 1 et redémarre le serveur ou le jeu.</fr>
+        </text>
         <text name="NF_wpSection_points">
             <en>Waypoints</en>
             <de>Wegpunkte</de>
@@ -609,9 +629,9 @@ github.com/OGW-LBO/FS25_LivingRoads
             <fr>Tes voisins circulent sur les routes de la carte avec leurs tracteurs, souvent avec une remorque ou un outil. Ils suivent le réseau routier IA de la carte avec la même physique de conduite que tes propres véhicules et se rangent devant la circulation en face.</fr>
         </text>
         <text name="NF_help_overview_text2">
-            <en>They drive to your waypoints. If there are too few of them, the mod picks extra spots along the road by itself. At the target they pull off the road for a while and then move on. A few combinations belong to the neighbour farm for good and keep coming back, the savegame remembers them.</en>
-            <de>Ihre Ziele sind deine Wegpunkte. Gibt es davon zu wenige, sucht sich die Mod zusätzlich Stellen an der Straße aus. Am Ziel stellen sich die Nachbarn eine Weile neben die Straße und fahren dann weiter. Ein paar Gespanne gehören fest zum Nachbarhof und kommen immer wieder, der Spielstand merkt sie sich.</de>
-            <fr>Ils se rendent à tes points de passage. S'il y en a trop peu, le mod choisit en plus des endroits le long de la route. Arrivés au but, ils se garent un moment à côté de la route, puis repartent. Quelques attelages appartiennent pour de bon à la ferme voisine et reviennent sans cesse, la sauvegarde s'en souvient.</fr>
+            <en>They drive to your waypoints. If there are too few of them, the mod picks extra spots along the road by itself. At the target they pull off the road for a while and then move on. A few combinations belong to the neighbour farm for good and keep coming back, the savegame remembers them. The neighbour farm is an empty farm in the savegame, without players, land or buildings. If there is none, the combinations belong to no farm. Once that farm gets players, land or buildings, they move to another empty farm.</en>
+            <de>Ihre Ziele sind deine Wegpunkte. Gibt es davon zu wenige, sucht sich die Mod zusätzlich Stellen an der Straße aus. Am Ziel stellen sich die Nachbarn eine Weile neben die Straße und fahren dann weiter. Ein paar Gespanne gehören fest zum Nachbarhof und kommen immer wieder, der Spielstand merkt sie sich. Der Nachbarhof ist ein leerer Hof im Spielstand, ohne Spieler, Land und Gebäude. Gibt es keinen, gehören die Gespanne keinem Hof. Bekommt dieser Hof später Spieler, Land oder Gebäude, ziehen sie auf einen anderen leeren Hof um.</de>
+            <fr>Ils se rendent à tes points de passage. S'il y en a trop peu, le mod choisit en plus des endroits le long de la route. Arrivés au but, ils se garent un moment à côté de la route, puis repartent. Quelques attelages appartiennent pour de bon à la ferme voisine et reviennent sans cesse, la sauvegarde s'en souvient. La ferme voisine est une ferme vide de la sauvegarde, sans joueurs, terres ni bâtiments. S'il n'y en a pas, les attelages n'appartiennent à aucune ferme. Dès que cette ferme a des joueurs, des terres ou des bâtiments, ils passent à une autre ferme vide.</fr>
         </text>
         <text name="NF_help_overview_text3">
             <en>After loading it takes about three minutes until the first combination shows up. Then another one joins every two to five minutes until the set number is reached. Nobody drives at night, and there are fewer in the morning, at noon and in the evening.</en>
@@ -689,9 +709,9 @@ github.com/OGW-LBO/FS25_LivingRoads
             <fr>Touches et console</fr>
         </text>
         <text name="NF_help_keys_text1">
-            <en>Ctrl + Alt + C opens the settings of the mod, Ctrl + Alt + O sets a waypoint where you stand, Ctrl + Alt + U removes the last one set and Ctrl + Alt + L removes all neighbour combinations. You can change the keys under Settings, Controls, the entries start with Living Roads.</en>
-            <de>Strg + Alt + C öffnet die Einstellungen der Mod, Strg + Alt + O setzt an deiner Position einen Wegpunkt, Strg + Alt + U entfernt den zuletzt gesetzten und Strg + Alt + L entfernt alle Nachbar-Gespanne. Die Tasten änderst du unter Einstellungen, Steuerung, die Einträge beginnen mit „Lebendige Straßen“.</de>
-            <fr>Ctrl + Alt + C ouvre les réglages du mod, Ctrl + Alt + O pose un point de passage là où tu es, Ctrl + Alt + U retire le dernier posé et Ctrl + Alt + L retire tous les attelages voisins. Tu changes les touches sous Paramètres, Commandes, les entrées commencent par Routes Vivantes.</fr>
+            <en>Ctrl + Alt + C opens the settings of the mod, Ctrl + Alt + O sets a waypoint where you stand, Ctrl + Alt + U removes the last one set and Ctrl + Alt + L removes all neighbour combinations. In multiplayer O, U and L only work for admins. You can change the keys under Settings, Controls, the entries start with Living Roads.</en>
+            <de>Strg + Alt + C öffnet die Einstellungen der Mod, Strg + Alt + O setzt an deiner Position einen Wegpunkt, Strg + Alt + U entfernt den zuletzt gesetzten und Strg + Alt + L entfernt alle Nachbar-Gespanne. Im Mehrspieler wirken O, U und L nur für Admins. Die Tasten änderst du unter Einstellungen, Steuerung, die Einträge beginnen mit „Lebendige Straßen“.</de>
+            <fr>Ctrl + Alt + C ouvre les réglages du mod, Ctrl + Alt + O pose un point de passage là où tu es, Ctrl + Alt + U retire le dernier posé et Ctrl + Alt + L retire tous les attelages voisins. En multijoueur, O, U et L ne fonctionnent que pour les admins. Tu changes les touches sous Paramètres, Commandes, les entrées commencent par Routes Vivantes.</fr>
         </text>
         <text name="NF_help_keys_text2">
             <en>In the console lrTraffic lists the combinations that are driving or parked right now. lrSettings shows the settings or sets one, for example lrSettings trafficLimit 6. lrTrafficMap shows the combinations on the map, admins only.</en>

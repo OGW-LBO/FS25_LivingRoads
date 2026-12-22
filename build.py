@@ -96,6 +96,7 @@ DATEIEN = [
     "scripts/traffic/TrafficCatalog.lua",
     "scripts/traffic/TrafficFarm.lua",
     "scripts/traffic/TrafficEntryLock.lua",
+    "scripts/traffic/TrafficCoupling.lua",
     "scripts/traffic/TrafficSpawnPlaces.lua",
     "scripts/traffic/TrafficSpawner.lua",
     "scripts/traffic/TrafficPool.lua",

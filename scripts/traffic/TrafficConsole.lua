@@ -81,6 +81,9 @@ function TrafficConsole:consoleCommandSettings(name, value)
     if not definition.isSynced then
         return name .. " is only read from " .. TrafficSettings.CONFIG_FILENAME .. " when the game starts"
     end
+    if traffic.settings:getIsFromConfig(name) then
+        return name .. " is given by logLevel 2 in " .. TrafficSettings.CONFIG_FILENAME .. ", set it to 1 and start the game again"
+    end
     if TrafficSettings.normalize(definition, value) == nil then
         return string.format("%s does not take %s", name, value)
     end

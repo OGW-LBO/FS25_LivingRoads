@@ -131,7 +131,8 @@ des Servers. **Bitte vor dem Einfügen persönliche Daten entfernen**: Logs enth
 Mehrspieler auch Spielernamen.
 
 Für die Fehlersuche unter ESC, Einstellungen, Lebendige Straßen das **Debug-Log** einschalten (Admin, gilt für Server
-und alle Spieler) oder `logLevel` = `2` in der Server-Konfiguration setzen.
+und alle Spieler) oder `logLevel` = `2` in der Server-Konfiguration setzen. Bei `2` bleibt das Debug-Log an und der
+Schalter im Menü ist gesperrt.
 
 ## Discord
 

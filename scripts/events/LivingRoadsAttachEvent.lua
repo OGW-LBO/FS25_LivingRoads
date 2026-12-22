@@ -72,6 +72,7 @@ end
 -- server side: couple without the event of the game and tell the clients
 function LivingRoadsAttachEvent.attach(tractor, implement, inputIndex, jointIndex)
     tractor:attachImplement(implement, inputIndex, jointIndex, true)
+    TrafficCoupling.add(tractor, implement)
     if g_server ~= nil then
         g_server:broadcastEvent(LivingRoadsAttachEvent.new(tractor, implement, inputIndex, jointIndex))
     end
@@ -107,6 +108,7 @@ function LivingRoadsAttachEvent.update()
             table.remove(pending, i)
             if implement.getAttacherVehicle == nil or implement:getAttacherVehicle() == nil then
                 tractor:attachImplement(implement, entry.inputIndex, entry.jointIndex, true)
+                TrafficCoupling.add(tractor, implement)
             end
         elseif g_time - entry.time > LivingRoadsAttachEvent.WAIT_TIME then
             table.remove(pending, i)

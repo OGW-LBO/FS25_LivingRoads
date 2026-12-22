@@ -58,9 +58,7 @@ function TrafficSettings:loadServerConfig(directory, waypoints)
     local values = self.values
     values.patrolHopsMax = math.max(values.patrolHopsMax, values.patrolHopsMin)
     values.spawnIntervalMaxMinutes = math.max(values.spawnIntervalMaxMinutes, values.spawnIntervalMinMinutes)
-    if values.logLevel >= 2 then
-        values.debugLog = true
-    end
+    self.isDebugForced = values.logLevel >= 2
 
     -- categories set in game are kept in the waypoint file and win over the config
     configValues.vehicles = {}
@@ -160,13 +158,8 @@ end
 
 
 function TrafficSettings:applySaved(saved)
-    local isDebugForced = self.values.logLevel >= 2
     for name, value in pairs(saved) do
         self:set(name, value)
-    end
-    -- logLevel 2 in the server config keeps the debug log on
-    if isDebugForced then
-        self.values.debugLog = true
     end
 end
 

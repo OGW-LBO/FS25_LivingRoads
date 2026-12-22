@@ -65,7 +65,7 @@ end
 -- server only, returns the stored value or nil
 function TrafficData:applySettingEdit(name, value)
     local definition = self.settings.definitions[name]
-    if definition == nil or not definition.isSynced then
+    if definition == nil or not definition.isSynced or self.settings:getIsFromConfig(name) then
         return nil
     end
 
@@ -112,6 +112,7 @@ function TrafficData:onSettingsSynced(settings, farmId)
         end
     end
     self.settings.mapValues = settings.mapValues
+    self.settings.isDebugForced = settings.isDebugForced
     TrafficSettingsPage.onDataChanged()
 
     -- the settings come right after the waypoints, the first ones answer the request on joining

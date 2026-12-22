@@ -66,6 +66,7 @@ source(modDirectory .. "scripts/traffic/TrafficDimensions.lua")
 source(modDirectory .. "scripts/traffic/TrafficCatalog.lua")
 source(modDirectory .. "scripts/traffic/TrafficFarm.lua")
 source(modDirectory .. "scripts/traffic/TrafficEntryLock.lua")
+source(modDirectory .. "scripts/traffic/TrafficCoupling.lua")
 source(modDirectory .. "scripts/traffic/TrafficSpawnPlaces.lua")
 source(modDirectory .. "scripts/traffic/TrafficSpawner.lua")
 source(modDirectory .. "scripts/traffic/TrafficPool.lua")
@@ -161,6 +162,7 @@ function LivingRoads:deleteMap()
     self.roadNetwork = nil
     self.drivers = {}
     LivingRoadsAttachEvent.reset()
+    TrafficCoupling.reset()
 end
 
 
@@ -173,6 +175,7 @@ function LivingRoads:update(dt)
         TrafficGuard.runPart(TrafficGuard.PART_FIGURES, traffic.characters.update, traffic.characters, dt)
     end
     LivingRoadsAttachEvent.update()
+    TrafficCoupling.update()
     TrafficTiming.update()
     if self.trafficLightProbe ~= nil and self.trafficLightProbe:update(dt) then
         self.trafficLightProbe = nil
