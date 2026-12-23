@@ -133,6 +133,8 @@ function RoadDriver:startDriving()
     self.scanner = RoadObstacleScanner.new(vehicle, self.profile)
     self.junctionYield = RoadJunctionYield.new(vehicle, self.profile)
     self.lightStop = RoadLightStop.new(self)
+    self.crossingStop = RoadCrossingStop.new(self)
+    self.barrierStop = RoadBarrierStop.new(self)
     self.lights = RoadLights.new(vehicle)
     self.encounter = RoadEncounter.new(self)
     self.recovery = RoadRecovery.new(self)
@@ -359,9 +361,14 @@ function RoadDriver:getAllowedSpeed(dt, s, index, remaining, leg, pass)
     local obstacle = self.scanner:update(dt, path, s, scanRange, lead, path.s[leg.last] + lead, math.min(pass.offset, self.deviation), pass.ignore,
         pass.targetOffset)
     -- at a junction the cars of the game go first, and nothing may stand beside the front; what
-    -- lies behind a red light is looked at once it is green
+    -- lies behind a red light or a closed barrier is looked at once the way is open
     local speed = self.vehicle:getLastSpeed() / 3.6
     local lightS = self.lightStop:update(dt, path, s, lead, speed, leg.isForward)
+    local crossingS = self.crossingStop:update(dt, path, s, lead, speed, leg.isForward)
+    local barrierS = self.barrierStop:update(dt, path, s, lead, speed, leg.isForward, pass.offset)
+    if crossingS ~= nil or barrierS ~= nil then
+        lightS = math.min(lightS or math.huge, crossingS or math.huge, barrierS or math.huge)
+    end
     local holdS = lightS ~= nil and lightS + lead or nil
     local yieldS, isFlankBlocked = self.junctionYield:update(dt, path, s, lead, speed, leg.isForward, self.scanner, holdS)
     if lightS ~= nil then

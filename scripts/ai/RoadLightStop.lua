@@ -17,6 +17,8 @@ RoadLightStop.MAX_HOLD = 180000
 -- cars standing within this way before a light wait for it, and need a moment to get going
 RoadLightStop.QUEUE_RANGE = 60
 RoadLightStop.QUEUE_TIME = 8000
+-- at a crossing or barrier that stays closed for longer the waiting counts as being stuck
+RoadLightStop.MAX_WAIT = 600000
 
 
 function RoadLightStop.new(driver)
@@ -52,6 +54,15 @@ function RoadLightStop:release()
     end
     self.isHeld = nil
     self.holdTime = nil
+end
+
+
+-- waiting at a railway crossing or a barrier since holdTime counts like a red light
+function RoadLightStop:addWait(dt, holdTime)
+    self.isQueueing = true
+    if g_time - holdTime < RoadLightStop.MAX_WAIT then
+        self.closedTime = self.closedTime + dt
+    end
 end
 
 

@@ -128,6 +128,19 @@ function RoadObstacleScanner:setHit(kind, nodeId)
 end
 
 
+-- the first thing in the lane on this piece of the path and where it is, without touching what
+-- the last look ahead found
+function RoadObstacleScanner:getStandingInWay(path, startS, range)
+    local hasHit, kind, vehicle, node, x, z = self.hasHit, self.hitKind, self.hitVehicle, self.hitNode, self.hitX, self.hitZ
+    self.hitNode, self.hitX, self.hitZ = nil, nil, nil
+    self:getFreeDistance(path, startS, range, 0, 0, self.profile.width * 0.5)
+    local foundNode, foundX, foundZ = self.hitNode, self.hitX, self.hitZ
+    self.hasHit, self.hitKind, self.hitVehicle, self.hitNode, self.hitX, self.hitZ = hasHit, kind, vehicle, node, x, z
+
+    return foundNode, foundX, foundZ
+end
+
+
 -- one box anywhere, with the same rules as the boxes along the path; the vehicle passing us
 -- is left out here too, but not what it tows. The ignored one is left out with all it tows.
 function RoadObstacleScanner:getIsBoxBlocked(x, y, z, dirX, dirZ, halfWidth, halfLength, ignored)

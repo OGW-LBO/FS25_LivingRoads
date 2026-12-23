@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>OGW</author>
-    <version>2.0.0.75</version>
+    <version>2.0.0.76</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -23,6 +23,11 @@ Tasten:
 Im Mehrspieler wirken O, U und L nur für Admins. Ändern kannst du die Tasten unter Einstellungen, Steuerung, die Einträge beginnen mit „Lebendige Straßen“. Alles Weitere steht in der Hilfe im ESC-Menü.
 
 Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server. Ist auf dem Server niemand online, räumt sie ihre Gespanne nach einer Minute ab und schickt sie wieder los, sobald jemand beitritt. Sie braucht den Patch 1.26 und eine Karte mit KI-Straßennetz.
+
+Changelog 2.0.0.76:
+- Bahnübergänge: Kommt ein Zug, halten die Gespanne vor der Schranke oder dem Andreaskreuz und fahren weiter, wenn frei ist. Es zählt der Zug und nicht das Blinklicht
+- Sie fahren erst über die Gleise, wenn dahinter Platz für das ganze Gespann ist
+- Vor anderen geschlossenen Schranken und Toren auf der Straße warten sie, bis offen ist
 
 Changelog 2.0.0.75:
 - Auf hohen Brücken werden die Gespanne auf der Fahrbahn geladen, vorher sanken sie ein oder standen unter der Brücke
@@ -79,6 +84,11 @@ In multiplayer O, U and L only work for admins. You can change the keys under Se
 
 The mod works in single player, multiplayer and on dedicated servers. When nobody is online, it clears its combinations after a minute and sends them out again as soon as someone joins. It needs patch 1.26 and a map with an AI road network.
 
+Changelog 2.0.0.76:
+- Railway crossings: when a train comes, the combinations stop before the barrier or the crossing sign and drive on once the way is clear. The train counts, not the flashing light
+- They only cross the track when there is room behind it for the whole combination
+- At other closed barriers and gates on the road they wait until these open
+
 Changelog 2.0.0.75:
 - On high bridges the combinations are now loaded on the road. Before that they sank in or stood below the bridge
 - Settings: the note on the locked debug log keeps its distance from the text above
@@ -133,6 +143,11 @@ Touches :
 En multijoueur, O, U et L ne fonctionnent que pour les admins. Tu peux changer les touches sous Paramètres, Commandes, les entrées commencent par Routes Vivantes. L'aide du menu ÉCHAP explique le reste.
 
 Le mod fonctionne en solo, en multijoueur et sur serveur dédié. Quand personne n'est connecté, il retire ses attelages au bout d'une minute et les renvoie dès que quelqu'un se connecte. Il nécessite le patch 1.26 et une carte avec un réseau routier IA.
+
+Changelog 2.0.0.76:
+- Passages à niveau : quand un train arrive, les attelages s'arrêtent devant la barrière ou la croix de Saint-André et repartent dès que la voie est libre. C'est le train qui compte, pas le feu clignotant
+- Ils ne traversent la voie que s'il y a de la place derrière pour tout l'attelage
+- Devant les autres barrières et portails fermés sur la route, ils attendent l'ouverture
 
 Changelog 2.0.0.75:
 - Sur les ponts élevés, les attelages apparaissent maintenant sur la chaussée. Avant, ils s'y enfonçaient ou se retrouvaient sous le pont
