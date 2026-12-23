@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>OGW</author>
-    <version>2.0.0.74</version>
+    <version>2.0.0.75</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -23,6 +23,10 @@ Tasten:
 Im Mehrspieler wirken O, U und L nur für Admins. Ändern kannst du die Tasten unter Einstellungen, Steuerung, die Einträge beginnen mit „Lebendige Straßen“. Alles Weitere steht in der Hilfe im ESC-Menü.
 
 Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server. Ist auf dem Server niemand online, räumt sie ihre Gespanne nach einer Minute ab und schickt sie wieder los, sobald jemand beitritt. Sie braucht den Patch 1.26 und eine Karte mit KI-Straßennetz.
+
+Changelog 2.0.0.75:
+- Auf hohen Brücken werden die Gespanne auf der Fahrbahn geladen, vorher sanken sie ein oder standen unter der Brücke
+- Einstellungen: Der Hinweis zum gesperrten Debug-Log hat Abstand zum Text darüber
 
 Changelog 2.0.0.74:
 - Verträgt sich mit Mods, bei denen man von Hand ankuppelt („Manual Attach“ und „Attach Implements Manually“): Bei den Nachbarn sind Leitungen und Zapfwelle angeschlossen, Unterlegkeile und Handbremse gelöst. Deine eigenen Anhänger kuppelst du weiter selbst
@@ -75,6 +79,10 @@ In multiplayer O, U and L only work for admins. You can change the keys under Se
 
 The mod works in single player, multiplayer and on dedicated servers. When nobody is online, it clears its combinations after a minute and sends them out again as soon as someone joins. It needs patch 1.26 and a map with an AI road network.
 
+Changelog 2.0.0.75:
+- On high bridges the combinations are now loaded on the road. Before that they sank in or stood below the bridge
+- Settings: the note on the locked debug log keeps its distance from the text above
+
 Changelog 2.0.0.74:
 - Gets along with mods for coupling by hand ("Manual Attach" and "Attach Implements Manually"): the neighbours have hoses and power take off connected, wheel chocks and handbrake released. You still couple your own trailers yourself
 - When the server config keeps the debug log on, the switch in the settings is locked and says why
@@ -125,6 +133,10 @@ Touches :
 En multijoueur, O, U et L ne fonctionnent que pour les admins. Tu peux changer les touches sous Paramètres, Commandes, les entrées commencent par Routes Vivantes. L'aide du menu ÉCHAP explique le reste.
 
 Le mod fonctionne en solo, en multijoueur et sur serveur dédié. Quand personne n'est connecté, il retire ses attelages au bout d'une minute et les renvoie dès que quelqu'un se connecte. Il nécessite le patch 1.26 et une carte avec un réseau routier IA.
+
+Changelog 2.0.0.75:
+- Sur les ponts élevés, les attelages apparaissent maintenant sur la chaussée. Avant, ils s'y enfonçaient ou se retrouvaient sous le pont
+- Réglages : la remarque sur le journal de débogage verrouillé est séparée du texte au-dessus
 
 Changelog 2.0.0.74:
 - S'entend avec les mods d'attelage manuel (« Manual Attach » et « Attach Implements Manually ») : chez les voisins, les flexibles et la prise de force sont branchés, les cales et le frein à main retirés. Tes propres remorques, tu les attelles toujours toi-même

@@ -114,16 +114,18 @@ end
 
 
 -- The tooltip of a locked row is invisible. While the server config keeps the debug log on it says
--- why, and stays readable for that.
+-- why, and stays readable for that. It moves down two lines, the tooltip of the row above ends there.
 function TrafficSettingsPage:updateDebugText(settings)
     local isForced = settings:getIsFromConfig("debugLog")
     local tooltip = getChild(self.lr_debugLog, "fs25_multiTextOptionTooltip")
     if isForced then
         tooltip:setText(TrafficData.getText("NF_debugLog_forced", TrafficSettings.CONFIG_FILENAME))
         tooltip.textDisabledColor = tooltip.textFocusedColor
+        tooltip:setPosition(nil, -2 * tooltip.textSize)
     else
         tooltip:setText(TrafficData.getText("NF_debugLog_long"))
         tooltip.textDisabledColor = tooltip.textColor
+        tooltip:setPosition(nil, 0)
     end
 end
 

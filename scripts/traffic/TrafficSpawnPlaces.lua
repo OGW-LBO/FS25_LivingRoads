@@ -17,6 +17,9 @@ TrafficSpawnPlaces.FREE_AHEAD = 3
 TrafficSpawnPlaces.FREE_BOTTOM = 0.3
 TrafficSpawnPlaces.FREE_HEIGHT = 2
 TrafficSpawnPlaces.HEIGHT_OFFSET = 0.1
+-- the road surface is searched from above the lane down to a little below it
+TrafficSpawnPlaces.SURFACE_ABOVE = 4
+TrafficSpawnPlaces.SURFACE_BELOW = 2
 TrafficSpawnPlaces.SPAWN_ROAD_DISTANCE = 40
 
 
@@ -61,11 +64,18 @@ function TrafficSpawnPlaces:onHeightRaycast(hitObjectId, x, y, z)
 end
 
 
--- the road surface, which can lie a little above the terrain
-function TrafficSpawnPlaces:getHeight(x, z)
+-- The road surface at a lane, on a bridge it lies far above the terrain. Nil if there is nothing
+-- to stand on near a lane high above the ground.
+function TrafficSpawnPlaces:getHeight(x, z, laneY)
     local terrainY = getTerrainHeightAtWorldPos(g_terrainNode, x, 0, z)
+    local baseY = math.max(terrainY, laneY)
     self.hitY = nil
-    raycastClosest(x, terrainY + 4, z, 0, -1, 0, 6, "onHeightRaycast", self, CollisionFlag.ROAD + CollisionFlag.TERRAIN)
+    raycastClosest(x, baseY + TrafficSpawnPlaces.SURFACE_ABOVE, z, 0, -1, 0, TrafficSpawnPlaces.SURFACE_ABOVE + TrafficSpawnPlaces.SURFACE_BELOW,
+        "onHeightRaycast", self, CollisionFlag.ROAD + CollisionFlag.TERRAIN)
+
+    if self.hitY == nil and baseY - terrainY > TrafficSpawnPlaces.SURFACE_BELOW then
+        return nil
+    end
 
     return math.max(terrainY, self.hitY or terrainY) + TrafficSpawnPlaces.HEIGHT_OFFSET
 end
@@ -236,8 +246,8 @@ function TrafficSpawnPlaces:getRoadPlace(network, index)
     end
 
     local ry = math.atan2(outX, outZ)
-    local y = self:getHeight(node.x, node.z)
-    if not self:getIsFree(node.x, y, node.z, ry) then
+    local y = self:getHeight(node.x, node.z, node.y)
+    if y == nil or not self:getIsFree(node.x, y, node.z, ry) then
         return nil
     end
 
