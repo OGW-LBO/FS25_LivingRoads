@@ -26,6 +26,8 @@ RoadJunctionYield.MOVING_SPEED = 1.5
 -- the front stops this far before the junction, and may go in this far at least
 RoadJunctionYield.STOP_MARGIN = 1
 RoadJunctionYield.COMMIT = 1
+-- standing on a railway track it goes in further, up to this far before the other lane
+RoadJunctionYield.TRACK_MARGIN = 2
 -- what the brakes do when it has to be, m/s2
 RoadJunctionYield.HARD_BRAKING = 3
 -- clear only once no car came for this long, in a queue the next one follows a second or two later
@@ -46,11 +48,12 @@ RoadJunctionYield.FLANK_AHEAD = 1
 RoadJunctionYield.FLANK_MARGIN = 0.8
 
 
-function RoadJunctionYield.new(vehicle, profile)
+function RoadJunctionYield.new(vehicle, profile, crossingStop)
     local self = setmetatable({}, RoadJunctionYield_mt)
 
     self.vehicle = vehicle
     self.profile = profile
+    self.crossingStop = crossingStop
     self.timer = 0
     self.cars = {}
     self.stopS = nil
@@ -141,8 +144,13 @@ function RoadJunctionYield:update(dt, path, s, lead, speed, isForward, scanner, 
         self.asks = nil
     end
 
+    -- for a junction close behind a railway track the wait is before the crossing
+    local waitS, isOnTrack = math.huge, false
+    if ahead ~= nil then
+        waitS, isOnTrack = self.crossingStop:getWaitS(path, ahead.startS - RoadJunctionYield.STOP_MARGIN, frontS, speed)
+    end
     local reach = speed * speed / (2 * RoadDriver.DECELERATION) + RoadJunctionYield.CHECK_DISTANCE
-    if ahead == nil or ahead.startS - frontS > reach then
+    if waitS + RoadJunctionYield.STOP_MARGIN - frontS > reach then
         self.cars = {}
         self.waitStart = nil
         return nil, self.isFlankBlocked
@@ -156,9 +164,16 @@ function RoadJunctionYield:update(dt, path, s, lead, speed, isForward, scanner, 
     RoadJunctionLanes.prepare(LivingRoads.roadNetwork, path, ahead, self.profile, RoadJunctionYield.COMMIT)
     self.commitS = ahead.commitS
     self.frontS, self.speed = frontS, speed
+    local isTrackBetween = isOnTrack or waitS < ahead.startS - RoadJunctionYield.STOP_MARGIN
+    -- too late to wait before the crossing: the cars let it through at once, and what room there is
+    -- before the other lane is used
+    if isOnTrack then
+        waitS = math.max(waitS, ahead.commitS - RoadJunctionYield.TRACK_MARGIN)
+        self:startAsking(path, ahead, "from the railway crossing")
+    end
 
-    if ahead ~= self.takenJunction and self:getHasToWait(path, ahead, frontS, speed) then
-        self.stopS = ahead.startS - lead - RoadJunctionYield.STOP_MARGIN
+    if ahead ~= self.takenJunction and self:getHasToWait(path, ahead, frontS, speed, isTrackBetween) then
+        self.stopS = waitS - lead
     end
 
     return self.stopS, self.isFlankBlocked
@@ -173,7 +188,7 @@ function RoadJunctionYield.getTimeAhead(distance, speed)
 end
 
 
-function RoadJunctionYield:getHasToWait(path, junction, frontS, speed)
+function RoadJunctionYield:getHasToWait(path, junction, frontS, speed, isTrackBetween)
     local waited = self.firstWait ~= nil and g_time - self.firstWait or 0
     local isAsking = waited > RoadJunctionYield.MAX_WAIT
     local car = self:findCar(path, junction)
@@ -189,7 +204,8 @@ function RoadJunctionYield:getHasToWait(path, junction, frontS, speed)
             return false
         end
     elseif self.waitStart == nil or g_time - self.lastCarTime >= RoadJunctionYield.CLEAR_TIME then
-        self:onClear(path, junction, isAsking)
+        -- over the track it is still a long way there, the cars stay in view
+        self:onClear(path, junction, isAsking and not isTrackBetween)
         return false
     end
 
@@ -202,15 +218,22 @@ function RoadJunctionYield:getHasToWait(path, junction, frontS, speed)
         end
     end
     if isAsking then
-        if self.asks == nil then
-            self.asks = {}
-            self.askEndS = junction.endS
-            LivingRoads.logDebug("%s asks for the way at the junction at %.0f %.0f after waiting %d s",
-                self.vehicle:getName(), path.x[junction.first], path.z[junction.first], RoadJunctionYield.MAX_WAIT / 1000)
-        end
+        self:startAsking(path, junction, "after waiting 15 s")
     end
 
     return true
+end
+
+
+-- until the front is across
+function RoadJunctionYield:startAsking(path, junction, reason)
+    if self.asks ~= nil then
+        return
+    end
+    self.asks = {}
+    self.askEndS = junction.endS
+    LivingRoads.logDebug("%s asks for the way at the junction at %.0f %.0f %s",
+        self.vehicle:getName(), path.x[junction.first], path.z[junction.first], reason)
 end
 
 

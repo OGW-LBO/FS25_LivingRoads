@@ -235,7 +235,8 @@ function TrafficSpawnPlaces:getRoadPlace(network, index)
     if TrafficSpawnPlaces.getIsNearPlayer(node.x, node.z) or (self.isHiddenOnly and TrafficScheduler.getIsSeen(node.x, node.z)) then
         return nil, true
     end
-    if self:getIsReserved(node.x, node.z) or TrafficSpawnPlaces.getIsNearTraffic(node.x, node.z) then
+    if self:getIsReserved(node.x, node.z) or TrafficSpawnPlaces.getIsNearTraffic(node.x, node.z)
+        or RoadCrossings.getIsNear(node.x, node.z, RoadCrossings.KEEP_CLEAR) then
         return nil
     end
 

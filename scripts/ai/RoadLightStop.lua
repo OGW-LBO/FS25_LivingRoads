@@ -94,8 +94,11 @@ function RoadLightStop:update(dt, path, s, lead, speed, isForward)
         return nil
     end
 
+    -- a light close behind a railway track is waited for before the crossing
+    local waitS = self.driver.crossingStop:getWaitS(path, stop.s - RoadLightStop.STOP_MARGIN, frontS, speed)
     if self.isHeld == nil then
-        if room > speed * speed / (2 * RoadDriver.DECELERATION) + RoadLightStop.CHECK_DISTANCE then
+        local waitRoom = waitS + RoadLightStop.STOP_MARGIN - frontS
+        if waitRoom > speed * speed / (2 * RoadDriver.DECELERATION) + RoadLightStop.CHECK_DISTANCE then
             return nil
         end
         local braking = movement.state == RoadTrafficLights.AMBER and RoadLightStop.AMBER_BRAKING or RoadLightStop.RED_BRAKING
@@ -112,9 +115,9 @@ function RoadLightStop:update(dt, path, s, lead, speed, isForward)
         self.isHeld = false
     end
 
-    if not self.isHeld then
+    if not self.isHeld or waitS == math.huge then
         return nil
     end
 
-    return stop.s - lead - RoadLightStop.STOP_MARGIN
+    return waitS - lead
 end

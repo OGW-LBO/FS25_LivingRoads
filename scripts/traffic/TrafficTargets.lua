@@ -22,7 +22,8 @@ function TrafficPool:getTargets(x, z)
             local node = network.nodes[index]
             local distance = MathUtil.vector2Length(node.x - x, node.z - z)
             if network.mainNetwork[index] and distance >= TrafficPool.ROAD_TARGET_MIN_DISTANCE and distance <= TrafficPool.ROAD_TARGET_MAX_DISTANCE
-                and not network:getIsNearLaneCut(node.x, node.z, TrafficPool.TARGET_CUT_DISTANCE) then
+                and not network:getIsNearLaneCut(node.x, node.z, TrafficPool.TARGET_CUT_DISTANCE)
+                and not RoadCrossings.getIsNear(node.x, node.z, RoadCrossings.KEEP_CLEAR + RoadNetwork.ARRIVAL_DISTANCE) then
                 table.insert(targets, node)
             end
         end

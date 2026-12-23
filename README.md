@@ -6,8 +6,9 @@ Script-Mod für den Landwirtschafts-Simulator 25 (en „Living Roads“, fr „R
 sind die Nachbarn mit ihren Traktoren unterwegs, oft mit Anhänger oder Anbaugerät. Sie fahren über das KI-Straßennetz
 der Karte und haben dieselbe Fahrphysik wie die eigenen Fahrzeuge. Bei Gegenverkehr rücken sie nach rechts, an engen
 Stellen wartet einer oder setzt ein Stück zurück. An Kreuzungen lassen sie die Autos des Spiels zuerst durch. An roten
-Ampeln halten sie dort, wo die Karte ihre Ampeln für den Verkehr eingetragen hat, zum Beispiel auf den Karten von
-GIANTS. Nachts und bei Regen fahren sie mit Licht.
+Ampeln und vor einem Zug am Bahnübergang halten sie dort, wo die Karte ihre Ampeln und Bahnübergänge eingetragen hat,
+zum Beispiel auf den Karten von GIANTS. Vor geschlossenen Schranken und Toren warten sie. Nachts und bei Regen fahren
+sie mit Licht.
 
 Ihre Ziele sind die eigenen Wegpunkte. Dort parken sie eine Weile und fahren dann weiter. Ein paar Gespanne gehören
 fest zum Nachbarhof und kommen immer wieder. Nachts ist niemand unterwegs. Der Nachbarhof ist ein leerer Hof im

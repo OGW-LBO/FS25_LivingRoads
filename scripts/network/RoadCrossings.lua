@@ -21,6 +21,8 @@ RoadCrossings.MIN_SINE = 0.35
 -- barriers belong to the crossing up to this far before the track and beside the lane
 RoadCrossings.BARRIER_RANGE = 30
 RoadCrossings.BARRIER_SIDE = 12
+-- closer than this no combination is loaded and none has its target on the road
+RoadCrossings.KEEP_CLEAR = 25
 
 RoadCrossings.crossings = {}
 RoadCrossings.trains = {}
@@ -101,6 +103,18 @@ function RoadCrossings.search()
         end
     end
     LivingRoads.logDebug("%d railway crossings on the map", #RoadCrossings.crossings)
+end
+
+
+function RoadCrossings.getIsNear(x, z, distance)
+    RoadCrossings.search()
+    for _, crossing in ipairs(RoadCrossings.crossings) do
+        if MathUtil.vector2Length(crossing.x - x, crossing.z - z) < distance then
+            return true
+        end
+    end
+
+    return false
 end
 
 
