@@ -259,17 +259,18 @@ function RoadNetwork:continueRouteSearch(job, deadline)
             local edges = self.edges[i] or {}
             while job.edgeIndex <= #edges do
                 local edge = edges[job.edgeIndex]
-                local isUsable = canUse(job, i, edge, deadline)
-                if isUsable == nil then
-                    return false
-                end
-                if isUsable then
-                    local j = edge.to
-                    local newCost = cost[i] + edge.cost
-                    if job.profile ~= nil then
-                        newCost = newCost + RoadNetwork.getSwingCost(RoadNetwork.getEdgeSwing(job, i, edge))
+                local j = edge.to
+                local known, newCost = cost[j] or math.huge, cost[i] + edge.cost
+                -- where a shorter way is known the vehicle does not have to be checked
+                if newCost < known then
+                    local isUsable = canUse(job, i, edge, deadline)
+                    if isUsable == nil then
+                        return false
                     end
-                    if cost[j] == nil or newCost < cost[j] then
+                    if isUsable and job.profile ~= nil then
+                        newCost = newCost + self:getJoinCost(job, i, edge, known - newCost)
+                    end
+                    if isUsable and newCost < known then
                         cost[j] = newCost
                         job.cameFrom[j] = i
                         job.cameBy[j] = edge
@@ -277,6 +278,9 @@ function RoadNetwork:continueRouteSearch(job, deadline)
                     end
                 end
                 job.edgeIndex = job.edgeIndex + 1
+                if deadline ~= nil and getTimeSec() >= deadline then
+                    return false
+                end
             end
             job.current = nil
         end
@@ -290,6 +294,8 @@ function RoadNetwork:startPathSearch(startX, startZ, dirX, dirZ, targetX, target
     if not self:getIsReady() then
         return nil, "no road network"
     end
+    -- the ground is read anew for every search and not kept for the whole game
+    self.groundCache = nil
 
     local segmentIndex, f, startDistance = self:getStartSegment(startX, startZ, dirX, dirZ, startY)
     if segmentIndex == nil then
@@ -325,6 +331,8 @@ function RoadNetwork:newExitSearch(job)
     local node = self.nodes[index]
     local search = self:newRouteSearch(index, node.x, node.z, {}, job.profile, job.profile)
     search.maxReached = math.min(RoadNetwork.EXIT_NODES, math.floor(table.size(self.mainNetwork) * RoadNetwork.EXIT_SHARE))
+    -- only that it gets away counts here, not how cleanly
+    search.isExitSearch = true
 
     return search
 end

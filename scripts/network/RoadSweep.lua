@@ -198,7 +198,7 @@ end
 -- distance to each side of the measured points the combination needs while it drives along
 -- guide, once for the bodies and once for the tyres; points is the measured part of the guide.
 -- trace, if given, collects every sampled point for the tools on the PC
-function RoadSweep.getEnvelope(guide, points, profile, trace)
+function RoadSweep.getEnvelope(guide, points, profile, trace, isTyresOnly)
     local n = #points
     local body = {left = {}, right = {}, leftUnit = {}, rightUnit = {}}
     local tyres = {left = {}, right = {}, leftUnit = {}, rightUnit = {}}
@@ -305,7 +305,9 @@ function RoadSweep.getEnvelope(guide, points, profile, trace)
             hints[j] = hint
 
             if distanceTo(hint) < math.max(unit.front, -unit.back) + unit.width + spacing then
-                recordSides(body, j, axle, unit.back, unit.front, unit.width * 0.5)
+                if not isTyresOnly then
+                    recordSides(body, j, axle, unit.back, unit.front, unit.width * 0.5)
+                end
                 recordSides(tyres, j, axle, unit.wheelBack or 0, unit.wheelFront or 0, (unit.track or unit.width) * 0.5)
             end
         end
@@ -343,6 +345,20 @@ function RoadSweep.getMargins(junction, profile)
     road.margin = road.margin + RoadSweep.CELL_TOLERANCE
 
     return free, road
+end
+
+
+-- how far the tyres get beside the roadway along points, where the line itself runs on it
+function RoadSweep.getOffRoad(points, clearance, profile)
+    local _, tyres = RoadSweep.getEnvelope(points, points, profile, nil, true)
+    local offRoad = 0
+    for k = 1, #points do
+        if clearance.isOnRoad[k] then
+            offRoad = math.max(offRoad, tyres.left[k] - clearance.roadLeft[k], tyres.right[k] - clearance.roadRight[k])
+        end
+    end
+
+    return math.max(0, offRoad - RoadSweep.CELL_TOLERANCE)
 end
 
 

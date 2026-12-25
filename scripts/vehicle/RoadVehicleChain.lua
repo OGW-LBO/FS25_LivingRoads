@@ -289,6 +289,20 @@ function RoadVehicleChain.read(rootVehicle)
 end
 
 
+-- front and back end from the rear axle of the tractor once everything is pulled out straight,
+-- standing in a bend a combination takes up less length than on the road
+function RoadVehicleChain.getExtent(units)
+    local front, back, axle = 0, 0, 0
+    for _, unit in ipairs(units) do
+        axle = axle - unit.hitch - unit.length
+        front = math.max(front, axle + unit.front)
+        back = math.min(back, axle + unit.back)
+    end
+
+    return front, back
+end
+
+
 -- the combination for the check on the PC: the links as the mod reads them, then what they
 -- were read from, all in the frame of the AI root node of the tractor (x left, z ahead)
 function RoadVehicleChain.writeToFile(file, rootVehicle)

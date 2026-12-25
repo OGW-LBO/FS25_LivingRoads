@@ -1,6 +1,6 @@
 -- Whether a vehicle gets from one lane to the next: every join is driven once per build of
 -- vehicle, with the lane before and after it. Where a bend is tighter than the vehicle can turn
--- it swings out, into a fence or off the road.
+-- it swings out, into a fence or off the road, and a trailer cuts the corner behind it.
 
 -- lane driven before and after a join, the lane itself bends as well
 RoadNetwork.SWING_LANE = 15
@@ -9,6 +9,12 @@ RoadNetwork.SWING_LANE = 15
 RoadNetwork.SWING_GOOD = 1
 RoadNetwork.SWING_COST = 500
 RoadNetwork.SWING_MAX = 2
+-- how far beside the roadway the tyres of a trailer may run; above that a join counts as a way
+-- round as well, but it is never refused, some places have no better one
+RoadNetwork.OFF_ROAD_GOOD = 0.5
+RoadNetwork.OFF_ROAD_COST = 300
+-- in a bend up to this a trailer hardly leaves the track of the tractor
+RoadNetwork.OFF_ROAD_MIN_TURN = math.rad(25)
 
 
 local function addPoint(points, x, z)
@@ -124,6 +130,30 @@ local function getChain(job, fromNode)
 end
 
 
+-- the line driven at a join: the lane before, the join, with a chain all of it, the lane after
+local function getJoinPoints(nodes, chain, fromNode, edge)
+    local points = {}
+    addLaneBefore(points, nodes, chain ~= nil and chain[1].from or fromNode)
+    for _, hop in ipairs(chain or {}) do
+        addEdgePoints(points, nodes, hop.from, hop.edge.to, hop.edge, hop.edge.junction)
+    end
+    addEdgePoints(points, nodes, fromNode, edge.to, edge, edge.junction)
+    addLaneAfter(points, nodes, edge.to)
+
+    return points
+end
+
+
+-- what is worked out at a join holds for one build of vehicle and one way of getting there
+local function getJoinKey(profile, chain)
+    if chain == nil then
+        return profile.key
+    end
+
+    return profile.key .. ":" .. chain[1].from .. ":" .. chain[1].edge.to
+end
+
+
 -- how far the vehicle of this search gets beside its line at a join, kept with the edge. Two
 -- joins right behind each other are driven as one, together they may be a turn on the spot.
 function RoadNetwork.getEdgeSwing(job, fromNode, edge)
@@ -131,27 +161,17 @@ function RoadNetwork.getEdgeSwing(job, fromNode, edge)
         return 0
     end
 
-    local nodes, profile = job.nodes, job.profile
+    local profile = job.profile
     local chain = getChain(job, fromNode)
     if chain == nil and edge.junction ~= nil then
         return edge.junction.fit[profile.key].swing
     end
 
-    local key = profile.key
-    if chain ~= nil then
-        key = key .. ":" .. chain[1].from .. ":" .. chain[1].edge.to
-    end
+    local key = getJoinKey(profile, chain)
     edge.swing = edge.swing or {}
     local swing = edge.swing[key]
     if swing == nil then
-        local points = {}
-        addLaneBefore(points, nodes, chain ~= nil and chain[1].from or fromNode)
-        for _, hop in ipairs(chain or {}) do
-            addEdgePoints(points, nodes, hop.from, hop.edge.to, hop.edge, hop.edge.junction)
-        end
-        addEdgePoints(points, nodes, fromNode, edge.to, edge, edge.junction)
-        addLaneAfter(points, nodes, edge.to)
-        swing = RoadSweep.getSwing(points, profile)
+        swing = RoadSweep.getSwing(getJoinPoints(job.nodes, chain, fromNode, edge), profile)
         edge.swing[key] = swing
     end
 
@@ -159,7 +179,63 @@ function RoadNetwork.getEdgeSwing(job, fromNode, edge)
 end
 
 
+-- the largest change of direction along a line
+local function getTurn(points)
+    local heading, lowest, highest = 0, 0, 0
+    for k = 2, #points - 1 do
+        local ax, az = points[k][1] - points[k - 1][1], points[k][2] - points[k - 1][2]
+        local bx, bz = points[k + 1][1] - points[k][1], points[k + 1][2] - points[k][2]
+        heading = heading + math.atan2(ax * bz - az * bx, ax * bx + az * bz)
+        lowest, highest = math.min(lowest, heading), math.max(highest, heading)
+    end
+
+    return highest - lowest
+end
+
+
+-- how far the tyres run beside the roadway when a trailer reaches a join the way of this
+-- search: still at an angle from the bend before, not pulled out straight
+function RoadNetwork:getEdgeOffRoad(job, fromNode, edge)
+    local profile = job.profile
+    if not profile.hasTrailer or not getIsJoin(edge) then
+        return 0
+    end
+
+    local chain = getChain(job, fromNode)
+    local key = getJoinKey(profile, chain)
+    edge.offRoad = edge.offRoad or {}
+    local offRoad = edge.offRoad[key]
+    if offRoad == nil then
+        local points = getJoinPoints(job.nodes, chain, fromNode, edge)
+        offRoad = 0
+        if getTurn(points) > RoadNetwork.OFF_ROAD_MIN_TURN then
+            offRoad = RoadSweep.getOffRoad(points, self:measureClearance(points), profile)
+        end
+        edge.offRoad[key] = offRoad
+    end
+
+    return offRoad
+end
+
+
 -- metres of way added for a join this vehicle does not get round cleanly
 function RoadNetwork.getSwingCost(swing)
     return math.max(0, swing - RoadNetwork.SWING_GOOD) * RoadNetwork.SWING_COST
+end
+
+
+function RoadNetwork.getOffRoadCost(offRoad)
+    return math.max(0, offRoad - RoadNetwork.OFF_ROAD_GOOD) * RoadNetwork.OFF_ROAD_COST
+end
+
+
+-- all that is added for a join. The track of a trailer takes the longest to work out, it is
+-- left out once the way costs more than the limit.
+function RoadNetwork:getJoinCost(job, fromNode, edge, limit)
+    local cost = RoadNetwork.getSwingCost(RoadNetwork.getEdgeSwing(job, fromNode, edge))
+    if cost < limit and not job.isExitSearch then
+        cost = cost + RoadNetwork.getOffRoadCost(self:getEdgeOffRoad(job, fromNode, edge))
+    end
+
+    return cost
 end

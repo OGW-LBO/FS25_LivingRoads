@@ -15,32 +15,21 @@ RoadVehicleProfile.TRAILER_RADIUS_FACTOR = 1.6
 
 function RoadVehicleProfile.new(vehicle)
     local rootVehicle = vehicle.rootVehicle or vehicle
-    local refNode = rootVehicle:getAIRootNode()
-
-    -- bounding box of the whole combination in the frame of the tractor
-    local width, front, back = 0, -math.huge, math.huge
+    local width = 0
     for _, child in ipairs(rootVehicle.childVehicles or {rootVehicle}) do
         local size = child.size
         if size ~= nil and size.width ~= nil and size.length ~= nil and child.rootNode ~= nil then
             width = math.max(width, size.width)
-            for sx = -1, 1, 2 do
-                for sz = -1, 1, 2 do
-                    local lx = (size.widthOffset or 0) + sx * size.width * 0.5
-                    local lz = (size.lengthOffset or 0) + sz * size.length * 0.5
-                    local wx, wy, wz = localToWorld(child.rootNode, lx, 0, lz)
-                    local _, _, z = worldToLocal(refNode, wx, wy, wz)
-                    front = math.max(front, z)
-                    back = math.min(back, z)
-                end
-            end
         end
     end
 
-    if front < back then
+    -- front and back count from the AI root node
+    local units, steerNode, steerOffset = RoadVehicleChain.read(rootVehicle)
+    local front, back = RoadVehicleChain.getExtent(units)
+    front, back = front - steerOffset, back - steerOffset
+    if width <= 0 then
         width, front, back = 2.5, 2, -2
     end
-
-    local units, steerNode, steerOffset = RoadVehicleChain.read(rootVehicle)
     local turnRadius, steerFactor, joint = RoadArticulation.read(rootVehicle)
     local self = RoadVehicleProfile.newFromUnits(units, turnRadius, width, front - back)
     self.steerFactor = steerFactor

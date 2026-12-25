@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>OGW</author>
-    <version>2.0.0.77</version>
+    <version>2.0.0.78</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -23,6 +23,10 @@ Tasten:
 Im Mehrspieler wirken O, U und L nur für Admins. Ändern kannst du die Tasten unter Einstellungen, Steuerung, die Einträge beginnen mit „Lebendige Straßen“. Alles Weitere steht in der Hilfe im ESC-Menü.
 
 Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server. Ist auf dem Server niemand online, räumt sie ihre Gespanne nach einer Minute ab und schickt sie wieder los, sobald jemand beitritt. Sie braucht den Patch 1.26 und eine Karte mit KI-Straßennetz.
+
+Changelog 2.0.0.78:
+- Gespanne mit Anhänger: Bei der Wahl des Weges zählt jetzt, wie der Anhänger wirklich um die Ecke kommt. Wo seine Räder weit neben der Straße laufen würden, nehmen die Nachbarn lieber einen anderen Weg. Gibt es keinen besseren, fahren sie weiterhin dort
+- Die Länge eines Gespanns stimmt jetzt auch dann, wenn der Anhänger beim Losfahren schräg steht. Davon hängt zum Beispiel ab, ob hinter einem Bahnübergang genug Platz ist
 
 Changelog 2.0.0.77:
 - Bahnübergänge: Kommt gleich hinter dem Gleis eine Kreuzung oder eine rote Ampel, warten die Gespanne schon vor dem Gleis. Ist eins schon darauf, lassen die Autos des Spiels es durch, und kommt ein Zug, fährt es herunter
@@ -88,6 +92,10 @@ In multiplayer O, U and L only work for admins. You can change the keys under Se
 
 The mod works in single player, multiplayer and on dedicated servers. When nobody is online, it clears its combinations after a minute and sends them out again as soon as someone joins. It needs patch 1.26 and a map with an AI road network.
 
+Changelog 2.0.0.78:
+- Combinations with a trailer: the choice of the way now takes into account how the trailer really gets round a corner. Where its wheels would run far beside the road, the neighbours prefer another way. If there is no better one, they still drive there
+- The length of a combination is now right even when the trailer stands at an angle as it sets off. It decides, for example, whether there is enough room behind a railway crossing
+
 Changelog 2.0.0.77:
 - Railway crossings: with a junction or a red light close behind the track, the combinations wait before the track. If one is already on it, the cars of the game let it through, and when a train comes it clears the track
 - No combination is loaded within 25 m of a railway crossing any more, and the mod no longer picks a target there
@@ -151,6 +159,10 @@ Touches :
 En multijoueur, O, U et L ne fonctionnent que pour les admins. Tu peux changer les touches sous Paramètres, Commandes, les entrées commencent par Routes Vivantes. L'aide du menu ÉCHAP explique le reste.
 
 Le mod fonctionne en solo, en multijoueur et sur serveur dédié. Quand personne n'est connecté, il retire ses attelages au bout d'une minute et les renvoie dès que quelqu'un se connecte. Il nécessite le patch 1.26 et une carte avec un réseau routier IA.
+
+Changelog 2.0.0.78:
+- Attelages avec remorque : le choix de l'itinéraire tient maintenant compte de la façon dont la remorque passe vraiment le virage. Là où ses roues rouleraient loin à côté de la route, les voisins préfèrent un autre chemin. S'il n'y en a pas de meilleur, ils passent quand même par là
+- La longueur d'un attelage est maintenant juste même si la remorque est de travers au départ. Elle décide par exemple s'il y a assez de place derrière un passage à niveau
 
 Changelog 2.0.0.77:
 - Passages à niveau : quand un carrefour ou un feu rouge suit juste après la voie, les attelages attendent déjà avant la voie. Si l'un d'eux s'y trouve déjà, les voitures du jeu le laissent passer, et quand un train arrive, il dégage la voie
