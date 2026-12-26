@@ -130,17 +130,19 @@ local function getChain(job, fromNode)
 end
 
 
--- the line driven at a join: the lane before, the join, with a chain all of it, the lane after
+-- the line driven at a join: the lane before, the join, with a chain all of it, the lane after;
+-- and with which of its points the join begins
 local function getJoinPoints(nodes, chain, fromNode, edge)
     local points = {}
     addLaneBefore(points, nodes, chain ~= nil and chain[1].from or fromNode)
     for _, hop in ipairs(chain or {}) do
         addEdgePoints(points, nodes, hop.from, hop.edge.to, hop.edge, hop.edge.junction)
     end
+    local first = #points + 1
     addEdgePoints(points, nodes, fromNode, edge.to, edge, edge.junction)
     addLaneAfter(points, nodes, edge.to)
 
-    return points
+    return points, first
 end
 
 
@@ -149,8 +151,20 @@ local function getJoinKey(profile, chain)
     if chain == nil then
         return profile.key
     end
+    local edge = chain[1].edge
 
-    return profile.key .. ":" .. chain[1].from .. ":" .. chain[1].edge.to
+    return profile.key .. ":" .. chain[1].from .. ":" .. edge.to .. (edge.junction ~= nil and edge.junction.wideKey or "")
+end
+
+
+function RoadNetwork.getApproachKey(job, fromNode)
+    return getJoinKey(job.profile, getChain(job, fromNode))
+end
+
+
+-- the line driven at a join on the way of this search
+function RoadNetwork.getJoinLine(job, fromNode, edge)
+    return getJoinPoints(job.nodes, getChain(job, fromNode), fromNode, edge)
 end
 
 

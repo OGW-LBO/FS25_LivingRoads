@@ -338,9 +338,10 @@ function RoadNetwork:newExitSearch(job)
 end
 
 
--- true once done, then job.path holds the path or job.reason why there is none. The path is
--- built in the call after the search, so the two do not add up in one frame. With checkExit set
--- job.isDeadEnd tells in the end whether the vehicle would be stuck there.
+-- true once done, then job.path holds the path or job.reason why there is none. The lines of a
+-- trailer are looked at and the path is built in the calls after the search, so they do not add
+-- up in one frame. With checkExit set job.isDeadEnd tells in the end whether the vehicle would
+-- be stuck there.
 function RoadNetwork:continuePathSearch(job, deadline)
     if job.exitSearch ~= nil then
         local isDone = self:continueRouteSearch(job.exitSearch, deadline)
@@ -364,6 +365,14 @@ function RoadNetwork:continuePathSearch(job, deadline)
         end
         job.reason = string.format("no route found, %d nodes reached%s%s", search.numReached, #parts > 0 and ", refused " or "", table.concat(parts, ", "))
         return true
+    end
+
+    if not job.isWidened and search.profile ~= nil and search.profile.hasTrailer then
+        job.wideLines = job.wideLines or self:newWideLineSearch(search)
+        job.isWidened = self:continueWideLineSearch(job.wideLines, deadline)
+        if not job.isWidened or deadline ~= nil then
+            return false
+        end
     end
 
     local path, reason = self:createPath(search.route, search.edges, job.profile, job.start)

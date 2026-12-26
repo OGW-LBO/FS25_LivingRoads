@@ -1,7 +1,7 @@
 """Hilfe-Bilder fuer Lebendige Strassen: 512x256 Motiv in 512x512-DDS (DXT1).
 Ohne Text (sprachneutral). Aufruf: python3 hilfebilder.py <zielordner>"""
 import math, os, struct, sys
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 S = 4                      # Supersampling
 W, H = 512 * S, 256 * S
@@ -11,6 +11,8 @@ os.makedirs(ZIEL, exist_ok=True)
 GRUEN = (126, 206, 94)
 ASPHALT = (78, 80, 86)
 LINIE = (232, 230, 220)
+HELL = (240, 245, 236)
+SCHRIFT = "C:/Windows/Fonts/arialbd.ttf"
 
 
 def leinwand(farbe=(44, 52, 48)):
@@ -170,26 +172,98 @@ def einstellungen():
     speichern(img, "hilfe_einstellungen")
 
 
+def zeichen(d, x, y, text, groesse, col):
+    d.text((x, y), text, font=ImageFont.truetype(SCHRIFT, int(groesse)), fill=col, anchor="mm")
+
+
+def taste(d, x, y, breite, hoehe, text="", hell=True):
+    d.rounded_rectangle([x, y+5*S, x+breite, y+hoehe+5*S], radius=8*S, fill=(20, 24, 22))
+    d.rounded_rectangle([x, y, x+breite, y+hoehe], radius=8*S, fill=GRUEN if hell else (96, 104, 100))
+    d.rounded_rectangle([x+6*S, y+4*S, x+breite-6*S, y+hoehe-10*S], radius=6*S, fill=(150, 225, 120) if hell else (120, 128, 124))
+    if text:
+        zeichen(d, x+breite/2, y+hoehe/2-3*S, text, hoehe*0.55, (34, 48, 36))
+
+
+def schalter(d, x, y, breite, an):
+    h = breite*0.46
+    d.rounded_rectangle([x, y, x+breite, y+h], radius=int(h/2), fill=GRUEN if an else (90, 98, 94))
+    kx = x+breite-h/2 if an else x+h/2
+    d.ellipse([kx-h*0.40, y+h*0.10, kx+h*0.40, y+h*0.90], fill=HELL)
+
+
+def regler(d, x, y, breite, anteil):
+    d.rounded_rectangle([x, y-2.5*S, x+breite, y+2.5*S], radius=int(2.5*S), fill=(84, 92, 88))
+    d.rounded_rectangle([x, y-2.5*S, x+breite*anteil, y+2.5*S], radius=int(2.5*S), fill=GRUEN)
+    d.ellipse([x+breite*anteil-8*S, y-8*S, x+breite*anteil+8*S, y+8*S], fill=HELL)
+
+
+def gestrichen(d, x, y, r):
+    d.line([(x-r, y+r), (x+r, y-r)], fill=(34, 40, 38), width=9*S)
+    d.line([(x-r, y+r), (x+r, y-r)], fill=(230, 90, 70), width=5*S)
+
+
 def tasten():
     img, d = leinwand((34, 40, 38))
-    # Tastenreihe
-    breite, abst = 58*S, 10*S
-    x0 = W*0.06
-    for i in range(7):
-        x = x0 + i*(breite+abst)
-        hell = i in (0, 1, 4)
-        d.rounded_rectangle([x, H*0.10+6*S, x+breite, H*0.10+breite+6*S], radius=8*S, fill=(20, 24, 22))
-        d.rounded_rectangle([x, H*0.10, x+breite, H*0.10+breite], radius=8*S, fill=GRUEN if hell else (96, 104, 100))
-        d.rounded_rectangle([x+8*S, H*0.10+6*S, x+breite-8*S, H*0.10+breite-14*S], radius=6*S,
-                            fill=(150, 225, 120) if hell else (120, 128, 124))
-    # Konsole
-    d.rounded_rectangle([W*0.06, H*0.50, W*0.94, H*0.92], radius=10*S, fill=(14, 16, 15))
-    d.rectangle([W*0.06, H*0.50, W*0.94, H*0.56], fill=(70, 78, 74))
-    for k, (laenge, col) in enumerate([(0.55, (200, 210, 200)), (0.38, (126, 206, 94)), (0.47, (200, 210, 200))]):
-        y = H*0.61 + k*H*0.085
-        d.polygon([(W*0.09, y), (W*0.105, y+H*0.025), (W*0.09, y+H*0.05)], fill=GRUEN)
-        d.rounded_rectangle([W*0.12, y+H*0.012, W*(0.12+laenge), y+H*0.04], radius=3*S, fill=col)
+    # zwei Tasten halten, dazu eine von vier
+    for k, x in enumerate((112*S, 272*S)):
+        taste(d, x, 18*S, 128*S, 56*S)
+        zeichen(d, x+144*S, 44*S, "+", 34*S, HELL)
+    for k, text in enumerate("COUL"):
+        x = (62+k*102)*S
+        taste(d, x, 100*S, 62*S, 62*S, text)
+        cx = x+31*S
+        if text == "C":
+            for i, anteil in enumerate((0.7, 0.35)):
+                regler(d, cx-26*S, (194+i*24)*S, 52*S, anteil)
+        elif text == "L":
+            traktor(d, cx+2*S, 236*S, 0.29*S, (210, 160, 44), geraet=False)
+            gestrichen(d, cx, 208*S, 24*S)
+        else:
+            pin(d, cx, 226*S, 16*S, GRUEN)
+            if text == "U":
+                gestrichen(d, cx, 206*S, 22*S)
     speichern(img, "hilfe_tasten")
+
+
+def schritte():
+    img, d = leinwand((34, 40, 38))
+    breite, oben, unten = 146*S, 44*S, 226*S
+    for k in range(3):
+        x = (19+k*164)*S
+        d.rounded_rectangle([x, oben, x+breite, unten], radius=12*S, fill=(52, 60, 56))
+        if k < 2:
+            m = x+breite+9*S
+            d.polygon([(m-5*S, 125*S), (m+6*S, 135*S), (m-5*S, 145*S)], fill=GRUEN)
+    # 1: Einstellungen oeffnen
+    x = 19*S
+    taste(d, x+14*S, 78*S, 54*S, 42*S, hell=False)
+    taste(d, x+78*S, 78*S, 54*S, 42*S, hell=False)
+    taste(d, x+46*S, 142*S, 54*S, 54*S, "C")
+    # 2: einstellen
+    x = 183*S
+    for i, an in enumerate((True, True)):
+        y = (84+i*32)*S
+        d.rounded_rectangle([x+16*S, y+4*S, x+72*S, y+14*S], radius=4*S, fill=(110, 120, 114))
+        schalter(d, x+90*S, y, 40*S, an)
+    for i, anteil in enumerate((0.45, 0.7)):
+        regler(d, x+16*S, (164+i*28)*S, 114*S, anteil)
+    # 3: Wegpunkt an der Strasse
+    x = 347*S
+    karte = Image.new("RGB", (int(breite-20*S), int(unten-oben-20*S)), (92, 130, 70))
+    kd = ImageDraw.Draw(karte)
+    kw, kh = karte.size
+    kd.rectangle([0, 0, kw*0.40, kh*0.44], fill=(160, 150, 90))
+    kd.rectangle([kw*0.62, kh*0.70, kw, kh], fill=(120, 160, 80))
+    strasse(kd, [(0, kh*0.84), (kw*0.42, kh*0.66), (kw*0.66, kh*0.36), (kw, kh*0.20)], 20*S)
+    pin(kd, kw*0.66, kh*0.74, 17*S, GRUEN)
+    img.paste(karte, (int(x+10*S), int(oben+10*S)))
+    d = ImageDraw.Draw(img)
+    for k in range(3):
+        x, y, r = (33+k*164)*S, 44*S, 19*S
+        d.ellipse([x-r-3*S, y-r-3*S, x+r+3*S, y+r+3*S], fill=(34, 40, 38))
+        d.ellipse([x-r, y-r, x+r, y+r], fill=GRUEN)
+        zeichen(d, x, y, str(k+1), 27*S, (34, 48, 36))
+    speichern(img, "hilfe_schritte")
 
 
 def verkehr():
@@ -215,28 +289,48 @@ def verkehr():
     speichern(img, "hilfe_verkehr")
 
 
-for f in (ueberblick, wegpunkte, einstellungen, tasten, verkehr):
+def probleme():
+    img, d = leinwand()
+    for y in range(H):
+        t = min(y / (H*0.7), 1)
+        d.line([(0, y), (W, y)], fill=(int(104+92*t), int(150+48*t), int(206-26*t)))
+    d.polygon([(0, H)] + [(x, H*0.66+9*S*math.sin(x/W*math.pi*2.1+0.4)) for x in range(0, W+1, 8)] + [(W, H)], fill=(108, 152, 80))
+    d.rectangle([0, H*0.80, W, H], fill=ASPHALT)
+    for x in range(0, W, 48*S):
+        d.line([(x, H*0.93), (x+24*S, H*0.93)], fill=LINIE, width=3*S)
+    traktor(d, int(W*0.30), int(H*0.90), 0.72*S, (52, 140, 70), geraet=False)
+    # Sprechblase mit Fragezeichen
+    cx, cy, rx, ry = W*0.72, H*0.34, 74*S, 62*S
+    d.polygon([(cx-52*S, cy+34*S), (cx-14*S, cy+54*S), (cx-92*S, cy+88*S)], fill=HELL)
+    d.ellipse([cx-rx, cy-ry, cx+rx, cy+ry], fill=HELL)
+    zeichen(d, cx, cy, "?", 100*S, (52, 140, 70))
+    speichern(img, "hilfe_probleme")
+
+
+for f in (ueberblick, wegpunkte, einstellungen, tasten, verkehr, schritte, probleme):
     f()
 
 # Build 171: Symbole fuer die linke Seitenliste der Hilfe (page.iconSliceId).
 # Ein 512x512-Atlas mit 128x128-Ausschnitten der Motive, Slices in hilfe_icons.xml.
-# x = linker Rand des 256x256-Ausschnitts im 512x256-Motiv.
+# x = linker Rand des 256x256-Ausschnitts im 512x256-Motiv, wahlweise auch y und Kantenlaenge.
 SYMBOLE = [("ueberblick", "hilfe_ueberblick", 30), ("wegpunkte", "hilfe_wegpunkte", 150),
-           ("einstellungen", "hilfe_einstellungen", 128), ("tasten", "hilfe_tasten", 20),
-           ("verkehr", "hilfe_verkehr", 190)]
+           ("einstellungen", "hilfe_einstellungen", 128), ("tasten", "hilfe_tasten", 58, 92, 164),
+           ("verkehr", "hilfe_verkehr", 190), ("schritte", "hilfe_schritte", 0),
+           ("probleme", "hilfe_probleme", 244)]
 atlas = Image.new("RGB", (512, 512), (40, 46, 44))
 slices = []
-for i, (sid, motiv, x) in enumerate(SYMBOLE):
-    stueck = VORSCHAU[motiv].crop((x, 0, x + 256, 256)).resize((128, 128), Image.LANCZOS)
+for i, (sid, motiv, x, *rest) in enumerate(SYMBOLE):
+    y, kante = rest or (0, 256)
+    stueck = VORSCHAU[motiv].crop((x, y, x + kante, y + kante)).resize((128, 128), Image.LANCZOS)
     ax, ay = (i % 4) * 128, (i // 4) * 128
     atlas.paste(stueck, (ax, ay))
     slices.append('        <slice id="%s" uvs="%dpx %dpx 128px 128px"/>' % (sid, ax, ay))
 pfad = os.path.join(ZIEL, "hilfe_icons.dds")
 atlas.save(pfad, pixel_format="DXT1")
 dds_kopf_angleichen(pfad)
-with open(os.path.join(ZIEL, "hilfe_icons.xml"), "w", encoding="utf-8") as f:
+with open(os.path.join(ZIEL, "hilfe_icons.xml"), "w", encoding="utf-8", newline="\n") as f:
     f.write('<?xml version="1.0" encoding="utf-8" standalone="no"?>\n'
-            '<!-- Build 171: Symbole der Hilfe-Seitenliste, erzeugt mit tools/hilfebilder.py -->\n'
+            '<!-- symbols of the page list in the help -->\n'
             '<texture>\n    <meta>\n        <filename>hilfe_icons.dds</filename>\n'
             '        <size width="512" height="512" />\n    </meta>\n    <slices>\n'
             + "\n".join(slices) + '\n    </slices>\n</texture>\n')

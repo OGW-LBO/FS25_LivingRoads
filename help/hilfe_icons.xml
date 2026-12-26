@@ -11,5 +11,7 @@
         <slice id="einstellungen" uvs="256px 0px 128px 128px"/>
         <slice id="tasten" uvs="384px 0px 128px 128px"/>
         <slice id="verkehr" uvs="0px 128px 128px 128px"/>
+        <slice id="schritte" uvs="128px 128px 128px 128px"/>
+        <slice id="probleme" uvs="256px 128px 128px 128px"/>
     </slices>
 </texture>

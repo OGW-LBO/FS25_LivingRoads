@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>OGW</author>
-    <version>2.0.0.78</version>
+    <version>2.0.0.79</version>
     <title>
         <de>Lebendige Straßen</de>
         <en>Living Roads</en>
@@ -23,6 +23,11 @@ Tasten:
 Im Mehrspieler wirken O, U und L nur für Admins. Ändern kannst du die Tasten unter Einstellungen, Steuerung, die Einträge beginnen mit „Lebendige Straßen“. Alles Weitere steht in der Hilfe im ESC-Menü.
 
 Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server. Ist auf dem Server niemand online, räumt sie ihre Gespanne nach einer Minute ab und schickt sie wieder los, sobald jemand beitritt. Sie braucht den Patch 1.26 und eine Karte mit KI-Straßennetz.
+
+Changelog 2.0.0.79:
+- Gespanne mit Anhänger holen an Kreuzungen weiter aus, wenn der Anhänger sonst zu nah an einen Zaun, einen Pfosten oder eine Mauer käme. Fehlt der Platz dafür, fahren sie wie bisher
+- Die Wegsuche braucht weniger Rechenzeit
+- Hilfe im ESC-Menü: neue Seiten „Erste Schritte“ und „Wenn etwas nicht klappt“, dazu die Größen der Anhänger in Litern und Tonnen
 
 Changelog 2.0.0.78:
 - Gespanne mit Anhänger: Bei der Wahl des Weges zählt jetzt, wie der Anhänger wirklich um die Ecke kommt. Wo seine Räder weit neben der Straße laufen würden, nehmen die Nachbarn lieber einen anderen Weg. Gibt es keinen besseren, fahren sie weiterhin dort
@@ -92,6 +97,11 @@ In multiplayer O, U and L only work for admins. You can change the keys under Se
 
 The mod works in single player, multiplayer and on dedicated servers. When nobody is online, it clears its combinations after a minute and sends them out again as soon as someone joins. It needs patch 1.26 and a map with an AI road network.
 
+Changelog 2.0.0.79:
+- Combinations with a trailer swing out further at junctions where the trailer would otherwise get too close to a fence, a post or a wall. Where there is no room for that they drive as before
+- The route search needs less computing time
+- Help in the ESC menu: new pages "First steps" and "If something goes wrong", plus the trailer sizes in litres and tonnes
+
 Changelog 2.0.0.78:
 - Combinations with a trailer: the choice of the way now takes into account how the trailer really gets round a corner. Where its wheels would run far beside the road, the neighbours prefer another way. If there is no better one, they still drive there
 - The length of a combination is now right even when the trailer stands at an angle as it sets off. It decides, for example, whether there is enough room behind a railway crossing
@@ -159,6 +169,11 @@ Touches :
 En multijoueur, O, U et L ne fonctionnent que pour les admins. Tu peux changer les touches sous Paramètres, Commandes, les entrées commencent par Routes Vivantes. L'aide du menu ÉCHAP explique le reste.
 
 Le mod fonctionne en solo, en multijoueur et sur serveur dédié. Quand personne n'est connecté, il retire ses attelages au bout d'une minute et les renvoie dès que quelqu'un se connecte. Il nécessite le patch 1.26 et une carte avec un réseau routier IA.
+
+Changelog 2.0.0.79:
+- Les attelages avec remorque prennent plus large aux carrefours où la remorque passerait sinon trop près d'une clôture, d'un poteau ou d'un mur. Là où la place manque, ils roulent comme avant
+- La recherche d'itinéraire demande moins de calcul
+- Aide dans le menu ÉCHAP : nouvelles pages « Premiers pas » et « En cas de problème », et la taille des remorques en litres et en tonnes
 
 Changelog 2.0.0.78:
 - Attelages avec remorque : le choix de l'itinéraire tient maintenant compte de la façon dont la remorque passe vraiment le virage. Là où ses roues rouleraient loin à côté de la route, les voisins préfèrent un autre chemin. S'il n'y en a pas de meilleur, ils passent quand même par là
@@ -254,6 +269,37 @@ github.com/OGW-LBO/FS25_LivingRoads
                     <text text="$l10n_NF_help_overview_text3"/>
                 </paragraph>
             </page>
+            <page id="livingRoads_firstSteps" title="$l10n_NF_help_page_firstSteps" iconSliceId="livingRoadsHelp.schritte">
+                <paragraph>
+                    <title text="$l10n_NF_help_page_firstSteps"/>
+                    <image filename="help/hilfe_schritte.dds" size="512 512" uvs="0px 0px 512px 256px" aspectRatio="0.5"/>
+                    <text text="$l10n_NF_help_firstSteps_intro"/>
+                </paragraph>
+                <paragraph>
+                    <title text="$l10n_NF_help_firstSteps_settingsTitle"/>
+                    <text text="$l10n_NF_help_firstSteps_settingsText"/>
+                </paragraph>
+                <paragraph>
+                    <title text="$l10n_NF_help_firstSteps_trafficTitle"/>
+                    <text text="$l10n_NF_help_firstSteps_trafficText"/>
+                </paragraph>
+                <paragraph>
+                    <title text="$l10n_NF_help_firstSteps_vehiclesTitle"/>
+                    <text text="$l10n_NF_help_firstSteps_vehiclesText"/>
+                </paragraph>
+                <paragraph>
+                    <title text="$l10n_NF_help_firstSteps_waypointTitle"/>
+                    <text text="$l10n_NF_help_firstSteps_waypointText"/>
+                </paragraph>
+                <paragraph>
+                    <title text="$l10n_NF_help_firstSteps_morePointsTitle"/>
+                    <text text="$l10n_NF_help_firstSteps_morePointsText"/>
+                </paragraph>
+                <paragraph>
+                    <title text="$l10n_NF_help_firstSteps_exampleTitle"/>
+                    <text text="$l10n_NF_help_firstSteps_exampleText"/>
+                </paragraph>
+            </page>
             <page id="livingRoads_traffic" title="$l10n_NF_help_page_traffic" iconSliceId="livingRoadsHelp.verkehr">
                 <paragraph>
                     <title text="$l10n_NF_help_page_traffic"/>
@@ -262,9 +308,6 @@ github.com/OGW-LBO/FS25_LivingRoads
                 </paragraph>
                 <paragraph>
                     <text text="$l10n_NF_help_traffic_text2"/>
-                </paragraph>
-                <paragraph>
-                    <text text="$l10n_NF_help_traffic_text3"/>
                 </paragraph>
             </page>
             <page id="livingRoads_waypoints" title="$l10n_NF_help_page_waypoints" iconSliceId="livingRoadsHelp.wegpunkte">
@@ -295,6 +338,9 @@ github.com/OGW-LBO/FS25_LivingRoads
                 <paragraph>
                     <text text="$l10n_NF_help_settings_text3"/>
                 </paragraph>
+                <paragraph>
+                    <text text="$l10n_NF_help_settings_text4"/>
+                </paragraph>
             </page>
             <page id="livingRoads_keys" title="$l10n_NF_help_page_keys" iconSliceId="livingRoadsHelp.tasten">
                 <paragraph>
@@ -302,8 +348,40 @@ github.com/OGW-LBO/FS25_LivingRoads
                     <image filename="help/hilfe_tasten.dds" size="512 512" uvs="0px 0px 512px 256px" aspectRatio="0.5"/>
                     <text text="$l10n_NF_help_keys_text1"/>
                 </paragraph>
+            </page>
+            <page id="livingRoads_problems" title="$l10n_NF_help_page_problems" iconSliceId="livingRoadsHelp.probleme">
                 <paragraph>
-                    <text text="$l10n_NF_help_keys_text2"/>
+                    <title text="$l10n_NF_help_page_problems"/>
+                    <image filename="help/hilfe_probleme.dds" size="512 512" uvs="0px 0px 512px 256px" aspectRatio="0.5"/>
+                    <text text="$l10n_NF_help_problems_intro"/>
+                </paragraph>
+                <paragraph>
+                    <title text="$l10n_NF_help_problems_nobodyTitle"/>
+                    <text text="$l10n_NF_help_problems_nobodyText"/>
+                </paragraph>
+                <paragraph>
+                    <title text="$l10n_NF_help_problems_noNetworkTitle"/>
+                    <text text="$l10n_NF_help_problems_noNetworkText"/>
+                </paragraph>
+                <paragraph>
+                    <title text="$l10n_NF_help_problems_sameTitle"/>
+                    <text text="$l10n_NF_help_problems_sameText"/>
+                </paragraph>
+                <paragraph>
+                    <title text="$l10n_NF_help_problems_vanishedTitle"/>
+                    <text text="$l10n_NF_help_problems_vanishedText"/>
+                </paragraph>
+                <paragraph>
+                    <title text="$l10n_NF_help_problems_lockedTitle"/>
+                    <text text="$l10n_NF_help_problems_lockedText"/>
+                </paragraph>
+                <paragraph>
+                    <title text="$l10n_NF_help_problems_tightTitle"/>
+                    <text text="$l10n_NF_help_problems_tightText"/>
+                </paragraph>
+                <paragraph>
+                    <title text="$l10n_NF_help_problems_oddTitle"/>
+                    <text text="$l10n_NF_help_problems_oddText"/>
                 </paragraph>
             </page>
         </category>
@@ -689,10 +767,80 @@ github.com/OGW-LBO/FS25_LivingRoads
             <de>Nach dem Laden dauert es etwa drei Minuten bis zum ersten Gespann. Danach kommt alle zwei bis fünf Minuten eins dazu, bis die eingestellte Zahl erreicht ist. Nachts fährt niemand, morgens, mittags und abends sind es weniger.</de>
             <fr>Après le chargement, il faut environ trois minutes avant que le premier attelage arrive. Ensuite, un nouveau s'ajoute toutes les deux à cinq minutes jusqu'au nombre réglé. La nuit personne ne roule, le matin, à midi et le soir il y en a moins.</fr>
         </text>
+        <text name="NF_help_page_firstSteps">
+            <en>First steps</en>
+            <de>Erste Schritte</de>
+            <fr>Premiers pas</fr>
+        </text>
+        <text name="NF_help_firstSteps_intro">
+            <en>If the map has an AI road network, the neighbours set off without you doing anything. With these steps you decide what they drive and where they go.</en>
+            <de>Hat die Karte ein KI-Straßennetz, fahren die Nachbarn auch ohne dein Zutun los. Mit diesen Schritten bestimmst du selbst, womit sie fahren und wohin.</de>
+            <fr>Si la carte a un réseau routier IA, les voisins partent sans que tu aies rien à faire. Avec ces étapes, tu décides toi-même de ce qu'ils conduisent et où ils vont.</fr>
+        </text>
+        <text name="NF_help_firstSteps_settingsTitle">
+            <en>1. Open the settings</en>
+            <de>1. Einstellungen öffnen</de>
+            <fr>1. Ouvrir les réglages</fr>
+        </text>
+        <text name="NF_help_firstSteps_settingsText">
+            <en>Press Ctrl + Alt + C. You also get there through the ESC menu: Settings, then the tab "Living Roads". In multiplayer log in as admin first, otherwise you cannot change anything.</en>
+            <de>Drück Strg + Alt + C. Du kommst auch über das ESC-Menü hin: Einstellungen, dann der Reiter „Lebendige Straßen“. Im Mehrspieler meldest du dich vorher als Admin an, sonst kannst du nichts ändern.</de>
+            <fr>Appuie sur Ctrl + Alt + C. Tu y arrives aussi par le menu ÉCHAP : Paramètres, puis l'onglet « Routes Vivantes ». En multijoueur, connecte-toi d'abord comme administrateur, sinon tu ne peux rien modifier.</fr>
+        </text>
+        <text name="NF_help_firstSteps_trafficTitle">
+            <en>2. Set up the traffic</en>
+            <de>2. Verkehr einstellen</de>
+            <fr>2. Régler la circulation</fr>
+        </text>
+        <text name="NF_help_firstSteps_trafficText">
+            <en>Switch on "Traffic active" and "Automatic" if they are off. The mod then picks the number and size of the combinations to suit the map. To decide that yourself, switch "Automatic" off and set the three rows below it.</en>
+            <de>Schalte „Verkehr aktiv“ und „Automatisch“ ein, falls sie aus sind. Die Mod wählt dann Anzahl und Größe der Gespanne passend zur Karte. Willst du das selbst festlegen, schalte „Automatisch“ aus und stell die drei Zeilen darunter ein.</de>
+            <fr>Active « Circulation active » et « Automatique » s'ils sont désactivés. Le mod choisit alors le nombre et la taille des attelages selon la carte. Pour en décider toi-même, désactive « Automatique » et règle les trois lignes en dessous.</fr>
+        </text>
+        <text name="NF_help_firstSteps_vehiclesTitle">
+            <en>3. Choose the vehicles</en>
+            <de>3. Fahrzeuge auswählen</de>
+            <fr>3. Choisir les véhicules</fr>
+        </text>
+        <text name="NF_help_firstSteps_vehiclesText">
+            <en>The vehicle classes are further down on the same page. At first only the small tractors are on. Switch on whatever suits your map. The more classes are on, the more variety there is on the road.</en>
+            <de>Weiter unten auf der Seite stehen die Fahrzeugklassen. Am Anfang sind nur die kleinen Traktoren an. Schalte dazu, was zu deiner Karte passt. Je mehr Klassen an sind, desto abwechslungsreicher wird es auf der Straße.</de>
+            <fr>Les classes de véhicules se trouvent plus bas sur la même page. Au départ, seuls les petits tracteurs sont activés. Ajoute ce qui convient à ta carte. Plus il y a de classes activées, plus la circulation est variée.</fr>
+        </text>
+        <text name="NF_help_firstSteps_waypointTitle">
+            <en>4. Set the first waypoint</en>
+            <de>4. Ersten Wegpunkt setzen</de>
+            <fr>4. Placer le premier point</fr>
+        </text>
+        <text name="NF_help_firstSteps_waypointText">
+            <en>Close the menu and go to a place where the neighbours should drive, for example a selling point. It has to be within 30 metres of a road. Press Ctrl + Alt + O there. A message confirms the waypoint.</en>
+            <de>Schließ das Menü und geh oder fahr an eine Stelle, zu der die Nachbarn fahren sollen, zum Beispiel zum Landhandel. Sie darf höchstens 30 Meter neben einer Straße liegen. Drück dort Strg + Alt + O. Eine Meldung bestätigt den Wegpunkt.</de>
+            <fr>Ferme le menu et va à un endroit où les voisins doivent se rendre, par exemple un point de vente. Il doit se trouver à 30 mètres au plus d'une route. Appuie là sur Ctrl + Alt + O. Un message confirme le point de passage.</fr>
+        </text>
+        <text name="NF_help_firstSteps_morePointsTitle">
+            <en>5. Spread more waypoints</en>
+            <de>5. Weitere Wegpunkte verteilen</de>
+            <fr>5. Répartir d'autres points</fr>
+        </text>
+        <text name="NF_help_firstSteps_morePointsText">
+            <en>Set more waypoints the same way, well spread over the map. From six on, the neighbours only drive to your points. With fewer the mod picks extra spots along the road.</en>
+            <de>Setz auf die gleiche Weise weitere Wegpunkte, gut über die Karte verteilt. Ab sechs Stück fahren die Nachbarn nur noch zu deinen Punkten. Bei weniger sucht sich die Mod zusätzlich Stellen an der Straße aus.</de>
+            <fr>Place d'autres points de la même façon, bien répartis sur la carte. À partir de six, les voisins ne vont plus qu'à tes points. S'il y en a moins, le mod choisit en plus des endroits le long de la route.</fr>
+        </text>
+        <text name="NF_help_firstSteps_exampleTitle">
+            <en>Example</en>
+            <de>Beispiel</de>
+            <fr>Exemple</fr>
+        </text>
+        <text name="NF_help_firstSteps_exampleText">
+            <en>A small map with narrow roads: "Automatic" stays on, small tractors, medium tractors and telescopic handlers are on. There is one waypoint each at two farms, the grain dealer, the mill, the sawmill and the livestock dealer. The first combination comes about three minutes after loading, then another one joins every two to five minutes.</en>
+            <de>Eine kleine Karte mit schmalen Straßen: „Automatisch“ bleibt an, dazu kleine Traktoren, mittlere Traktoren und Teleskoplader. Je ein Wegpunkt liegt an zwei Höfen, am Landhandel, an der Mühle, am Sägewerk und am Viehhändler. Das erste Gespann kommt etwa drei Minuten nach dem Laden, danach kommt alle zwei bis fünf Minuten eins dazu.</de>
+            <fr>Une petite carte aux routes étroites : « Automatique » reste activé, avec les petits tracteurs, les tracteurs moyens et les télescopiques. Il y a un point de passage à chacune de deux fermes, chez le négociant en grains, au moulin, à la scierie et chez le marchand de bétail. Le premier attelage arrive environ trois minutes après le chargement, puis un autre s'ajoute toutes les deux à cinq minutes.</fr>
+        </text>
         <text name="NF_help_page_traffic">
-            <en>Encounters and problems</en>
-            <de>Begegnungen und Probleme</de>
-            <fr>Rencontres et problèmes</fr>
+            <en>On the road</en>
+            <de>Unterwegs auf der Straße</de>
+            <fr>Sur la route</fr>
         </text>
         <text name="NF_help_traffic_text1">
             <en>When two vehicles meet, both move over to their side of the road and slow down. Where the road is too narrow they put their wheels on the verge. If even that is not enough, one of them waits at a wider spot, or a tractor without trailer backs up a little. In front of a vehicle you drive yourself they simply stop.</en>
@@ -703,11 +851,6 @@ github.com/OGW-LBO/FS25_LivingRoads
             <en>The cars of the game traffic brake for the neighbours. The neighbours stop at red lights and for a train at a railway crossing only where the map has its traffic lights and crossings set up, for example on the GIANTS maps. At closed barriers and gates they wait. If a combination tips over or makes no progress for two minutes, it is removed. Whoever is making way or waiting gets more time. Otherwise vehicles only disappear where nobody is looking.</en>
             <de>Die Autos des Spielverkehrs bremsen für die Nachbarn. An roten Ampeln und vor einem Zug am Bahnübergang halten die Nachbarn nur dort, wo die Karte ihre Ampeln und Bahnübergänge eingetragen hat, zum Beispiel auf den Karten von GIANTS. Vor geschlossenen Schranken und Toren warten sie. Kippt ein Gespann um oder kommt es zwei Minuten lang nicht voran, wird es entfernt. Wer gerade Platz macht oder wartet, bekommt mehr Zeit. Sonst verschwinden die Fahrzeuge nur dort, wo gerade niemand hinsieht.</de>
             <fr>Les voitures de la circulation du jeu freinent pour les voisins. Les voisins ne s'arrêtent aux feux rouges et devant un train au passage à niveau que là où la carte a configuré ses feux et ses passages à niveau, par exemple sur les cartes de GIANTS. Devant les barrières et portails fermés, ils attendent. Si un attelage se renverse ou n'avance plus pendant deux minutes, il est retiré. Celui qui laisse la place ou attend a plus de temps. Sinon, les véhicules ne disparaissent que là où personne ne regarde.</fr>
-        </text>
-        <text name="NF_help_traffic_text3">
-            <en>If something looks odd, switch on the debug log in the settings and send me the log.txt. The lines of the mod start with [LivingRoads].</en>
-            <de>Fällt dir etwas Merkwürdiges auf, schalte in den Einstellungen das Debug-Log ein und schick mir die log.txt. Die Zeilen der Mod beginnen mit [LivingRoads].</de>
-            <fr>Si quelque chose te paraît bizarre, active le journal de débogage dans les réglages et envoie-moi le fichier log.txt. Les lignes du mod commencent par [LivingRoads].</fr>
         </text>
         <text name="NF_help_page_waypoints">
             <en>Waypoints and spawn points</en>
@@ -745,29 +888,109 @@ github.com/OGW-LBO/FS25_LivingRoads
             <fr>Les réglages de la circulation se trouvent en haut du même onglet. Ils valent pour tous les joueurs, seuls les admins peuvent les modifier. Circulation active allume ou éteint les voisins, Véhicules simultanés fixe combien roulent au plus en même temps (0 à 12). Avec Automatique, le mod choisit le nombre et la taille des attelages selon la carte ; ces lignes sont alors verrouillées et montrent les valeurs utilisées.</fr>
         </text>
         <text name="NF_help_settings_text2">
-            <en>Implements and trailers limits what the tractors pull: off, small, medium or everything. Narrow map leaves out the large tractors and allows medium trailers at most. With Park at waypoints the neighbours stop at your points, without it they just drive through. The debug log writes a lot into the log.txt for tracking down problems.</en>
-            <de>„Geräte und Anhänger“ begrenzt, was die Traktoren ziehen: aus, klein, mittel oder alles. „Enge Karte“ lässt die großen Traktoren weg und erlaubt höchstens mittlere Anhänger. Mit „An Wegpunkten parken“ halten die Nachbarn an deinen Punkten, ohne fahren sie nur durch. Das Debug-Log schreibt für die Fehlersuche ausführlich in die log.txt.</de>
-            <fr>Outils et remorques limite ce que tirent les tracteurs : rien, petit, moyen ou tout. Carte étroite écarte les grands tracteurs et autorise au plus des remorques moyennes. Avec Stationner aux points, les voisins s'arrêtent à tes points, sinon ils ne font que passer. Le journal de débogage écrit beaucoup dans le log.txt pour chercher les erreurs.</fr>
+            <en>"Implements &amp; trailers" limits what the tractors pull. "small" stands for trailers of up to 4,000 litres and 2 tonnes, "medium" for up to 8,000 litres and 4 tonnes, "all" for up to 15,000 litres and 6 tonnes. That is the empty weight shown in the shop. Implements without a tank such as ploughs, windrowers or mowers come along from "small" on if they weigh 3 tonnes at most. With "off" everybody drives without.</en>
+            <de>„Geräte &amp; Anhänger“ begrenzt, was die Traktoren ziehen. „klein“ steht für Anhänger bis 4.000 Liter und 2 Tonnen, „mittel“ für bis zu 8.000 Liter und 4 Tonnen, „alles“ für bis zu 15.000 Liter und 6 Tonnen. Gemeint ist das Leergewicht aus dem Shop. Geräte ohne Tank wie Pflug, Schwader oder Mähwerk fahren ab „klein“ mit, wenn sie höchstens 3 Tonnen wiegen. Bei „aus“ fahren alle ohne.</de>
+            <fr>« Outils et remorques » limite ce que tirent les tracteurs. « petit » correspond aux remorques jusqu'à 4 000 litres et 2 tonnes, « moyen » jusqu'à 8 000 litres et 4 tonnes, « tout » jusqu'à 15 000 litres et 6 tonnes. Il s'agit du poids à vide affiché au magasin. Les outils sans cuve comme la charrue, l'andaineur ou la faucheuse roulent dès « petit » s'ils pèsent 3 tonnes au plus. Avec « aucun », tous roulent sans rien.</fr>
         </text>
         <text name="NF_help_settings_text3">
+            <en>Narrow map leaves out the large tractors and allows medium trailers at most. With Park at waypoints the neighbours stop at your points, without it they just drive through. The debug log writes a lot into the log.txt for tracking down problems.</en>
+            <de>„Enge Karte“ lässt die großen Traktoren weg und erlaubt höchstens mittlere Anhänger. Mit „An Wegpunkten parken“ halten die Nachbarn an deinen Punkten, ohne fahren sie nur durch. Das Debug-Log schreibt für die Fehlersuche ausführlich in die log.txt.</de>
+            <fr>Carte étroite écarte les grands tracteurs et autorise au plus des remorques moyennes. Avec Stationner aux points, les voisins s'arrêtent à tes points, sinon ils ne font que passer. Le journal de débogage écrit beaucoup dans le log.txt pour chercher les erreurs.</fr>
+        </text>
+        <text name="NF_help_settings_text4">
             <en>If you run a server, more values are in modSettings/FS25_LivingRoads/NachbarFelderServerConfig.xml, for example the time between two new combinations, the parking times or the day rhythm. The file is read when the savegame loads.</en>
             <de>Wer einen Server betreibt, findet weitere Werte in modSettings/FS25_LivingRoads/NachbarFelderServerConfig.xml, zum Beispiel den Abstand zwischen zwei neuen Gespannen, die Parkzeiten oder den Tagesrhythmus. Die Datei wird beim Laden des Spielstands gelesen.</de>
             <fr>Si tu gères un serveur, d'autres valeurs se trouvent dans modSettings/FS25_LivingRoads/NachbarFelderServerConfig.xml, par exemple l'écart entre deux nouveaux attelages, les durées de stationnement ou le rythme de la journée. Le fichier est lu au chargement de la sauvegarde.</fr>
         </text>
         <text name="NF_help_page_keys">
-            <en>Keys and console</en>
-            <de>Tasten und Konsole</de>
-            <fr>Touches et console</fr>
+            <en>Keys</en>
+            <de>Tasten</de>
+            <fr>Touches</fr>
         </text>
         <text name="NF_help_keys_text1">
             <en>Ctrl + Alt + C opens the settings of the mod, Ctrl + Alt + O sets a waypoint where you stand, Ctrl + Alt + U removes the last one set and Ctrl + Alt + L removes all neighbour combinations. In multiplayer O, U and L only work for admins. You can change the keys under Settings, Controls, the entries start with Living Roads.</en>
             <de>Strg + Alt + C öffnet die Einstellungen der Mod, Strg + Alt + O setzt an deiner Position einen Wegpunkt, Strg + Alt + U entfernt den zuletzt gesetzten und Strg + Alt + L entfernt alle Nachbar-Gespanne. Im Mehrspieler wirken O, U und L nur für Admins. Die Tasten änderst du unter Einstellungen, Steuerung, die Einträge beginnen mit „Lebendige Straßen“.</de>
             <fr>Ctrl + Alt + C ouvre les réglages du mod, Ctrl + Alt + O pose un point de passage là où tu es, Ctrl + Alt + U retire le dernier posé et Ctrl + Alt + L retire tous les attelages voisins. En multijoueur, O, U et L ne fonctionnent que pour les admins. Tu changes les touches sous Paramètres, Commandes, les entrées commencent par Routes Vivantes.</fr>
         </text>
-        <text name="NF_help_keys_text2">
-            <en>In the console lrTraffic lists the combinations that are driving or parked right now. lrSettings shows the settings or sets one, for example lrSettings trafficLimit 6. lrTrafficMap shows the combinations on the map, admins only.</en>
-            <de>In der Konsole zeigt lrTraffic die Gespanne, die gerade fahren oder parken. lrSettings zeigt die Einstellungen oder setzt eine, zum Beispiel lrSettings trafficLimit 6. lrTrafficMap zeigt die Gespanne auf der Karte, das geht nur für Admins.</de>
-            <fr>Dans la console, lrTraffic liste les attelages qui roulent ou stationnent en ce moment. lrSettings affiche les réglages ou en change un, par exemple lrSettings trafficLimit 6. lrTrafficMap montre les attelages sur la carte, réservé aux admins.</fr>
+        <text name="NF_help_page_problems">
+            <en>If something goes wrong</en>
+            <de>Wenn etwas nicht klappt</de>
+            <fr>En cas de problème</fr>
+        </text>
+        <text name="NF_help_problems_intro">
+            <en>The most common questions and what you can do.</en>
+            <de>Die häufigsten Fragen und was du tun kannst.</de>
+            <fr>Les questions les plus fréquentes et ce que tu peux faire.</fr>
+        </text>
+        <text name="NF_help_problems_nobodyTitle">
+            <en>Why is nobody driving?</en>
+            <de>Warum fährt niemand?</de>
+            <fr>Pourquoi personne ne roule ?</fr>
+        </text>
+        <text name="NF_help_problems_nobodyText">
+            <en>Check in this order: "Traffic active" is on, "Vehicles at the same time" is not at 0 and at least one vehicle class is on. Nobody drives between 10 pm and 5 am. After loading it takes about three minutes until the first combination shows up. New combinations only come onto the road where nobody is looking.</en>
+            <de>Schau der Reihe nach: „Verkehr aktiv“ ist an, „Fahrzeuge gleichzeitig“ steht nicht auf 0, und mindestens eine Fahrzeugklasse ist an. Zwischen 22 und 5 Uhr fährt niemand. Nach dem Laden dauert es etwa drei Minuten bis zum ersten Gespann. Neue Gespanne kommen nur dort auf die Straße, wo gerade niemand hinsieht.</de>
+            <fr>Vérifie dans l'ordre : « Circulation active » est activé, « Véhicules simultanés » n'est pas à 0 et au moins une classe de véhicules est activée. Entre 22 h et 5 h, personne ne roule. Après le chargement, il faut environ trois minutes avant le premier attelage. Les nouveaux attelages n'arrivent sur la route que là où personne ne regarde.</fr>
+        </text>
+        <text name="NF_help_problems_noNetworkTitle">
+            <en>Why does nobody ever drive on this map?</en>
+            <de>Warum fährt auf dieser Karte nie jemand?</de>
+            <fr>Pourquoi personne ne roule jamais sur cette carte ?</fr>
+        </text>
+        <text name="NF_help_problems_noNetworkText">
+            <en>The neighbours need the AI road network of the map. If the map has none, the mod cannot send anybody out there. The log.txt then says "No AI road splines found on this map".</en>
+            <de>Die Nachbarn brauchen das KI-Straßennetz der Karte. Hat die Karte keins, kann die Mod dort niemanden losschicken. In der log.txt steht dann „No AI road splines found on this map“.</de>
+            <fr>Les voisins ont besoin du réseau routier IA de la carte. Si la carte n'en a pas, le mod ne peut envoyer personne. Le fichier log.txt indique alors « No AI road splines found on this map ».</fr>
+        </text>
+        <text name="NF_help_problems_sameTitle">
+            <en>Why are they always the same?</en>
+            <de>Warum kommen immer dieselben?</de>
+            <fr>Pourquoi toujours les mêmes ?</fr>
+        </text>
+        <text name="NF_help_problems_sameText">
+            <en>At first only the small tractors are on. Switch on more under "Vehicle classes": medium and large tractors, wheel loaders, telescopic handlers and cars. Vehicles from your mods come along if the shop lists them in one of these classes and they reach at least 30 km/h. Up to three vehicles belong to the neighbour farm for good and keep coming back, that is intended.</en>
+            <de>Am Anfang sind nur die kleinen Traktoren an. Schalte unter „Fahrzeugklassen“ weitere dazu: mittlere und große Traktoren, Radlader, Teleskoplader und Autos. Fahrzeuge aus deinen Mods fahren mit, wenn sie im Shop in einer dieser Klassen stehen und mindestens 30 km/h schaffen. Bis zu drei Fahrzeuge gehören fest zum Nachbarhof und kommen immer wieder, das ist so gewollt.</de>
+            <fr>Au départ, seuls les petits tracteurs sont activés. Ajoute d'autres classes sous « Classes de véhicules » : tracteurs moyens et gros tracteurs, chargeuses sur pneus, télescopiques et voitures. Les véhicules de tes mods roulent aussi si le magasin les range dans une de ces classes et s'ils atteignent au moins 30 km/h. Jusqu'à trois véhicules appartiennent pour de bon à la ferme voisine et reviennent sans cesse, c'est voulu.</fr>
+        </text>
+        <text name="NF_help_problems_vanishedTitle">
+            <en>Why does a combination disappear?</en>
+            <de>Warum verschwindet ein Gespann?</de>
+            <fr>Pourquoi un attelage disparaît-il ?</fr>
+        </text>
+        <text name="NF_help_problems_vanishedText">
+            <en>If it tips over or makes no progress for two minutes, the mod clears it away to keep the road open. When nobody is online on a server, they all disappear after a minute and set off again as soon as someone joins.</en>
+            <de>Ist es umgekippt oder kommt es zwei Minuten lang nicht voran, räumt die Mod es weg, damit die Straße frei bleibt. Ist auf einem Server niemand online, verschwinden nach einer Minute alle und fahren wieder los, sobald jemand beitritt.</de>
+            <fr>S'il se renverse ou n'avance plus pendant deux minutes, le mod le retire pour que la route reste libre. Quand il n'y a personne sur un serveur, ils disparaissent tous après une minute et repartent dès que quelqu'un se connecte.</fr>
+        </text>
+        <text name="NF_help_problems_lockedTitle">
+            <en>Why can I not change something?</en>
+            <de>Warum kann ich etwas nicht ändern?</de>
+            <fr>Pourquoi ne puis-je pas modifier un réglage ?</fr>
+        </text>
+        <text name="NF_help_problems_lockedText">
+            <en>Only admins can change settings and waypoints. If just the three rows below "Automatic" are locked, "Automatic" is on. Switch it off and your own values apply.</en>
+            <de>Einstellungen und Wegpunkte ändern nur Admins. Sind nur die drei Zeilen unter „Automatisch“ gesperrt, ist „Automatisch“ an. Schalte es aus, dann gelten deine eigenen Werte.</de>
+            <fr>Seuls les admins peuvent modifier les réglages et les points de passage. Si seules les trois lignes sous « Automatique » sont verrouillées, c'est que « Automatique » est activé. Désactive-le et tes propres valeurs s'appliquent.</fr>
+        </text>
+        <text name="NF_help_problems_tightTitle">
+            <en>It gets too tight on the roads</en>
+            <de>Auf den Straßen wird es zu eng</de>
+            <fr>La place manque sur les routes</fr>
+        </text>
+        <text name="NF_help_problems_tightText">
+            <en>Switch "Automatic" on, then the mod suits number and size to the map. Or lower "Vehicles at the same time" yourself and switch on "Narrow map": the large tractors stay at home and the trailers are medium at most.</en>
+            <de>Schalte „Automatisch“ ein, dann passt die Mod Anzahl und Größe an die Karte an. Oder stell selbst weniger „Fahrzeuge gleichzeitig“ ein und schalte „Enge Karte“ an: Die großen Traktoren bleiben dann weg, und die Anhänger sind höchstens mittelgroß.</de>
+            <fr>Active « Automatique », le mod adapte alors le nombre et la taille à la carte. Ou baisse toi-même « Véhicules simultanés » et active « Carte étroite » : les gros tracteurs restent à la ferme et les remorques sont moyennes au plus.</fr>
+        </text>
+        <text name="NF_help_problems_oddTitle">
+            <en>Something looks odd</en>
+            <de>Etwas sieht merkwürdig aus</de>
+            <fr>Quelque chose te paraît bizarre</fr>
+        </text>
+        <text name="NF_help_problems_oddText">
+            <en>Switch on the debug log in the settings and play on until it happens again. Then send me the log.txt from the folder "My Games/FarmingSimulator2025" in your documents. The lines of the mod start with [LivingRoads].</en>
+            <de>Schalte in den Einstellungen das Debug-Log ein und spiel weiter, bis es noch einmal passiert. Schick mir dann die log.txt aus dem Ordner „My Games/FarmingSimulator2025“ in deinen Dokumenten. Die Zeilen der Mod beginnen mit [LivingRoads].</de>
+            <fr>Active le journal de débogage dans les réglages et continue à jouer jusqu'à ce que cela se reproduise. Envoie-moi ensuite le fichier log.txt du dossier « My Games/FarmingSimulator2025 » dans tes documents. Les lignes du mod commencent par [LivingRoads].</fr>
         </text>
     </l10n>
 </modDesc>

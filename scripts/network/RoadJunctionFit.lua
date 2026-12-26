@@ -174,16 +174,26 @@ end
 
 
 -- room left to anything blocking and to the edge of the roadway, and how far the vehicle
--- swings out
-function RoadNetwork.getJunctionFit(junction, profile)
+-- swings out. The room takes by far the longest to measure, for a line on which the vehicle
+-- swings out further than maxSwing it is left out and nil.
+function RoadNetwork.getJunctionFit(junction, profile, maxSwing)
     local fit = junction.fit[profile.key]
     if fit == nil then
-        local free, road = RoadSweep.getMargins(junction, profile)
-        fit = {free = free.margin, road = road.margin, freeWorst = free, roadWorst = road, swing = RoadNetwork.getJunctionSwing(junction, profile)}
+        fit = {swing = RoadNetwork.getJunctionSwing(junction, profile)}
         junction.fit[profile.key] = fit
+    end
+    if fit.free == nil and (maxSwing == nil or fit.swing <= maxSwing) then
+        local free, road = RoadSweep.getMargins(junction, profile)
+        fit.free, fit.road, fit.freeWorst, fit.roadWorst = free.margin, road.margin, free, road
     end
 
     return fit.free, fit.road, fit.swing
+end
+
+
+local function getIsMeasured(junction, profile, maxSwing)
+    local fit = junction.fit[profile.key]
+    return fit ~= nil and (fit.free ~= nil or fit.swing > maxSwing)
 end
 
 
@@ -199,27 +209,27 @@ function RoadNetwork.getJunctionChoice(group, profile, deadline)
     local choice = group.choice[profile.key]
     if choice == nil then
         local hasChecked = false
+        local function getIsTimeUp(junction, maxSwing)
+            if getIsMeasured(junction, profile, maxSwing) then
+                return false
+            end
+            local isTimeUp = deadline ~= nil and hasChecked and getTimeSec() >= deadline
+            hasChecked = true
+            return isTimeUp
+        end
+
         choice = false
-        local bestFree, bestRoad, bestRoom = -math.huge, -math.huge, -math.huge
-        local closest
-        local bestSwing = math.huge
-        local tightest
+        local bestRoad, bestRoom = -math.huge, -math.huge
         local isOnRoadway = false
         for _, junction in ipairs(group.candidates) do
             if isOnRoadway and not getIsSameKind(junction, choice) then
                 break
             end
-            if junction.fit[profile.key] == nil then
-                if deadline ~= nil and hasChecked and getTimeSec() >= deadline then
-                    return nil
-                end
-                hasChecked = true
+            if getIsTimeUp(junction, RoadNetwork.SWING_GOOD) then
+                return nil
             end
-            local free, road, swing = RoadNetwork.getJunctionFit(junction, profile)
-            if free >= 0 and swing < bestSwing then
-                bestSwing, tightest = swing, junction
-            end
-            if free >= 0 and swing <= RoadNetwork.SWING_GOOD then
+            local free, road, swing = RoadNetwork.getJunctionFit(junction, profile, RoadNetwork.SWING_GOOD)
+            if swing <= RoadNetwork.SWING_GOOD and free >= 0 then
                 if road >= 0 then
                     if not isOnRoadway or math.min(free, road) > bestRoom then
                         choice, bestRoom = junction, math.min(free, road)
@@ -229,20 +239,33 @@ function RoadNetwork.getJunctionChoice(group, profile, deadline)
                     choice, bestRoad = junction, road
                 end
             end
-            if free > bestFree then
-                bestFree, closest = free, junction
-            end
         end
-        if not choice and bestSwing <= RoadNetwork.SWING_MAX then
-            choice = tightest
-            isOnRoadway = choice.fit[profile.key].road >= 0
-            bestRoad = choice.fit[profile.key].road
+
+        -- where none of these fits, the one on which it swings out least
+        local bestFree, bestSwing, leastSwing = -math.huge, math.huge, math.huge
+        local closest
+        if not choice then
+            for _, junction in ipairs(group.candidates) do
+                if getIsTimeUp(junction, RoadNetwork.SWING_MAX) then
+                    return nil
+                end
+                local free, road, swing = RoadNetwork.getJunctionFit(junction, profile, RoadNetwork.SWING_MAX)
+                if swing <= RoadNetwork.SWING_MAX then
+                    if free >= 0 and swing < bestSwing then
+                        choice, bestSwing, bestRoad, isOnRoadway = junction, swing, road, road >= 0
+                    end
+                    if free > bestFree then
+                        bestFree, closest = free, junction
+                    end
+                end
+                leastSwing = math.min(leastSwing, swing)
+            end
         end
         group.choice[profile.key] = choice
 
-        if not choice and bestSwing < math.huge then
+        if not choice and closest == nil then
             LivingRoads.logDebug("Junction at %.0f %.0f too tight for %s with a turning radius of %.1f m, it would swing out by %.1f m",
-                group.x, group.z, profile.className, profile.turnRadius, bestSwing)
+                group.x, group.z, profile.className, profile.turnRadius, leastSwing)
         elseif not choice then
             LivingRoads.logDebug("Junction at %.0f %.0f too tight for %s, %.1f m short: %s", group.x, group.z, profile.className, -bestFree,
                 RoadSweep.getMarginText(closest, closest.fit[profile.key].freeWorst, "body"))
