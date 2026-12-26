@@ -1,9 +1,8 @@
--- The neighbour combinations on the road and the ones parked for later. Server only.
+-- The neighbour combinations on the road. Server only.
 TrafficPool = {}
 local TrafficPool_mt = Class(TrafficPool)
 
 TrafficPool.STATE_DRIVING = 10
-TrafficPool.STATE_PARKED = 11
 -- no target found while a player looks on: it waits and tries again, it only goes out of sight;
 -- on the roadway only while someone stands close by and not longer than a stuck drive
 TrafficPool.STATE_WAITING = 12
@@ -36,7 +35,7 @@ TrafficPool.TARGET_CUT_DISTANCE = 150
 TrafficPool.WAIT_RETRY_TIME = 20000
 TrafficPool.ROAD_WAIT_TIME = 120000
 TrafficPool.ROAD_TARGET_CHECKS = 60
--- parked combinations must not stand on a lane, nobody would move them away
+-- closer to a lane than this a combination waiting for a route is in the way of the others
 TrafficPool.OFF_ROAD_DISTANCE = 3.5
 TrafficPool.ROAD_SEARCH_DISTANCE = 30
 
@@ -70,26 +69,7 @@ end
 
 -- on the road or about to be: loading, coupling and driving
 function TrafficPool:getNumActive()
-    local count = 0
-    for _, rig in ipairs(self.rigs) do
-        if rig.state ~= TrafficPool.STATE_PARKED then
-            count = count + 1
-        end
-    end
-
-    return count
-end
-
-
-function TrafficPool:getNumParked()
-    local count = 0
-    for _, rig in ipairs(self.rigs) do
-        if rig.state == TrafficPool.STATE_PARKED then
-            count = count + 1
-        end
-    end
-
-    return count
+    return #self.rigs
 end
 
 
@@ -202,15 +182,13 @@ function TrafficPool:onDriveFinished(rig)
     end
 
     -- After its round, or with more on the road than the hour allows, the combination goes
-    -- home: it vanishes where nobody sees it. In sight it parks or drives on instead.
+    -- home: it vanishes where nobody sees it. In sight it drives on instead.
     rig.hopsLeft = (rig.hopsLeft or 1) - 1
     local x, _, z = getWorldTranslation(rig.tractor.rootNode)
     local isRoundDone = rig.hopsLeft <= 0
     local isSurplus = self.traffic.scheduler ~= nil and self.traffic.scheduler:getIsSurplus()
     if (isRoundDone or isSurplus) and not TrafficScheduler.getIsSeen(x, z) then
         self:removeRig(rig, isRoundDone and "round done" or "more on the road than the hour allows")
-    elseif not isRoundDone and self:getCanPark(x, z) then
-        self:park(rig, x, z)
     else
         self:sendOff(rig)
     end
@@ -300,14 +278,14 @@ function TrafficPool:update(dt)
             TrafficTiming.measure(startTime, "Combination %d coupling", rig.id)
         elseif state == TrafficSpawner.STATE_READY then
             self:sendOff(rig)
-        elseif state == TrafficPool.STATE_DRIVING or state == TrafficPool.STATE_PARKED then
+        elseif state == TrafficPool.STATE_DRIVING then
             if rig.tractor.isDeleted then
                 self:removeRig(rig, "vehicle gone")
             elseif isCheckDue and self:getIsTipped(rig) then
                 self:removeRig(rig, "tipped over")
-            elseif isCheckDue and state == TrafficPool.STATE_DRIVING and self:getIsStuck(rig) then
+            elseif isCheckDue and self:getIsStuck(rig) then
                 self:removeRig(rig, "no progress for 2 minutes")
-            elseif state == TrafficPool.STATE_DRIVING and rig.driver:getIsFinished() then
+            elseif rig.driver:getIsFinished() then
                 self:onDriveFinished(rig)
             end
         elseif state == TrafficPool.STATE_ROUTING

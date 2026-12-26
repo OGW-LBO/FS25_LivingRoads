@@ -144,8 +144,7 @@ function TrafficScheduler:update(dt)
 end
 
 
--- parked combinations whose break is over go first, new ones are loaded out of sight; returns
--- how many went out
+-- loaded out of sight, returns how many went out
 function TrafficScheduler:sendOut()
     local pool = self.traffic.pool
     local numSent = 0
@@ -154,12 +153,7 @@ function TrafficScheduler:sendOut()
             break
         end
 
-        local isSent, text
-        if pool:getNumReadyParked() > 0 then
-            isSent, text = pool:wakeParked()
-        else
-            isSent, text = pool:spawn(nil, nil, nil, nil, true, true)
-        end
+        local isSent, text = pool:spawn(nil, nil, nil, nil, true, true)
         -- a failure that keeps coming back is told once
         if isSent or text ~= self.lastFailure then
             LivingRoads.logDebug(tostring(text))

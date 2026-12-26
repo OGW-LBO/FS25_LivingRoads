@@ -110,11 +110,6 @@ function TrafficConsole:consoleCommandSpawn(countText)
     end
     LivingRoads.roadNetwork:ensureBuilt()
 
-    if countText == "wake" then
-        local _, text = traffic.pool:wakeParked(true)
-        return text
-    end
-
     local centerX, centerZ
     if g_localPlayer ~= nil then
         centerX, centerZ = TrafficInput.getPlayerPlace()
@@ -170,12 +165,12 @@ function TrafficConsole.getPoolText(pool)
         [TrafficSpawner.STATE_LOADING] = "loading", [TrafficSpawner.STATE_ATTACH] = "coupling",
         [TrafficSpawner.STATE_READY] = "ready", [TrafficSpawner.STATE_FAILED] = "failed",
         [TrafficSpawner.STATE_IMPLEMENT_WAIT] = "loading",
-        [TrafficPool.STATE_DRIVING] = "driving", [TrafficPool.STATE_PARKED] = "parked", [TrafficPool.STATE_WAITING] = "waiting for a route",
+        [TrafficPool.STATE_DRIVING] = "driving", [TrafficPool.STATE_WAITING] = "waiting for a route",
         [TrafficPool.STATE_ROUTING] = "looking for a route",
     }
 
-    local lines = {string.format("%d combinations, %d parked, %d with and %d without implement sent so far",
-        #pool.rigs, pool:getNumParked(), pool.numWithImplement, pool.numSolo)}
+    local lines = {string.format("%d combinations, %d with and %d without implement sent so far",
+        #pool.rigs, pool.numWithImplement, pool.numSolo)}
     for _, rig in ipairs(pool.rigs) do
         local position = ""
         if rig.tractor ~= nil and not rig.tractor.isDeleted then
@@ -187,11 +182,7 @@ function TrafficConsole.getPoolText(pool)
             implementName = rig.implement ~= nil and (" + " .. rig.implement:getName()) or " + (implement)"
         end
         local tractorName = rig.tractor ~= nil and rig.tractor:getName() or rig.vehicleEntry.filename
-        local state = names[rig.state] or "?"
-        if rig.state == TrafficPool.STATE_PARKED then
-            state = string.format("parked, %.0f game minutes left", math.max(0, (rig.parkedUntil - TrafficPool.getGameTime()) / 60000))
-        end
-        table.insert(lines, string.format("%d%s: %s%s, %s%s", rig.id, rig.regular ~= nil and " (regular)" or "", tractorName, implementName, state, position))
+        table.insert(lines, string.format("%d%s: %s%s, %s%s", rig.id, rig.regular ~= nil and " (regular)" or "", tractorName, implementName, names[rig.state] or "?", position))
     end
 
     return table.concat(lines, "\n")

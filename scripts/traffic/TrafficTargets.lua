@@ -97,7 +97,6 @@ function TrafficPool:startFoundDrive(rig, job)
     if driver ~= nil then
         rig.pendingTargets = nil
         rig.driver = driver
-        rig.target = job.target
         rig.state = TrafficPool.STATE_DRIVING
         rig.movedTime = nil
     end
@@ -134,7 +133,7 @@ function TrafficPool:tryNextTarget(rig, deadline)
         if rig.routeJob == nil then
             rig.routeReason = reason
         else
-            rig.routeJob.target, rig.routeJob.checkExit = target, true
+            rig.routeJob.checkExit = true
         end
         return
     end

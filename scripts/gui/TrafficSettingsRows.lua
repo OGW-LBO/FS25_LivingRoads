@@ -9,14 +9,11 @@ TrafficSettingsPage.SETTING_ROWS = {
     {name = "trafficLimit"},
     {name = "trafficTrailerSize", texts = TrafficSettingsPage.TRAILER_SIZE_TEXTS},
     {name = "engeMap"},
-    {name = "parkenAktiv"},
     {name = "debugLog"},
 }
 TrafficSettingsPage.SECTIONS = {"NF_section_traffic", "NF_wpSection_points", "NF_wpSection_map", "NF_wpSection_vehicles"}
 TrafficSettingsPage.VEHICLE_TEXTS = {"NF_wpCatTractorS", "NF_wpCatTractorM", "NF_wpCatTractorL", "NF_wpCatLoader", "NF_wpCatTeleLoader", "NF_wpCatCars"}
-TrafficSettingsPage.CATEGORIES = {
-    TrafficWaypoints.CATEGORY_SHORT, TrafficWaypoints.CATEGORY_NORMAL, TrafficWaypoints.CATEGORY_LONG, TrafficWaypoints.CATEGORY_SPAWN,
-}
+TrafficSettingsPage.CATEGORIES = {TrafficWaypoints.CATEGORY_NORMAL, TrafficWaypoints.CATEGORY_SPAWN}
 
 
 local function getChild(element, profile)

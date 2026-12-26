@@ -8,7 +8,7 @@ TrafficGuard = {}
 
 -- a path driver, the subject is its vehicle
 TrafficGuard.DRIVE = 1
--- loading, parking, route search and removing, the subject is the combination
+-- loading, route search and removing, the subject is the combination
 TrafficGuard.RIG = 2
 -- work for no combination in particular, the subject is its name
 TrafficGuard.PART = 3

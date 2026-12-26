@@ -6,13 +6,11 @@ TrafficWaypoints.XML_ROOT = "NachbarFelderWaypoints"
 TrafficWaypoints.MIN_DISTANCE = 10
 
 TrafficWaypoints.CATEGORY_NORMAL = 0
-TrafficWaypoints.CATEGORY_SHORT = 1
-TrafficWaypoints.CATEGORY_LONG = 2
--- 3 stays unused, the files know the kinds by number
+-- the files know the kinds by number: 1 to 3 are from older versions and count as normal
 TrafficWaypoints.CATEGORY_SPAWN = 4
 
 TrafficWaypoints.CATEGORY_TEXTS = {
-    [0] = "NF_wpCat_normal", [1] = "NF_wpCat_kurz", [2] = "NF_wpCat_lang", [4] = "NF_wpCat_spawn",
+    [0] = "NF_wpCat_normal", [4] = "NF_wpCat_spawn",
 }
 
 -- the order is the one of the sync stream and of the edit event index, new classes go at the

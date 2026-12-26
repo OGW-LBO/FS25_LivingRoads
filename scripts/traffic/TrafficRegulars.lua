@@ -98,9 +98,9 @@ function TrafficRegulars:getHasRoom(rigs, targetCount)
 end
 
 
--- a regular that is not on the road or parked right now, with its catalog entry. A regular whose
--- vehicle left the catalog gives its place to the next new one, as long as one is missing a new
--- one comes first.
+-- a regular that is not on the road right now, with its catalog entry. A regular whose vehicle
+-- left the catalog gives its place to the next new one, as long as one is missing a new one
+-- comes first.
 function TrafficRegulars:pick(catalog, rigs)
     local busy = {}
     for _, rig in ipairs(rigs) do

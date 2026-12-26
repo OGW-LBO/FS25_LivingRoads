@@ -18,7 +18,6 @@ TrafficSettings.DEFINITIONS = {
     {name = "trafficLimit", kind = "int", default = 4, min = 0, max = 12, isSaved = true, isSynced = true, inConfig = true},
     {name = "trafficTrailerSize", kind = "int", default = 2, min = 0, max = 3, isSaved = true, isSynced = true, inConfig = true},
     {name = "engeMap", kind = "bool", default = true, isSaved = true, isSynced = true, inConfig = true},
-    {name = "parkenAktiv", kind = "bool", default = true, isSaved = true, isSynced = true, inConfig = true},
     {name = "debugLog", kind = "bool", default = false, isSaved = true, isSynced = true},
 
     {name = "farmId", kind = "int", default = 0, min = 0, max = 16, inConfig = true},
@@ -29,9 +28,6 @@ TrafficSettings.DEFINITIONS = {
     {name = "spawnPerTick", kind = "int", default = 1, min = 1, max = 3, inConfig = true},
     {name = "spawnIntervalMinMinutes", kind = "int", default = 2, min = 0, max = 60, inConfig = true},
     {name = "spawnIntervalMaxMinutes", kind = "int", default = 5, min = 1, max = 120, inConfig = true},
-    {name = "parkTimeFactor", kind = "float", default = 1.0, min = 0.2, max = 10, inConfig = true},
-    {name = "poolSize", kind = "int", default = 6, min = 0, max = 12, inConfig = true},
-    {name = "aufraeumenMinTage", kind = "int", default = 7, min = 0, max = 365, inConfig = true},
     {name = "dayRhythm", kind = "bool", default = true, inConfig = true},
     {name = "trailerChance", kind = "int", default = 40, min = 0, max = 100, inConfig = true},
 }
@@ -112,13 +108,6 @@ function TrafficSettings.normalize(definition, value)
     value = tonumber(value)
     if value == nil then
         return nil
-    end
-    if definition.kind == "float" then
-        -- a factor out of range is ignored instead of clamped
-        if value < definition.min or value > definition.max then
-            return nil
-        end
-        return value
     end
 
     return math.max(definition.min, math.min(definition.max, math.floor(value + 0.5)))

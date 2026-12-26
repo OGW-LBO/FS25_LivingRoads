@@ -55,7 +55,6 @@ function TrafficData:load()
         self.pool = TrafficPool.new(self)
         self.scheduler = TrafficScheduler.new(self)
         self.mapAdvice = TrafficMapAdvice.new(self)
-        g_messageCenter:subscribe(MessageType.PERIOD_CHANGED, self.onPeriodChanged, self)
         g_messageCenter:subscribe(MessageType.PLAYER_FARM_CHANGED, self.onPlayerFarmChanged, self)
     end
 
@@ -67,7 +66,6 @@ end
 
 function TrafficData:delete()
     g_messageCenter:unsubscribe(MessageType.OWN_PLAYER_ENTERED, self)
-    g_messageCenter:unsubscribe(MessageType.PERIOD_CHANGED, self)
     g_messageCenter:unsubscribe(MessageType.PLAYER_FARM_CHANGED, self)
     if self.pool ~= nil then
         self.pool:delete()
@@ -222,11 +220,6 @@ function TrafficData:update(dt)
     if self.scheduler ~= nil then
         TrafficGuard.runPart(TrafficGuard.PART_SCHEDULER, self.scheduler.update, self.scheduler, dt)
     end
-end
-
-
-function TrafficData:onPeriodChanged()
-    self.pool:onPeriodChanged()
 end
 
 

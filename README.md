@@ -10,10 +10,10 @@ Ampeln und vor einem Zug am Bahnübergang halten sie dort, wo die Karte ihre Amp
 zum Beispiel auf den Karten von GIANTS. Vor geschlossenen Schranken und Toren warten sie. Nachts und bei Regen fahren
 sie mit Licht.
 
-Ihre Ziele sind die eigenen Wegpunkte. Dort parken sie eine Weile und fahren dann weiter. Ein paar Gespanne gehören
-fest zum Nachbarhof und kommen immer wieder. Nachts ist niemand unterwegs. Der Nachbarhof ist ein leerer Hof im
-Spielstand, ohne Spieler, Land und Gebäude. Gibt es keinen, gehören die Gespanne keinem Hof. Bekommt dieser Hof
-später Spieler, Land oder Gebäude, ziehen sie auf einen anderen leeren Hof um.
+Ihre Ziele sind die eigenen Wegpunkte. Sind sie dort angekommen, fahren sie gleich weiter zum nächsten. Ein paar
+Gespanne gehören fest zum Nachbarhof und kommen immer wieder. Nachts ist niemand unterwegs. Der Nachbarhof ist ein
+leerer Hof im Spielstand, ohne Spieler, Land und Gebäude. Gibt es keinen, gehören die Gespanne keinem Hof. Bekommt
+dieser Hof später Spieler, Land oder Gebäude, ziehen sie auf einen anderen leeren Hof um.
 
 Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server und braucht den Patch 1.26. Mit der
 Einstellung „Automatisch“ wählt sie Anzahl und Größe der Gespanne passend zur Karte. Karten mit Linksverkehr erkennt
@@ -88,16 +88,16 @@ Actions, Release, Run workflow. Gibt es das Release zur Version schon, passiert 
 Im Mehrspieler wirken O, U und L nur für Admins. Die Tasten lassen sich unter Einstellungen, Steuerung ändern. Ändern dürfen die Einstellungen und Wegpunkte nur
 Admins. Eine Kurzanleitung steht unter ESC, Hilfe, „Lebendige Straßen“.
 
-Wegpunkt-Arten: Normal, Kurz, Lang und Spawnpunkt. Ein Spawnpunkt wird am besten im Fahrzeug auf der rechten Spur
+Es gibt zwei Arten von Punkten: Wegpunkt und Spawnpunkt. Ein Spawnpunkt wird am besten im Fahrzeug auf der rechten Spur
 gesetzt, mit der Front in Fahrtrichtung.
 
 ### Konsolenbefehle
 
 | Befehl | Wirkung |
 |---|---|
-| `lrTraffic` | Nachbar-Gespanne und geparkte Gespanne anzeigen |
+| `lrTraffic` | Nachbar-Gespanne anzeigen |
 | `lrSettings [Name Wert]` | Einstellungen anzeigen oder eine ändern |
-| `lrSpawn [Anzahl] / lrSpawn wake` | Gespanne in der Nähe laden oder ein geparktes wieder losschicken |
+| `lrSpawn [Anzahl]` | Gespanne in der Nähe laden |
 | `lrTrafficMap` | Gespanne auf der Karte zeigen (nur Admin) |
 | `lrNetworkInfo`, `lrDumpNetwork [x z]` | Straßennetz anzeigen bzw. als Datei schreiben |
 | `lrDebug` | Wegdarstellung und Fahrtprotokoll ein- und ausschalten |
@@ -107,8 +107,8 @@ gesetzt, mit der Front in Fahrtrichtung.
 
 Im Profil unter `modSettings/FS25_LivingRoads/`:
 
-- `NachbarFelderServerConfig.xml`: Server-Einstellungen (Verkehrsdichte, Anhänger, Spawn-Abstände, Parkzeiten,
-  `logLevel` 1 oder 2). Wirkt nach einem Neustart des Servers.
+- `NachbarFelderServerConfig.xml`: Server-Einstellungen (Verkehrsdichte, Anhänger, Spawn-Abstände, `logLevel`
+  1 oder 2). Wirkt nach einem Neustart des Servers.
 - `NachbarFelderWaypoints_<KartenId>.xml`: Wegpunkte je Karte
 - `NachbarFelderClient.xml`, `NachbarFelderSetting.xml`: Anzeige- und Menüeinstellungen
 

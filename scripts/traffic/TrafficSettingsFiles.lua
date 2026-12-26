@@ -4,6 +4,7 @@
 -- entries older versions wrote and nothing reads any more
 TrafficSettings.DEAD_CONFIG_KEYS = {
     "maxWorkers", "spawnBereichRadius", "rueckwaertsPlanen", "spielverkehrAnmelden", "zielQuelle", "fahrerfigurenAufServer",
+    "parkenAktiv", "parkTimeFactor", "poolSize", "aufraeumenMinTage",
 }
 
 
@@ -42,8 +43,6 @@ function TrafficSettings:loadServerConfig(directory, waypoints)
             local value
             if definition.kind == "bool" then
                 value = getXMLBool(xmlFile, key)
-            elseif definition.kind == "float" then
-                value = getXMLFloat(xmlFile, key)
             else
                 value = getXMLInt(xmlFile, key)
             end
@@ -97,8 +96,6 @@ function TrafficSettings:writeConfigTemplate(path, waypoints, values)
             end
             if definition.kind == "bool" then
                 setXMLBool(xmlFile, key, value)
-            elseif definition.kind == "float" then
-                setXMLFloat(xmlFile, key, value)
             else
                 setXMLInt(xmlFile, key, value)
             end
