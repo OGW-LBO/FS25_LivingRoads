@@ -4,11 +4,12 @@
 
 Script-Mod für den Landwirtschafts-Simulator 25 (en „Living Roads“, fr „Routes Vivantes“). Auf den Straßen der Karte
 sind die Nachbarn mit ihren Traktoren unterwegs, oft mit Anhänger oder Anbaugerät. Sie fahren über das KI-Straßennetz
-der Karte und haben dieselbe Fahrphysik wie die eigenen Fahrzeuge. Bei Gegenverkehr rücken sie nach rechts, an engen
-Stellen wartet einer oder setzt ein Stück zurück. An Kreuzungen lassen sie die Autos des Spiels zuerst durch. An roten
-Ampeln und vor einem Zug am Bahnübergang halten sie dort, wo die Karte ihre Ampeln und Bahnübergänge eingetragen hat,
-zum Beispiel auf den Karten von GIANTS. Vor geschlossenen Schranken und Toren warten sie. Nachts und bei Regen fahren
-sie mit Licht.
+der Karte und haben dieselbe Fahrphysik wie die eigenen Fahrzeuge. Bei Gegenverkehr rücken sie an ihren Straßenrand,
+an engen Stellen wartet einer oder setzt ein Stück zurück. An Kreuzungen lassen sie die Autos des Spiels zuerst durch.
+Mit Anhänger holen sie weiter aus, wenn er sonst zu nah an einen Zaun, einen Pfosten oder eine Mauer käme, und wo er
+weit neben der Straße laufen würde, nehmen sie lieber einen anderen Weg. An roten Ampeln und vor einem Zug am
+Bahnübergang halten sie dort, wo die Karte ihre Ampeln und Bahnübergänge eingetragen hat, zum Beispiel auf den Karten
+von GIANTS. Vor geschlossenen Schranken und Toren warten sie. Nachts und bei Regen fahren sie mit Licht.
 
 Ihre Ziele sind die eigenen Wegpunkte. Sind sie dort angekommen, fahren sie gleich weiter zum nächsten. Ein paar
 Gespanne gehören fest zum Nachbarhof und kommen immer wieder. Nachts ist niemand unterwegs. Der Nachbarhof ist ein
@@ -85,8 +86,9 @@ Actions, Release, Run workflow. Gibt es das Release zur Version schon, passiert 
 | `Strg+Alt+U` | Zuletzt gesetzten Wegpunkt entfernen |
 | `Strg+Alt+L` | Alle Nachbar-Gespanne entfernen |
 
-Im Mehrspieler wirken O, U und L nur für Admins. Die Tasten lassen sich unter Einstellungen, Steuerung ändern. Ändern dürfen die Einstellungen und Wegpunkte nur
-Admins. Eine Kurzanleitung steht unter ESC, Hilfe, „Lebendige Straßen“.
+Im Mehrspieler wirken O, U und L nur für Admins. Die Tasten lassen sich unter Einstellungen, Steuerung ändern. Ändern
+dürfen die Einstellungen und Wegpunkte nur Admins. Die Anleitung unter ESC, Hilfe, „Lebendige Straßen“ führt durch die
+ersten Schritte und beantwortet die häufigsten Fragen, zum Beispiel warum niemand fährt.
 
 Es gibt zwei Arten von Punkten: Wegpunkt und Spawnpunkt. Ein Spawnpunkt wird am besten im Fahrzeug auf der rechten Spur
 gesetzt, mit der Front in Fahrtrichtung.
