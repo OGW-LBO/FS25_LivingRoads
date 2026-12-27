@@ -60,8 +60,8 @@ jobs:
           cat > notes.md <<EOF
           Lebendige Straßen (FS25_LivingRoads) Version ${VERSION}.
 
-          Installation: FS25_LivingRoads.zip unveraendert in den Mods-Ordner legen.
-          Den Dateinamen nicht aendern, das Spiel verwendet ihn als Mod-Namen.
+          Installation: FS25_LivingRoads.zip unverändert in den Mods-Ordner legen.
+          Den Dateinamen nicht ändern, das Spiel verwendet ihn als Mod-Namen.
           EOF
           # Hinweise zum Umstieg gehoeren in den Release-Text: dort schaut jemand
           # hin, der die ZIP gerade herunterlaedt.
