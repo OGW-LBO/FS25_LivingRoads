@@ -13,6 +13,7 @@
 *.dds binary
 *.png binary
 *.jpg binary
+*.pdf binary
 *.zip binary
 *.i3d binary
 *.gdm binary

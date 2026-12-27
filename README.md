@@ -20,6 +20,11 @@ Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server und
 Einstellung „Automatisch“ wählt sie Anzahl und Größe der Gespanne passend zur Karte. Karten mit Linksverkehr erkennt
 sie am Straßennetz.
 
+Das **Spielhandbuch** erklärt alles Schritt für Schritt mit Bildern und Tabellen:
+[im Browser ansehen](docs/handbuch/LebendigeStrassen_Spielhandbuch.pdf) oder
+[als PDF herunterladen](https://github.com/OGW-LBO/FS25_LivingRoads/raw/main/docs/handbuch/LebendigeStrassen_Spielhandbuch.pdf).
+In der heruntergeladenen Datei lässt sich das Inhaltsverzeichnis anklicken.
+
 - Autor: OGW
 - Version: steht in der `modDesc.xml` (`<version>`), `descVersion` 117
 - Ab 2.0 kümmert sich die Mod nur noch um den Straßenverkehr. Die Feldarbeit der Nachbarn aus den Fassungen 1.x ist
