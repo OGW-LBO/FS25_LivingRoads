@@ -6,10 +6,23 @@ TrafficSettings.DEAD_CONFIG_KEYS = {
     "maxWorkers", "spawnBereichRadius", "rueckwaertsPlanen", "spielverkehrAnmelden", "zielQuelle", "fahrerfigurenAufServer",
     "parkenAktiv", "parkTimeFactor", "poolSize", "aufraeumenMinTage",
 }
+-- a config of an older version gets the defaults that have changed since, once
+TrafficSettings.CONFIG_VERSION = 1
+-- the length of a round up to 2.0.0.79
+TrafficSettings.OLD_HOPS_MIN = 10
+TrafficSettings.OLD_HOPS_MAX = 20
+
+
+local function getConfigVersion(xmlFile, root)
+    return getXMLInt(xmlFile, root .. "#version") or 0
+end
 
 
 -- a config with dead entries or without some of the current ones is from an older version
 local function getIsOutdated(xmlFile, root)
+    if getConfigVersion(xmlFile, root) < TrafficSettings.CONFIG_VERSION then
+        return true
+    end
     for _, name in ipairs(TrafficSettings.DEAD_CONFIG_KEYS) do
         if hasXMLProperty(xmlFile, root .. "." .. name) then
             return true
@@ -22,6 +35,20 @@ local function getIsOutdated(xmlFile, root)
     end
 
     return false
+end
+
+
+-- shorter rounds bring more variety; a length somebody chose by hand stays
+local function updateRoundLength(settings, configValues)
+    if configValues.patrolHopsMin ~= TrafficSettings.OLD_HOPS_MIN or configValues.patrolHopsMax ~= TrafficSettings.OLD_HOPS_MAX then
+        return
+    end
+
+    for _, name in ipairs({"patrolHopsMin", "patrolHopsMax"}) do
+        configValues[name] = settings:set(name, settings.definitions[name].default)
+    end
+    LivingRoads.logDebug("Server config: rounds of %d to %d targets instead of %d to %d", configValues.patrolHopsMin, configValues.patrolHopsMax,
+        TrafficSettings.OLD_HOPS_MIN, TrafficSettings.OLD_HOPS_MAX)
 end
 
 
@@ -53,6 +80,9 @@ function TrafficSettings:loadServerConfig(directory, waypoints)
         end
     end
     local isOutdated = getIsOutdated(xmlFile, root)
+    if getConfigVersion(xmlFile, root) < 1 then
+        updateRoundLength(self, configValues)
+    end
 
     local values = self.values
     values.patrolHopsMax = math.max(values.patrolHopsMax, values.patrolHopsMin)
@@ -86,6 +116,7 @@ function TrafficSettings:writeConfigTemplate(path, waypoints, values)
         return
     end
 
+    setXMLInt(xmlFile, root .. "#version", TrafficSettings.CONFIG_VERSION)
     setXMLString(xmlFile, root .. ".hinweis", "Server settings of FS25_LivingRoads, they take effect after a restart of the server. With automatik = true the number and size of the combinations follow the map.")
     for _, definition in ipairs(TrafficSettings.DEFINITIONS) do
         if definition.inConfig then

@@ -48,8 +48,6 @@ function TrafficData:load()
             LivingRoads.debug = true
         end
 
-        self.regulars = TrafficRegulars.new()
-        self.regulars:load(missionInfo ~= nil and missionInfo.savegameDirectory or nil)
         self.catalog = TrafficCatalog.new()
         self.spawner = TrafficSpawner.new(self.catalog)
         self.pool = TrafficPool.new(self)
@@ -106,7 +104,6 @@ end
 
 function TrafficData:saveToSavegame(savegameDirectory)
     self.settings:saveToSavegame(savegameDirectory)
-    self.regulars:save(savegameDirectory)
     if not self.isDedicated then
         self.settings:saveFallbackFile(self.directory)
     end

@@ -20,6 +20,8 @@ function TrafficScheduler.new(traffic)
     -- real time in ms until the next combination goes out, nil until the network is ready
     self.waitTime = nil
     self.checkTime = 0
+    -- the next combination may come but the road is full: one that is done with its round goes
+    self.isReplacementDue = false
 
     return self
 end
@@ -147,6 +149,7 @@ end
 -- loaded out of sight, returns how many went out
 function TrafficScheduler:sendOut()
     local pool = self.traffic.pool
+    self.isReplacementDue = pool:getNumActive() >= self:getTargetCount()
     local numSent = 0
     for _ = 1, self.traffic.settings:get("spawnPerTick") do
         if pool:getNumActive() >= self:getTargetCount() then

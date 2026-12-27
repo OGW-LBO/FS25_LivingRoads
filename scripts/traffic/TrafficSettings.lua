@@ -22,8 +22,8 @@ TrafficSettings.DEFINITIONS = {
 
     {name = "farmId", kind = "int", default = 0, min = 0, max = 16, inConfig = true},
     {name = "firstSpawnDelaySecs", kind = "int", default = 180, min = 0, max = 3600, inConfig = true},
-    {name = "patrolHopsMin", kind = "int", default = 10, min = 1, max = 99, inConfig = true},
-    {name = "patrolHopsMax", kind = "int", default = 20, min = 1, max = 99, inConfig = true},
+    {name = "patrolHopsMin", kind = "int", default = 3, min = 1, max = 99, inConfig = true},
+    {name = "patrolHopsMax", kind = "int", default = 6, min = 1, max = 99, inConfig = true},
     {name = "logLevel", kind = "int", default = 1, min = 1, max = 2, inConfig = true},
     {name = "spawnPerTick", kind = "int", default = 1, min = 1, max = 3, inConfig = true},
     {name = "spawnIntervalMinMinutes", kind = "int", default = 2, min = 0, max = 60, inConfig = true},

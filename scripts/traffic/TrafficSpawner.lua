@@ -41,6 +41,32 @@ function TrafficSpawner:start(rig)
 end
 
 
+-- the equipment the shop offers first. Left to itself the game mixes the defaults of the single
+-- parts and falls back to the set that comes closest, not always the one on sale.
+function TrafficSpawner.getShopConfigurations(storeItem)
+    local sets = storeItem.configurationSets
+    if sets == nil or sets[1] == nil then
+        return nil
+    end
+
+    local shopSet = sets[1]
+    for _, set in ipairs(sets) do
+        if set.isDefault then
+            shopSet = set
+            break
+        end
+    end
+
+    -- a copy, the set itself belongs to the shop
+    local configurations = {}
+    for name, index in pairs(shopSet.configurations) do
+        configurations[name] = index
+    end
+
+    return configurations
+end
+
+
 function TrafficSpawner:loadVehicle(rig, entry, x, y, z, addToPhysics)
     local data = VehicleLoadingData.new()
     data:setFilename(entry.filename)
@@ -48,6 +74,7 @@ function TrafficSpawner:loadVehicle(rig, entry, x, y, z, addToPhysics)
         return false
     end
 
+    data:setConfigurations(TrafficSpawner.getShopConfigurations(data.storeItem))
     data:setPosition(x, y, z)
     data:setRotation(0, rig.place.ry + (data.rotation[2] or 0), 0)
     data:setPropertyState(VehiclePropertyState.MISSION)
@@ -152,21 +179,10 @@ function TrafficSpawner:updateImplementWait(rig)
 end
 
 
--- a regular keeps its implement only as long as it can pull it, else it goes alone from now on
-local function dropRegularImplement(rig, filename)
-    local regular = rig.regular
-    if regular ~= nil and regular.implement == filename then
-        regular.implement = nil
-        LivingRoads.logDebug("Combination %d drives without %s from now on", rig.id, filename)
-    end
-end
-
-
 function TrafficSpawner:onImplementLoaded(rig, vehicle, entry)
     if vehicle.getInputAttacherJoints == nil or vehicle.getMotor ~= nil then
         vehicle:delete()
         self.catalog:blockFile(entry.filename, "cannot be pulled")
-        dropRegularImplement(rig, entry.filename)
         rig.implementEntry = nil
         rig.state = TrafficSpawner.STATE_READY
         return
@@ -240,7 +256,6 @@ function TrafficSpawner:attach(rig)
     if jointIndex == nil then
         LivingRoads.logDebug("%s does not fit behind %s, the tractor drives alone", implement:getName(), tractor:getName())
         self.catalog:blockFile(rig.implementEntry.filename, "no fitting hitch")
-        dropRegularImplement(rig, rig.implementEntry.filename)
         table.removeElement(rig.vehicles, implement)
         implement:delete()
         rig.implement = nil

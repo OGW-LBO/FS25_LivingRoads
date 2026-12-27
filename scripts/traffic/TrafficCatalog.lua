@@ -46,6 +46,7 @@ function TrafficCatalog.new()
     self.implements = {}
     -- files that turned out unable to drive on their own, for this session
     self.blockedFiles = {}
+    self.variety = TrafficVariety.new()
     self.isBuilt = false
     self.isWarm = false
     self.warmIndex = 1
@@ -307,11 +308,7 @@ end
 
 
 function TrafficCatalog:pickVehicle()
-    if #self.vehicles == 0 then
-        return nil
-    end
-
-    return self.vehicles[math.random(#self.vehicles)]
+    return self.variety:pick(self.vehicles)
 end
 
 
@@ -329,11 +326,8 @@ function TrafficCatalog:pickImplement(vehicle)
             end
         end
     end
-    if #candidates == 0 then
-        return nil
-    end
 
-    return candidates[math.random(#candidates)]
+    return self.variety:pick(candidates)
 end
 
 

@@ -136,7 +136,7 @@ function TrafficConsole:consoleCommandTraffic()
     end
 
     local catalog = traffic.catalog
-    local text = TrafficConsole.getPoolText(traffic.pool) .. "\n" .. traffic.scheduler:getText() .. "\n" .. traffic.regulars:getText()
+    local text = TrafficConsole.getPoolText(traffic.pool) .. "\n" .. traffic.scheduler:getText()
     if catalog.isBuilt then
         text = text .. string.format("\nCatalog: %d vehicles, %d trailers, %d implements", #catalog.vehicles, #catalog.trailers, #catalog.implements)
     end
@@ -182,7 +182,7 @@ function TrafficConsole.getPoolText(pool)
             implementName = rig.implement ~= nil and (" + " .. rig.implement:getName()) or " + (implement)"
         end
         local tractorName = rig.tractor ~= nil and rig.tractor:getName() or rig.vehicleEntry.filename
-        table.insert(lines, string.format("%d%s: %s%s, %s%s", rig.id, rig.regular ~= nil and " (regular)" or "", tractorName, implementName, names[rig.state] or "?", position))
+        table.insert(lines, string.format("%d: %s%s, %s%s", rig.id, tractorName, implementName, names[rig.state] or "?", position))
     end
 
     return table.concat(lines, "\n")

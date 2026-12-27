@@ -11,9 +11,9 @@ weit neben der Straße laufen würde, nehmen sie lieber einen anderen Weg. An ro
 Bahnübergang halten sie dort, wo die Karte ihre Ampeln und Bahnübergänge eingetragen hat, zum Beispiel auf den Karten
 von GIANTS. Vor geschlossenen Schranken und Toren warten sie. Nachts und bei Regen fahren sie mit Licht.
 
-Ihre Ziele sind die eigenen Wegpunkte. Sind sie dort angekommen, fahren sie gleich weiter zum nächsten. Ein paar
-Gespanne gehören fest zum Nachbarhof und kommen immer wieder. Nachts ist niemand unterwegs. Der Nachbarhof ist ein
-leerer Hof im Spielstand, ohne Spieler, Land und Gebäude. Gibt es keinen, gehören die Gespanne keinem Hof. Bekommt
+Ihre Ziele sind die eigenen Wegpunkte. Sind sie dort angekommen, fahren sie gleich weiter zum nächsten. Nach
+einigen Zielen fährt ein Gespann nach Hause, dafür kommt ein anderes. Nachts ist niemand unterwegs. Der Nachbarhof ist
+ein leerer Hof im Spielstand, ohne Spieler, Land und Gebäude. Gibt es keinen, gehören die Gespanne keinem Hof. Bekommt
 dieser Hof später Spieler, Land oder Gebäude, ziehen sie auf einen anderen leeren Hof um.
 
 Die Mod läuft im Einzelspieler, im Mehrspieler und auf dem Dedicated Server und braucht den Patch 1.26. Mit der
@@ -119,8 +119,7 @@ Im Profil unter `modSettings/FS25_LivingRoads/`:
 - `NachbarFelderWaypoints_<KartenId>.xml`: Wegpunkte je Karte
 - `NachbarFelderClient.xml`, `NachbarFelderSetting.xml`: Anzeige- und Menüeinstellungen
 
-Im Spielstand liegen `NachbarFelder.xml` (Einstellungen des Spielstands) und `NachbarFelderRegulars.xml` (die
-Stammgespanne des Nachbarhofs).
+Im Spielstand liegt `NachbarFelder.xml` (Einstellungen des Spielstands).
 
 Die Dateinamen stammen noch vom früheren Namen NachbarFelder, damit Wegpunkte und Einstellungen erhalten bleiben. Fehlt
 eine Datei, liest die Mod sie aus dem alten Ordner `modSettings/FS25_NachbarFelder/`. Gespeichert wird immer im neuen

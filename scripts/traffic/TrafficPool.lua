@@ -90,20 +90,11 @@ function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance, useSpawnP
         return false, "no neighbour farm"
     end
 
-    -- the regulars of the farm first, strangers once these have their share
     local catalog = traffic:getCatalog()
-    local hasRegularRoom = traffic.regulars:getHasRoom(self.rigs, traffic.scheduler:getTargetCount())
-    local regular, vehicleEntry
-    if hasRegularRoom then
-        regular, vehicleEntry = traffic.regulars:pick(catalog, self.rigs)
+    local vehicleEntry = catalog:pickVehicle()
+    if vehicleEntry == nil then
+        return false, "no vehicle in the catalog, check the vehicle categories"
     end
-    if regular == nil then
-        vehicleEntry = catalog:pickVehicle()
-        if vehicleEntry == nil then
-            return false, "no vehicle in the catalog, check the vehicle categories"
-        end
-    end
-    -- a regular too takes whatever fits this time, or goes alone
     local implementEntry
     if self:getWantsImplement() then
         implementEntry = catalog:pickImplement(vehicleEntry)
@@ -118,20 +109,18 @@ function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance, useSpawnP
         return false, "no free place to load"
     end
 
+    catalog.variety:add(vehicleEntry.filename)
     if implementEntry ~= nil then
         self.numWithImplement = self.numWithImplement + 1
+        catalog.variety:add(implementEntry.filename)
     else
         self.numSolo = self.numSolo + 1
     end
 
     local settings = traffic.settings
     local hopsMin = settings:get("patrolHopsMin")
-    if regular == nil and hasRegularRoom then
-        regular = traffic.regulars:add(vehicleEntry)
-    end
-    traffic.regulars.wasLastRegular = regular ~= nil
     local rig = {id = self.nextRigId, farmId = farmId, place = place, vehicleEntry = vehicleEntry, implementEntry = implementEntry,
-        regular = regular, hopsLeft = math.random(hopsMin, math.max(hopsMin, settings:get("patrolHopsMax")))}
+        hopsLeft = math.random(hopsMin, math.max(hopsMin, settings:get("patrolHopsMax")))}
     self.nextRigId = self.nextRigId + 1
     table.insert(self.rigs, rig)
     startTime = TrafficTiming.start()
@@ -141,8 +130,8 @@ function TrafficPool:spawn(centerX, centerZ, minDistance, maxDistance, useSpawnP
     TrafficTiming.measure(startTime, "Combination %d load start", rig.id)
 
     local implementText = implementEntry ~= nil and (" with " .. implementEntry.filename) or ""
-    return true, string.format("Combination %d%s: %s%s at %.0f %.0f%s", rig.id, regular ~= nil and " (regular)" or "", vehicleEntry.filename,
-        implementText, place.x, place.z, place.isSpawnPoint and " (spawn point)" or "")
+    return true, string.format("Combination %d: %s%s at %.0f %.0f%s", rig.id, vehicleEntry.filename, implementText, place.x, place.z,
+        place.isSpawnPoint and " (spawn point)" or "")
 end
 
 
@@ -182,13 +171,18 @@ function TrafficPool:onDriveFinished(rig)
     end
 
     -- After its round, or with more on the road than the hour allows, the combination goes
-    -- home: it vanishes where nobody sees it. In sight it drives on instead.
+    -- home: it vanishes where nobody sees it. In sight it drives on instead, and also until the
+    -- next one may come, otherwise the roads would get emptier.
     rig.hopsLeft = (rig.hopsLeft or 1) - 1
     local x, _, z = getWorldTranslation(rig.tractor.rootNode)
-    local isRoundDone = rig.hopsLeft <= 0
-    local isSurplus = self.traffic.scheduler ~= nil and self.traffic.scheduler:getIsSurplus()
+    local scheduler = self.traffic.scheduler
+    local isRoundDone = rig.hopsLeft <= 0 and (scheduler == nil or scheduler.isReplacementDue)
+    local isSurplus = scheduler ~= nil and scheduler:getIsSurplus()
     if (isRoundDone or isSurplus) and not TrafficScheduler.getIsSeen(x, z) then
         self:removeRig(rig, isRoundDone and "round done" or "more on the road than the hour allows")
+        if scheduler ~= nil then
+            scheduler.isReplacementDue = false
+        end
     else
         self:sendOff(rig)
     end
