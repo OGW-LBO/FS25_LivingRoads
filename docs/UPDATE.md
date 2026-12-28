@@ -1,15 +1,15 @@
-## Neu seit der 2.0.0.77
+## Neu seit der 2.0.0.79
 
-Die 2.0.0.78 ist nicht einzeln erschienen, ihre Änderungen sind in der 2.0.0.79 mit drin.
+Die Nachbarn wechseln sich jetzt viel öfter ab.
 
-- Gespanne mit Anhänger holen an Kreuzungen weiter aus, wenn der Anhänger sonst zu nah an einen Zaun, einen Pfosten oder eine Mauer käme. Fehlt der Platz dafür, fahren sie wie bisher.
-- Wo die Räder des Anhängers weit neben der Straße laufen würden, nehmen die Nachbarn lieber einen anderen Weg. Gibt es keinen besseren, fahren sie weiterhin dort.
-- Die Länge eines Gespanns stimmt jetzt auch, wenn der Anhänger beim Losfahren schräg steht. Davon hängt zum Beispiel ab, ob hinter einem Bahnübergang genug Platz ist. Bahnübergänge kennen die Nachbarn nur auf Karten, die sie eingetragen haben, zum Beispiel auf denen von GIANTS.
-- Die Wegsuche braucht weniger Rechenzeit.
-- Die Hilfe im ESC-Menü hat zwei neue Seiten, „Erste Schritte“ und „Wenn etwas nicht klappt“. Auch die Größen der Anhänger in Litern und Tonnen stehen jetzt dort.
-- Der Schalter „An Wegpunkten parken“ ist entfallen, er hatte seit der 2.0 keine Wirkung mehr. Die Nachbarn fahren zu den Wegpunkten und von dort gleich weiter. Aus „Kurz“, „Normal“ und „Lang“ wird einfach „Wegpunkt“, gesetzte Punkte bleiben erhalten.
+- Ein Gespann fährt jetzt drei bis sechs Ziele an statt zehn bis zwanzig. Danach löst ein anderes es ab. Sind viele gleichzeitig unterwegs, kann das etwas länger dauern.
+- Was gerade da war, kommt erst wieder, wenn andere an der Reihe waren. Das gilt auch für Anhänger und Geräte.
+- Die bis zu drei festen Fahrzeuge des Nachbarhofs gibt es nicht mehr.
+- Fahrzeuge und Anhänger fahren mit der Ausstattung, die der Shop zuerst anbietet. Einzelne Kipper kamen bisher als Ballenwagen.
 
-**Für Serverbetreiber:** In der `NachbarFelderServerConfig.xml` fallen die vier Werte zum Parken weg. Die Mod schreibt die Datei dafür einmal neu, die übrigen Werte bleiben.
+**Für Serverbetreiber:** Stehen in der `NachbarFelderServerConfig.xml` noch die alten Vorgaben 10 und 20 für `patrolHopsMin` und `patrolHopsMax`, stellt die Mod sie beim ersten Start einmal auf 3 und 6 um. Eigene Werte bleiben stehen.
+
+Das [Spielhandbuch als PDF](https://github.com/OGW-LBO/FS25_LivingRoads/blob/main/docs/handbuch/LebendigeStrassen_Spielhandbuch.pdf) ist auf dem Stand dieser Version.
 
 ## Umstieg von 1.x auf 2.0
 
